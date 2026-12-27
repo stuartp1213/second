@@ -105,17 +105,19 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 #wipe{position:fixed;inset:-10% -60%;background:linear-gradient(90deg,var(--hot) 0 34%,var(--sun) 34% 67%,var(--rose) 67%);transform:translateX(-120%) skewX(-18deg);pointer-events:none}
 #wipe.on{animation:wipe .7s linear}@keyframes wipe{to{transform:translateX(120%) skewX(-18deg)}}
 @media(max-width:760px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}#howBody,#setBody{grid-template-columns:minmax(0,1fr)}#bar{top:calc(var(--t) + 66px);width:70vw}#title{justify-content:flex-end;padding-bottom:calc(var(--b) + 20px)!important}#meters{top:calc(var(--t) + 114px)}#back{top:calc(var(--t) + 142px)}#ready{width:84vw;bottom:calc(var(--b) + 200px)}.pre #ready{top:calc(var(--t) + 90px)}}
-#pad .tb{display:none}
 /* one-handed: phone upright, buttons in a row under the thumb, everything else is a flick */
 @media(orientation:portrait){
-#pad{left:var(--l);right:var(--r);width:auto;height:74px}
-#pad .sp,#pad .up,#pad .lf,#pad .rt,#pad .dn{display:none}#pad .tb{display:grid}
-#pad button,#pad .sb,#pad .md{top:auto;bottom:0;right:auto;width:calc((100% - 20px)/3);height:74px}
-#pad .md{left:0}#pad .tb{left:calc((100% + 10px)/3);background:#7fe9ff}#pad .sb{left:calc((100% + 10px)*2/3)}
-#pad .tk{left:0;top:auto;bottom:84px;width:100%;height:62px}
-#stick .d{display:none}#feed{margin-top:86px}
+#pad{left:var(--l);right:var(--r);width:auto;height:66px}
+#pad .sp,#pad .up,#pad .lf,#pad .rt,#pad .dn{display:none}
+#pad button,#pad .sb,#pad .md{top:auto;bottom:0;right:auto;width:calc((100% - 12px)/2);height:66px}
+#pad .md{left:0}#pad .sb{left:auto;right:0}
+#pad .tk{left:0;top:auto;bottom:76px;width:100%;height:62px}
+#feed{margin-top:86px}
 #ready{bottom:calc(var(--b) + 92px)}
 }
+/* tilt: the whole screen takes swipes, so only what cannot be swiped is a button */
+.tilting #pad .sp,.tilting #pad .up,.tilting #pad .lf,.tilting #pad .rt,.tilting #pad .dn{display:none}
+@media(orientation:landscape){.tilting #pad{height:76px}.tilting #pad .sb{left:82px;top:0;height:76px}.tilting #pad .tk{top:-78px}}
 @media(orientation:portrait){ /* menus within a thumb's reach, and the runner left in view */
   #paused,#result{justify-content:flex-end;padding-bottom:calc(var(--b) + 5vh);background:linear-gradient(rgba(26,20,51,.1) 20%,rgba(26,20,51,.86) 58%)}
   #paused button{width:min(300px,100%)}

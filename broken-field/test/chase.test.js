@@ -55,9 +55,29 @@ test('moves cost stamina, and a winded runner cannot make them', () => {
   const w = new World({ items: [] }); play(w, 1, () => ({ steer: 0 })); const a = w.player.stamina; w.step({ steer: 0, act: 'spin' }); assert.ok(Math.abs(a - w.player.stamina - COST.spin) < 0.01);
   const v = new World({ items: [] }); let n = 0; const ev = play(v, 9, (w) => ({ steer: 0, sprint: true, act: ++n % 60 ? null : 'spin' })); assert.ok(ev.some((e) => e.type === 'winded')); const i = ev.findIndex((e) => e.type === 'winded'); assert.ok(ev.slice(0, i).filter((e) => e.type === 'move').length <= 6);
 });
-test('you can turn round, run back, and turn upfield again', () => {
-  let back = 0; const w = new World({ items: [] }); play(w, 30, (w) => { back = Math.max(back, w.player.vz); return { steer: 0, act: !w.a && w.t > 4 ? (w.a = 1, 'turn') : w.a === 1 && w.t > 6 ? (w.a = 2, 'turn') : null }; });
-  assert.ok(back > 6.5, `top speed going back ${back.toFixed(1)}`); assert.equal(w.state, 'td');
-  const v = new World({ items: [] }); play(v, 12, once((w) => w.t > 2, 'turn')); assert.equal(v.state, 'oob'); assert.ok(v.player.z > 9 * YD);
+// Hold the steering at `v` from t0 until `until(w)`, otherwise run straight.
+const lean = (v, t0, until, rest = {}) => (w) => { if (w.t > t0 && !w.done) { if (until(w)) w.done = w.t; else return { steer: v, ...rest }; } return { steer: 0, ...rest }; };
+test('held hard over he turns right round; let go and he runs back; again, and he scores', () => {
+  for (const v of [-1.3, 1.3]) {
+    let back = 0, t = 0; const w = new World({ items: [] }); play(w, 40, (w) => { back = Math.max(back, w.player.vz); if (w.t > 4 && !w.a) { if (Math.abs(w.player.yaw) > 2.4) { w.a = w.t; t = w.t - 4; } else return { steer: v }; } if (w.a && w.t > w.a + 2 && !w.b) { if (Math.abs(w.player.yaw) < 0.7 || Math.abs(w.player.yaw) > 5.5) w.b = 1; else return { steer: v }; } return { steer: 0 }; });
+    assert.ok(t > 0.4 && t < 1.3, `about turn took ${t.toFixed(2)} s`); assert.ok(back > 6.5, `top speed going back ${back.toFixed(1)}`); assert.equal(w.state, 'td');
+  }
+  const v = new World({ items: [] }); play(v, 14, lean(1.3, 2, (w) => w.player.face < 0)); assert.equal(v.state, 'oob'); assert.ok(v.player.z > 9 * YD, 'and all the way back is out');
 });
-test('showboating the wrong way earns nothing', () => { const w = new World({ items: [] }); play(w, 2.5, (w) => ({ steer: 0, showboat: w.player.face < 0, act: !w.did && w.t > 1.2 ? (w.did = true, 'turn') : null })); assert.equal(w.showPts, 0); assert.equal(w.tally.showboat, 0); });
+test('ordinary steering never turns him round, and letting go early straightens him up', () => {
+  const w = new World({ items: [] }); let most = 0; play(w, 3, (w) => { most = Math.max(most, Math.abs(w.player.yaw)); return { steer: Math.sin(w.t * 2) > 0 ? 1 : -1 }; }); assert.ok(most < 1.1, most.toFixed(2)); assert.equal(w.player.face, 1);
+  const u = new World({ items: [] }); play(u, 4, lean(1.3, 1, (w) => w.player.yaw > 1.3)); assert.ok(Math.abs(u.player.yaw) < 0.1, u.player.yaw.toFixed(2)); assert.equal(u.player.face, 1);
+});
+test('flat out, the same turn is much wider', () => {
+  const wide = (rest) => { const w = new World({ items: [] }); let x0; play(w, 5, (w) => { if (w.t < 2) return { steer: 0, ...rest }; x0 ??= w.player.x; w.far = Math.max(w.far || 0, w.player.x - x0); return Math.abs(w.player.yaw) < 2.6 ? { steer: 1.3, ...rest } : { steer: 0, ...rest }; }); return w.far; };
+  const run = wide({}), sprint = wide({ sprint: true }); assert.ok(sprint > run * 1.25, `${run.toFixed(1)} m running, ${sprint.toFixed(1)} m sprinting`);
+});
+test('pulling back turns him once per pull, away from the near sideline', () => {
+  const w = new World({ items: [] }); play(w, 5, (w) => ({ steer: 0, back: w.t > 2 })); assert.equal(w.player.face, -1); assert.ok(Math.abs(Math.abs(w.player.yaw) - Math.PI) < 0.1);
+  const s = new World({ items: [] }); s.player.x = 12; s.player.settle(s.player.cur); play(s, 2.2, (w) => ({ steer: 0, back: w.t > 1 })); assert.notEqual(s.state, 'oob');
+});
+test('a curved swipe picks the way he spins, and can overrule a juke that has only just begun', () => {
+  for (const dir of [-1, 1]) { const w = new World({ items: [] }); play(w, 1.4, once((w) => w.t > 1, 'spin', { dir })); assert.equal(w.player.spinDir, dir); }
+  const w = new World({ items: [] }); const ev = play(w, 1.6, (w) => ({ steer: 0, act: !w.a && w.t > 1 ? (w.a = w.t, 'right') : w.a && !w.b && w.t > w.a + 0.05 ? (w.b = 1, 'spin') : null, dir: 1 })); assert.deepEqual(ev.filter((e) => e.type === 'move').map((e) => e.move), ['right', 'spin']);
+});
+test('showboating the wrong way earns nothing', () => { const w = new World({ items: [] }); play(w, 2.5, (w) => ({ steer: 0, showboat: w.player.face < 0, back: w.t > 1.2 })); assert.equal(w.showPts, 0); assert.equal(w.tally.showboat, 0); });

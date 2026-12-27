@@ -13,7 +13,8 @@ export const BANDS = [[2.6, 500], [7.4, 250], [99, 100]];
 export const bandAt = (x) => BANDS.find(([w]) => Math.abs(x) <= w)[1];
 export const DT = 1 / 120;
 // Stamina spent on each move, out of 1. Trucking is paid for with its own meter.
-export const COST = { left: 0.13, right: 0.13, spin: 0.2, jump: 0.14, slide: 0.17, stiff: 0.16, turn: 0.1, truck: 0 };
+export const COST = { left: 0.13, right: 0.13, spin: 0.2, jump: 0.14, slide: 0.17, stiff: 0.16, truck: 0 };
+export const HARD = 1.1; // steer past this and he keeps turning, right round if you hold it
 const BACK_LINE = 10 * YD; // behind your own end zone
 
 // How sharply he can change direction at a given speed: everything at a jog,
@@ -91,7 +92,7 @@ export class World {
     this.best = 0;
     this.defenders = []; this.props = []; this.mud = []; this.zones = []; this.grips = [];
     const p = this.player = new Actor(0, 1.5, 0, 1, 1);
-    Object.assign(p, { isPlayer: true, move: null, moveT: 0, cool: 0, lat: 0, last: null, lastT: 9, stamina: 1, buffer: null, bufT: 0, hand: 1, stiffSide: -1, face: 1, base: 0 }); // face: 1 upfield, -1 turned back; base: the yaw that goes with it
+    Object.assign(p, { isPlayer: true, move: null, moveT: 0, cool: 0, lat: 0, last: null, lastT: 9, stamina: 1, buffer: null, bufT: 0, hand: 1, stiffSide: -1, face: 1, base: 0, hardT: 0, wheel: 0, round: 0 }); // face: 1 upfield, -1 turned back; base: the yaw that goes with it; wheel: turning on, which way; round: going right about
     this.injuries = { ...noInjuries(), ...level.injuries }; this.applyInjuries();
     p.settle(Pose.idle(0, true));
     this.ball = { x: [0, 0, 0], v: [0, 0, 0], held: true };
@@ -149,10 +150,11 @@ export class World {
   points(n) { const v = Math.round(n * this.combo); this.score += v; this.tally.tricks += v; return v; }
   bump() { this.combo = Math.min(8, this.combo + 1); this.comboT = 4; }
 
-  // How far ahead of the runner something is, the way he is facing.
-  ahead(d) { return (this.player.z - d.z) * this.player.face; }
+  // How far ahead of the runner something is, the way he is going.
+  ahead(d) { const p = this.player, a = p.wheel ? p.yaw : p.base; return (d.x - p.x) * Math.sin(a) - (d.z - p.z) * Math.cos(a); }
 
-  // input: { steer: -1..1, sprint, showboat, act: null|'left'|'right'|'spin'|'jump'|'slide'|'stiff'|'truck'|'turn' }
+  // input: { steer: -1..1 leans off the straight, beyond HARD keeps turning; back: go right about; sprint, showboat;
+  //          act: null|'left'|'right'|'spin'|'jump'|'slide'|'stiff'|'truck'; dir: -1|1, which way to spin }
   step(input, dt = DT) {
     this.t += dt; this.stateT += dt;
     const p = this.player;
@@ -177,7 +179,9 @@ export class World {
     const held = this.grips.length;
     if (!held) p.balance = Math.min(1, p.balance + dt * 0.4);
 
-    if (inp.act) { p.buffer = inp.act; p.bufT = 0.18; }
+    if (inp.act) { p.buffer = inp.act; p.bufDir = inp.dir || 0; p.bufT = 0.18; }
+    // a curved swipe can look straight at first: let the spin overrule a juke that has barely begun
+    if (live && p.buffer === 'spin' && p.bufDir && p.moveT < 0.11 && (p.move === 'left' || p.move === 'right')) { p.stamina += COST.left; p.move = null; p.cool = 0; }
     if (live && p.buffer && p.bufT > 0 && !p.move && p.cool <= 0 && p.y <= 0.02) this.startMove(p.buffer);
     else if (p.bufT <= 0) p.buffer = null;
 
@@ -197,16 +201,18 @@ export class World {
     if (muddy) want *= 0.68;
     want *= Math.max(0.45, 1 - 0.2 * held) * (0.55 + 0.45 * p.balance);
     if (p.move === 'truck') want = Math.max(want, 9.6);
-    if (p.move === 'turn') want = 3;
+    if (p.wheel && !p.move) want = Math.min(want, sprint ? 6.6 : 5.6); // nobody corners flat out
     if (p.move === 'slide') want = p.slideV * (1 - 0.35 * p.moveT / p.slideT);
     const grip = this.grip * (muddy ? 0.6 : 1);
     p.speed += clamp(want - p.speed, -10 * dt, 9 * dt * (0.5 + 0.5 * grip));
 
     const air = p.move === 'jump' || p.move === 'slide'; // no steering in either
-    const steer = this.state === 'ready' ? 0 : live ? clamp(inp.steer || 0, -1, 1) : 0;
-    const nimble = p.move === 'turn' ? 1 : agility(p.speed);
-    const turn = (air ? 0.7 : p.move === 'turn' ? 11 : 7 * nimble) * (p.move === 'turn' ? 0.5 + 0.5 * grip : grip), off = p.base + steer * 1.02 - p.yaw;
-    p.yaw += clamp(off * (air ? 1 : 9 * grip * nimble) * dt, -turn * dt, turn * dt);
+    const steer = this.state === 'ready' ? 0 : live ? clamp(inp.steer || 0, -1.3, 1.3) : 0, soft = clamp(steer, -1, 1);
+    const nimble = agility(p.speed);
+    this.wheel(steer, live && !!inp.back, dt);
+    const turn = (air ? 0.7 : 7 * nimble) * grip, off = p.wheel ? p.wheel * 0.6 : p.base + soft * 1.02 - p.yaw;
+    if (p.wheel && !air) p.yaw += p.wheel * 4.7 * Math.sqrt(nimble) * (0.4 + 0.6 * grip) * Math.min(1, p.wheelT * 6) * dt; // wide when quick, tight when slow
+    else p.yaw += clamp(off * (air ? 1 : 9 * grip * nimble) * dt, -turn * dt, turn * dt);
 
     // moves
     p.lat = 0; p.spinYaw = 0;
@@ -230,7 +236,6 @@ export class World {
       } else if (p.move === 'truck' && t > 1.5) this.endMove(0.1);
       else if (p.move === 'slide' && t > p.slideT) { this.endMove(0.28); p.speed = Math.min(p.speed, 5.2); }
       else if (p.move === 'stiff' && t > 0.62) this.endMove(0.35);
-      else if (p.move === 'turn' && (Math.abs(off) < 0.5 || t > 0.7)) this.endMove(0.05);
     }
     // carried velocity lags the feet when footing is poor
     const fx = Math.sin(p.yaw) * p.speed + Math.cos(p.yaw) * p.lat, fz = -Math.cos(p.yaw) * p.speed + Math.sin(p.yaw) * p.lat;
@@ -251,7 +256,6 @@ export class World {
       if (this.state === 'ready') { g = Pose.idle(p.t, true); kind = 'idle'; }
       else if (p.move === 'left' || p.move === 'right') g = Pose.juke((p.move === 'left') !== m ? -1 : 1, p.moveT / 0.32);
       else if (p.move === 'spin') g = Pose.spin(p.moveT / 0.56);
-      else if (p.move === 'turn') g = Pose.plant((off > 0) !== m ? 1 : -1);
       else if (p.move === 'jump') g = Pose.hurdle(p.moveT / 0.75);
       else if (p.move === 'slide') g = Pose.slide();
       else if (p.move === 'truck') g = Pose.truck(ph);
@@ -263,7 +267,7 @@ export class World {
     }
     if (p.move !== 'jump' && p.move !== 'slide' && this.state !== 'ready') for (const [k, sd] of [['legL', -1], ['legR', 1]]) if (this.sev(k)) Pose.limpOn(g, sd, this.sev(k), p.phase);
     if (this.sev('ribs') && !p.move) { g[0] += 0.15 * this.sev('ribs'); }
-    g[1] += clamp(off * 0.5, -0.3, 0.3);
+    g[1] += clamp(off * 0.5, -0.36, 0.36);
     p.rate = p.move ? 22 : 18;
     p.aim(g, kind); p.drive(dt);
     if (p.showing) {
@@ -272,6 +276,26 @@ export class World {
       if (this.yards > this.best - 0.5) this.showPts += 110 * dt * this.combo; // fresh ground only
       this.power = Math.min(1, this.power + dt * 0.12);
     } else { this.showT = 0; if (this.showPts && !held && p.balance > 0.8) this.bankShow(); } // not while someone is hanging off you
+  }
+
+  // Steering eases him off whichever straight he is on: upfield, or back the
+  // other way. Held hard over he keeps turning; let go and he straightens up
+  // along the nearer of the two.
+  wheel(steer, back, dt) {
+    const p = this.player, hard = Math.abs(steer) > HARD ? Math.sign(steer) : 0;
+    p.hardT = hard && hard === p.hardWas ? p.hardT + dt : 0; p.hardWas = hard;
+    if (back && !p.backWas && !p.round && !p.move) { // turn away from the sideline first, then the way you lean, then away from whoever is closest
+      let near = 12, dir = 1; for (const d of this.defenders) { const r = Math.hypot(d.x - p.x, d.z - p.z); if (r < near && !d.body.limp) { near = r; dir = (d.x > p.x ? -1 : 1) * p.face; } }
+      if (Math.abs(steer) > 0.15) dir = Math.sign(steer); if (Math.abs(p.x) > HALF_W - 2.5) dir = -Math.sign(p.x) * p.face;
+      p.round = dir; p.roundTo = p.base + dir * Math.PI;
+    }
+    p.backWas = back;
+    if (p.round && (p.roundTo - p.yaw) * p.round < 0.45) p.round = 0;
+    if (p.round && hard && hard !== p.round) p.round = 0; // changed your mind
+    const was = p.wheel; p.wheel = p.round || (p.hardT > 0.14 ? hard : 0);
+    p.wheelT = p.wheel && p.wheel === was ? p.wheelT + dt : 0;
+    if (p.wheel || was) p.base = Math.round(p.yaw / Math.PI) * Math.PI;
+    p.face = Math.cos(p.base) > 0 ? 1 : -1;
   }
 
   bankShow() { const n = Math.round(this.showPts); this.showPts = 0; if (n < 20) return; this.score += n; this.tally.showboat += n; this.emit('showboat', { pts: n }); }
@@ -292,21 +316,16 @@ export class World {
     p.move = m; p.moveT = 0; p.moveV = p.speed; p.buffer = null; p.last = m; p.lastT = 0;
     if (m === 'jump') { p.vy = 5.1 * (1 - 0.1 * Math.max(this.sev('legL'), this.sev('legR'))); p.y = 0.021; }
     if (m === 'left' || m === 'right') p.speed *= 0.93;
-    if (m === 'turn') { // plant and go the other way, rolling away from whoever is closest
-      let near = 12, dir = 1; for (const d of this.defenders) { const r = Math.hypot(d.x - p.x, d.z - p.z); if (r < near && !d.body.limp) { near = r; dir = (d.x > p.x ? -1 : 1) * p.face; } }
-      if (Math.abs(p.steer) > 0.15) dir = Math.sign(p.steer); if (Math.abs(p.x) > HALF_W - 2) dir = -Math.sign(p.x) * p.face; // never out over the sideline
-      p.face *= -1; p.base += dir * Math.PI; p.speed *= 0.4;
-    }
     if (m === 'slide') { p.slideV = Math.max(7.6, p.speed * 1.08); p.slideT = 0.56 + 0.3 * (1 - this.grip); } // wet grass carries you further
     if (m === 'spin') {
       p.speed *= 0.9;
       // spin the way you are heading; dead straight, away from the closest man
       let near = 9, dir = 1;
       for (const d of this.defenders) { const r = Math.hypot(d.x - p.x, d.z - p.z); if (r < near && !d.body.limp) { near = r; dir = (d.x > p.x ? -1 : 1) * p.face; } }
-      p.spinDir = Math.abs(p.steer) > 0.15 ? Math.sign(p.steer) : Math.abs(p.yaw - p.base) > 0.06 ? Math.sign(p.yaw - p.base) : dir;
+      p.spinDir = p.bufDir ? p.bufDir : Math.abs(p.steer) > 0.15 ? Math.sign(p.steer) : Math.abs(p.yaw - p.base) > 0.06 ? Math.sign(p.yaw - p.base) : dir;
     }
     // violent footwork can tear free of a grab
-    const odds = { spin: 1, truck: 1, stiff: 0.6, left: 0.55, right: 0.55, jump: 0.35, slide: 0.45, turn: 0.3 }[m];
+    const odds = { spin: 1, truck: 1, stiff: 0.6, left: 0.55, right: 0.55, jump: 0.35, slide: 0.45 }[m];
     const n = this.grips.length;
     this.grips = this.grips.filter((g) => Math.random() > odds);
     if (n && !this.grips.length) this.emit('breakFree');

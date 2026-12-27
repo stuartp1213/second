@@ -22,7 +22,7 @@ const medalFor = (li, s) => medals(li).reduce((m, v, i) => (s >= v ? i + 1 : m),
 await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
 let view; try { view = new View($('view')); } catch (e) { $('nogl').hidden = false; throw e; }
 const snd = new Sound(), input = new Input({ view: $('view'), pad: $('pad'), stick: $('stick') });
-view.gore = save.gore; snd.on = save.sound; input.tilt.on = save.tilt;
+view.gore = save.gore; snd.on = save.sound; input.tiltOn = save.tilt;
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 const buzz = (p) => { if (save.buzz) try { navigator.vibrate?.(p); } catch {} };
 
@@ -57,22 +57,22 @@ function tip(id) {
   const hurt = Object.keys(G.inj).filter((k) => grade(G.inj[k]));
   const t = {
     // two thumbs, keyboard, one thumb
-    juke: ['Drag left or right on the left side to steer. When a ring lights up under a defender, juke.', 'Steer with A and D. When a ring lights up under a defender, juke with Q or E.', 'Drag your thumb anywhere to steer. When a ring lights up under a defender, flick left or right to juke.'],
-    sprint: ['Beaten defenders get up and chase. Arrows show how close they are. Push the stick up to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold W to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Push your thumb up and hold to sprint clear.'],
+    juke: ['Drag left or right on the left side to steer. When a ring lights up under a defender, juke.', 'Steer with A and D. When a ring lights up under a defender, juke with Q or E.', 'Drag your thumb anywhere to steer. When a ring lights up under a defender, flick left or right to juke.', 'Tip the phone to steer. When a ring lights up under a defender, swipe left or right to juke.'],
+    sprint: ['Beaten defenders get up and chase. Arrows show how close they are. Push the stick up to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold W to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Push your thumb up and hold to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold a thumb anywhere to sprint clear.'],
     showboat: ['Hold the star to showboat for points. Milk it and the pack will run you down, and the points are gone.', 'Hold V to showboat for points. Milk it and the pack will run you down, and the points are gone.'],
-    turn: ['Boxed in? Pull the stick down to turn round and run back. Pull again to turn upfield.', 'Boxed in? Press S to turn round and run back. Press it again to turn upfield.', 'Boxed in? Turn round and run back. Turn again to head upfield.'],
+    turn: ['Boxed in? Hold the stick hard over and he keeps turning, right round if you like. Let go to straighten up.', 'Boxed in? Press S to turn round and run back. Press it again to turn upfield.', 'Boxed in? Hold your thumb hard over and he keeps turning, right round if you like. Let go to straighten up.', 'Boxed in? Keep the phone tipped hard over and he keeps turning, right round if you like. Level it to straighten up.'],
     wind: ['Every move costs stamina, and so does sprinting. Run out and all you can do is run.'],
-    jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.', 'Flick up to clear hurdles. Clip one and you will trip.'],
-    dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.', 'Blue rings and blue helmets dive low. Flick up to hurdle them.'],
+    jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.', 'Flick up to clear hurdles. Clip one and you will trip.', 'Swipe up to clear hurdles. Clip one and you will trip.'],
+    dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.', 'Blue rings and blue helmets dive low. Flick up to hurdle them.', 'Blue rings and blue helmets dive low. Swipe up to hurdle them.'],
     zone: ['Run over the glowing strips for a bigger multiplier.'],
-    spin: ['Linemen stay on their feet and grab. Spin slips and breaks tackles.', 'Linemen stay on their feet and grab. Spin with R to break tackles.', 'Linemen stay on their feet and grab. Tap to spin out of tackles.'],
-    slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
+    spin: ['Linemen stay on their feet and grab. Spin slips and breaks tackles.', 'Linemen stay on their feet and grab. Spin with R to break tackles.', 'Linemen stay on their feet and grab. Tap to spin out of tackles.', 'Linemen stay on their feet and grab. Swipe in a curve, left or right, to spin out of tackles.'],
+    slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
     truck: ['Beating defenders fills the truck meter. When it is full, run someone over.', 'Beating defenders fills the truck meter. When it is full, press T and run someone over.'],
     walls: ['Walls do not move. Find the gap, and let defenders find the wall.'],
     missile: ['Red helmets come fast but cannot turn. Wait, then juke.'],
     mud: ['Mud and rain: cut early, because you will slide.'],
   }[id];
-  if (t) return t[touchy() ? (input.one ? 2 : 0) : 1] || t[0];
+  if (t) return t[touchy() ? (input.tilting ? 3 : input.one ? 2 : 0) : 1] || t[input.one ? 2 : 0] || t[0];
   if (hurt.length) return `Playing hurt: ${hurt.map((k) => PART_NAMES[k] + (grade(G.inj[k]) === 2 ? ' broken' : ' sore')).join(', ')}. Score untouched and the trainer patches one up.`;
   return '';
 }
@@ -88,7 +88,7 @@ input.onGo = () => {
 function pop(text, pts, cls = '') { const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = text; if (pts) { const s = document.createElement('small'); s.textContent = '+' + pts; e.append(s); } const box = $('pops'); if (!cls.includes('huge')) for (const o of [...box.children]) if (!o.classList.contains('bad')) o.remove(); if (cls.includes('bad')) e.style.top = '38%'; box.append(e); setTimeout(() => e.remove(), cls.includes('huge') ? 2200 : 1100); }
 // Running list of tricks in the current combo.
 function feed(name, pts) { const e = document.createElement('div'); e.innerHTML = `<span>${name}</span><b>${pts}</b>`; const f = $('feed'); f.append(e); while (f.children.length > 5) f.firstChild.remove(); }
-const HOW = { left: 'Juked!', right: 'Juked!', spin: 'Spun out!', jump: 'Hurdled!', slide: 'Slid under!', turn: 'Turned around!' };
+const HOW = { left: 'Juked!', right: 'Juked!', spin: 'Spun out!', jump: 'Hurdled!', slide: 'Slid under!' };
 function handle(e, w) {
   const p = w.player, dirt = w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a];
   switch (e.type) {
@@ -99,7 +99,7 @@ function handle(e, w) {
     case 'winded': snd.puff(); pop('Out of breath', 0, 'bad'); buzz(20); break;
     case 'commit': if (e.d.rear) buzz([10, 30, 10]); break;
     case 'land': snd.step(true); view.burst(p.x, 0.05, p.z, { n: 6, v: 2, cols: dirt, r: 0.06 }); break;
-    case 'evade': snd.ding(w.combo); snd.cheer(); pop(e.rear ? 'Shaken off!' : HOW[e.how] || (e.close ? 'Too close!' : 'Beaten!'), e.pts); feed({ left: 'Juke', right: 'Juke', spin: 'Spin', jump: 'Hurdle', slide: 'Slide', turn: 'Turn' }[e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
+    case 'evade': snd.ding(w.combo); snd.cheer(); pop(e.rear ? 'Shaken off!' : HOW[e.how] || (e.close ? 'Too close!' : 'Beaten!'), e.pts); feed({ left: 'Juke', right: 'Juke', spin: 'Spin', jump: 'Hurdle', slide: 'Slide' }[e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
     case 'stiffed': snd.hit(6); snd.ding(w.combo); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.12; buzz(40); pop('Stiff arm!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 7, 3.5); view.teeth(x, y, z, 5); } feed('Stiff arm', e.pts); G.scale = 0.35; G.slow = 0.25; G.hype = 1; break;
     case 'swept': { const [x, y, z] = e.d.at(J.KNL); snd.hit(7); snd.ding(w.combo); view.pow(x, y + 0.2, z, 0.7); view.shake = 0.16; buzz(45); pop('Swept!', e.pts); feed('Slide tackle', e.pts); view.blood(x, y, z, 12, 4); view.teeth(e.d.x, 1.4, e.d.z, 4); G.scale = 0.3; G.slow = 0.35; G.hype = 1; break; }
     case 'truck': snd.hit(10); view.pow(e.d.x, 1.1, e.d.z, 1.3); view.shake = 0.3; buzz([30, 20, 50]); pop('Flattened!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 30, 6); view.teeth(x, y, z, 9); snd.squelch(); } feed('Truck', e.pts); G.scale = 0.25; G.slow = 0.35; G.hype = 1; view.burst(e.d.x, 1, e.d.z, { n: 14, v: 5, cols: [0xffd21f, 0xffffff, 0xff5a2c] }); break;
@@ -166,12 +166,13 @@ function levelGrid() {
   for (const b of $('grid').children) b.onclick = () => tapGo(() => startLevel(+b.dataset.l));
 }
 $('howBody').innerHTML = [
-  ['One thumb', 'Hold the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. Tap to spin. The rest are buttons along the bottom.', ''],
-  ['Two thumbs', 'Hold the phone sideways. Steer and sprint with the left, and use the buttons on the right. Pull the stick down to turn round.', 'A D steer, W sprints, S turns'],
+  ['One thumb', 'Hold the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. Tap or flick in a curve to spin. The rest are buttons along the bottom.', ''],
+  ['Tilt', 'Turn it on in Settings. Tip the phone to steer and hold a thumb anywhere to sprint. Swipe left or right to juke, up to hurdle, down to slide, and in a curve to spin that way.', ''],
+  ['Two thumbs', 'Hold the phone sideways. Steer and sprint with the left, and use the buttons on the right.', 'A D steer, W sprints'],
   ['Sprint', 'The faster you go, the harder it is to change direction. Ease off before you cut.', ''],
   ['Stamina', 'Sprinting and every move but the truck use it up. Empty it and you must get your breath back before you can do either.', ''],
   ['The chase', 'Beaten defenders get up and come after you. A steady run just holds them off. Arrows point at them and grow as they close in. When one flashes, he is about to dive: juke, spin or sprint.', ''],
-  ['Turn round', 'Boxed in? Run back the other way, then turn upfield again when there is room.', 'S'],
+  ['Turn round', 'Hold the steering hard over and he keeps turning, right round if you like. Let go and he straightens up, upfield or back. Pulling the stick down turns him too.', 'S'],
   ['Juke', 'A hard cut to one side. Wait for the ring under a defender, then go.', 'Q or E'],
   ['Spin', 'Slides off tacklers and tears you out of a grab. You roll the way you are heading.', 'R'],
   ['Hurdle', 'Over obstacles, and over blue-helmet divers.', 'Space'],
@@ -184,8 +185,8 @@ $('howBody').innerHTML = [
 ].map(([h, t, k]) => `<p><b>${h}</b>${t}${k ? ` <kbd>${k}</kbd>` : ''}</p>`).join('');
 const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore']];
 function settings() {
-  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + '<p>With tilt on, tip the phone like a steering wheel. However you are holding it at the hike counts as straight ahead.</p>';
-  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; save[k] = !save[k]; if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'tilt') { input.tilt.on = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); snd.tap(); settings(); };
+  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p>';
+  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; save[k] = !save[k]; if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); snd.tap(); settings(); };
 }
 $('play').onclick = () => tapGo(() => startLevel(Math.min(save.open, LEVELS.length) - 1));
 $('pick').onclick = () => { snd.unlock(); snd.tap(); levelGrid(); show('levels'); };
@@ -207,7 +208,8 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const chase = (v, dt) => {
   const w = G.world, p = w.player, s = G.snap, x = s[J.PELVIS * 3], y = s[J.PELVIS * 3 + 1], z = s[J.PELVIS * 3 + 2], ease = (r) => (G.cut ? 1 : 1 - Math.exp(-r * dt)), down = p.body.limp, still = calm.matches, P = v.portrait;
   const sp = Math.hypot(p.vx, p.vz); G.rush = lerp(G.rush || 0, down || w.state !== 'live' ? 0 : p.move === 'truck' ? 1.15 : clamp((sp - 5.4) / 4, 0, 1), ease(3.5));
-  const want = p.base + (p.yaw - p.base) * 0.6; G.camYaw = G.cut ? want : lerp(G.camYaw, want, ease(p.move === 'turn' || Math.abs(want - G.camYaw) > 0.9 ? 7 : 3.5));
+  G.wheel = lerp(G.cut ? 0 : G.wheel || 0, p.wheel ? 1 : 0, ease(p.wheel ? 9 : 3)); const want = lerp(p.base + (p.yaw - p.base) * 0.6, p.yaw + 0.25 * p.wheel, G.wheel); // looks into a turn
+  G.camYaw = G.cut ? want : lerp(G.camYaw, want, ease(p.wheel || Math.abs(want - G.camYaw) > 0.9 ? 6.5 : 3.5));
   const R = G.rush, a = G.camYaw, D = P ? lerp(5.6, 4.7, R) : lerp(3.9, 2.9, R), H = P ? lerp(2.9, 2.3, R) : down ? 1.9 : lerp(2.1, 1.62, R), aim = P ? -0.5 : 1.3, fov = P ? lerp(70, 82, R) : lerp(60, still ? 66 : 80, R);
   if (w.state === 'ready' && G.intro < 1) { // fly back over the field so you can read the defence
     const u = 1 - (1 - G.intro) ** 2.2, e = u * u * (3 - 2 * u); G.sx = x; G.sz = z;
@@ -218,7 +220,7 @@ const chase = (v, dt) => {
     const beat = still || p.y > 0.02 || p.move === 'slide' || down ? 0 : Math.cos(2 * p.phase) * (0.012 + 0.03 * R); // the camera takes each footfall too
     v.camPos.set(G.sx * 0.95 - Math.sin(a) * D, lerp(v.camPos.y, H + (y - 0.95) * 0.25 - beat, ease(14)), G.sz + Math.cos(a) * D);
     v.camAt.set(G.sx + Math.sin(a) * 10, aim, G.sz - Math.cos(a) * 10); v.fov = fov;
-    v.roll = still ? 0 : lerp(v.roll || 0, -0.09 * (p.yaw - p.base) * (p.move === 'turn' ? 0 : 1) - 0.006 * p.lat + 0.006 * R * Math.sin(p.phase), ease(7));
+    v.roll = still ? 0 : lerp(v.roll || 0, (p.wheel ? -0.07 * p.wheel : -0.09 * (p.yaw - p.base)) - 0.006 * p.lat + 0.006 * R * Math.sin(p.phase), ease(7));
   }
   v.rush = still || down ? 0 : R; v.seeThroughFrom = D * 0.72;
   G.cut = false;
@@ -256,7 +258,7 @@ function hud(w) {
   const y = Math.round(w.yards * 2) / 2; set('y', y, (v) => { $('prog').style.width = $('runner').style.left = v + '%'; $('where').textContent = v >= 100 ? 'Touchdown' : `${Math.ceil(100 - v)} to go`; });
   set('st', Math.round(p.stamina * 50), (v) => ($('stam').style.width = v * 2 + '%')); set('g', !!p.gassed, (v) => { $('stam').parentElement.classList.toggle('gas', v); $('pad').classList.toggle('tired', v); });
   set('pw', Math.round(w.power * 50), (v) => { $('pow').style.width = v * 2 + '%'; }); set('tk', w.power >= 1, (v) => (document.querySelector('.tk').hidden = !v));
-  set('bk', p.face < 0 && w.state === 'live', (v) => { const b = $('back'); b.hidden = !v; b.textContent = touchy() ? (input.one ? 'Running back' : 'Running back. Pull down to turn upfield') : 'Running back. Press S to turn upfield'; });
+  set('bk', p.face < 0 && w.state === 'live', (v) => { const b = $('back'); b.hidden = !v; b.textContent = touchy() ? 'Running back' : 'Running back. Press S to turn upfield'; });
   arrows(w);
   for (const k in w.injuries) set(k, grade(w.injuries[k]), (v) => $('b-' + k).setAttribute('class', 'g' + v));
   set('arm', w.canStiff(-1) || w.canStiff(1), (v) => document.querySelector('.md').classList.toggle('no', !v));

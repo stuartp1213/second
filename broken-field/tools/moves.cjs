@@ -1,7 +1,7 @@
 // Contact sheets of every move, from the game camera and side on. Writes shots/moves-<view>.png
 // Usage: node tools/moves.cjs [base url]
 const { chromium } = require('playwright'); const { execFileSync } = require('child_process'); const fs = require('fs'); fs.mkdirSync('shots', { recursive: true });
-const base = process.argv[2] || 'http://localhost:8080', F = 8, MOVES = { left: 0.36, spin: 0.6, jump: 0.8, slide: 0.7, stiff: 0.62, turn: 0.7, truck: 0.6, showboat: 0.45 };
+const base = process.argv[2] || 'http://localhost:8080', F = 8, MOVES = { left: 0.36, spin: 0.6, jump: 0.8, slide: 0.7, stiff: 0.62, truck: 0.6, showboat: 0.45 };
 (async () => {
   const b = await chromium.launch();
   const film = async (view) => {

@@ -31,8 +31,6 @@ export const juke = (d, u = 0.6) => {
   const g = u < 0.62 ? mix(sell, burst, ease((u - 0.12) / 0.34)) : mix(burst, gather, ease((u - 0.62) / 0.38));
   return d < 0 ? g : flipLegs(g);
 };
-// Foot jammed in the turf, hips dropped, shoulders already going the other way.
-export const plant = (d) => [0.3, d * 0.34, d * 0.75, d > 0 ? -0.1 : 0.95, d > 0 ? 0.95 : -0.1, d > 0 ? 0.95 : 1.15, d > 0 ? 1.15 : 0.95, d > 0 ? 0.5 : 0.1, d > 0 ? 0.1 : 0.5, 0.75, 0.2, 0.85, 0.12, 0.6, 1.95, 0.8];
 // Low and tight, stepping round: one foot whips past while the other pivots.
 export const spin = (u = 0) => { const a = cos(u * Math.PI * 2), b = sin(u * Math.PI * 2), hop = 0.05 * max(0, sin(u * Math.PI * 2 - 0.6)); return [0.46, 0.12 * b, 0.28 * b, 0.62 + 0.42 * a, 0.62 - 0.42 * a, 1.25 - 0.3 * b, 1.25 + 0.3 * b, 0.3, 0.3, 0.95, 0.5, 0.2, 0.06, 2.0, 2.05, 0.75, hop]; };
 // Lead knee up and over, trail leg tucks through, then reach for the ground.
