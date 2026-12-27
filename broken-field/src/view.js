@@ -12,6 +12,14 @@ const ramp = (() => { const t = new T.DataTexture(new Uint8Array([120, 120, 120,
 const toon = (o = {}) => new T.MeshToonMaterial({ gradientMap: ramp, ...o });
 const inkMat = (w) => { const m = new T.MeshBasicMaterial({ color: OUT, side: T.BackSide }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${w.toFixed(4)};`); }; m.customProgramCacheKey = () => 'ink' + w; return m; };
 
+// Anyone who gets between the camera and the runner dissolves, in a halftone.
+const NEAR = { value: 0 }; // metres at which it starts; 0 is off
+const seeThrough = (m, ink) => {
+  const was = m.onBeforeCompile, test = ink ? 'true' : 'length(mod(gl_FragCoord.xy, 6.) - 3.) > 4.4 * smoothstep(uNear * .62, uNear, d)'; // outlines go first
+  m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uNear = NEAR; s.fragmentShader = 'uniform float uNear;\n' + s.fragmentShader.replace('void main() {', `void main() { float d = 1. / gl_FragCoord.w; if (d < uNear && ${test}) discard;`); };
+  m.customProgramCacheKey = () => 'near' + !!ink; return m;
+};
+
 // ---- geometry helpers
 const cap = (r, l, sx = 1, sz = 1) => new T.CapsuleGeometry(r, l, 4, 11).scale(sx, 1, sz);
 const ball = (r, x = 1, y = 1, z = 1) => new T.SphereGeometry(r, 16, 12).scale(x, y, z);
@@ -71,6 +79,7 @@ const C = new T.Color(), lerp = (a, b, t) => a + (b - a) * t;
 const TWIST = [1, -1].map((k) => new T.Matrix4().makeRotationY(k * 1.5)); // where a foot points once the shin has gone
 
 export class View {
+  set seeThroughFrom(m) { NEAR.value = m; } // reset to 0 before each camera runs
   constructor(el) {
     const r = this.r = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
@@ -95,10 +104,10 @@ export class View {
 
   // --------------------------------------------------------------- players
   buildPlayers() {
-    const ink = inkMat(0.017);
+    const ink = seeThrough(inkMat(0.017), true), near = seeThrough(toon());
     this.parts = PARTS.map((p) => {
       const g = p.g(), n = p.limb || p.foot ? MAX * 2 : MAX;
-      const m = new T.InstancedMesh(g, toon(), n); m.castShadow = true; m.frustumCulled = false;
+      const m = new T.InstancedMesh(g, near, n); m.castShadow = true; m.frustumCulled = false;
       m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       this.scene.add(m);
       let o = null; if (p.ink) { o = new T.InstancedMesh(g, ink, n); o.instanceMatrix = m.instanceMatrix; o.frustumCulled = false; this.scene.add(o); }
@@ -235,7 +244,9 @@ export class View {
     });
     turf.anisotropy = 8;
     const tm = add(new T.PlaneGeometry(Wd, 124 * YD).rotateX(-Math.PI / 2), toon({ map: turf }), 0, 0, mid); tm.receiveShadow = true;
-    const ap = add(new T.PlaneGeometry(400, 500).rotateX(-Math.PI / 2), toon({ color: L.apron }), 0, -0.03, mid); ap.receiveShadow = true;
+    // the surround has a hole where the pitch goes, so it can never show through
+    const hw = Wd / 2 - 0.05, hl = 62 * YD - 0.05, strip = (x0, x1, z0, z1) => new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const ap = add(merge([strip(-200, -hw, -250, 250), strip(hw, 200, -250, 250), strip(-hw, hw, -250, -hl), strip(-hw, hw, hl, 250)]), toon({ color: L.apron }), 0, -0.03, mid); ap.receiveShadow = true;
     // stands: stepped blocks with a bouncing crowd
     const crowd = [], cc = [0xff5a2c, 0xffffff, 0x1fd1c1, 0xffd21f, 0xff3d8a, 0x6a35f2, 0x2362f5, 0xff8a00], step = [], tiers = 7;
     const side = (len, fn, ends) => { for (let t = 0; t < tiers; t++) { step.push(fn(new T.BoxGeometry(len, 1.05, 1.7), 0, 1 + t * 1.05 - 0.5, t * 1.7)); const n = Math.floor(len / 1.15); for (let i = 0; i < n; i++) if ((i * 31 + t * 17) % 7) crowd.push([fn, -len / 2 + (i + 0.5) * 1.15 + ((i * 13 + t * 7) % 5) * 0.09, 1.9 + t * 1.05, t * 1.7]); } };
@@ -246,7 +257,7 @@ export class View {
     side(50, (o, x, y, z) => (o.isBufferGeometry ? o.translate(x, y, 24 + z) : o.set(x, y, 24 + z)));
     const standC = new T.Color(L.apron).lerp(new T.Color(L.top), 0.55);
     add(merge(step), toon({ color: standC }));
-    const pg = merge([tint(new T.CapsuleGeometry(0.27, 0.34, 1, 6), 0xffffff), tint(new T.SphereGeometry(0.2, 6, 5).translate(0, 0.57, 0), 0xffd9b8)]);
+    const pg = merge([tint(new T.LatheGeometry([[0.24, -0.45], [0.3, 0.12], [0.1, 0.4]].map(([r, y]) => new T.Vector2(r, y)), 6), 0xffffff), tint(new T.SphereGeometry(0.2, 5, 4).translate(0, 0.55, 0), 0xffd9b8)]);
     const pm = toon({ vertexColors: true }); pm.onBeforeCompile = (s) => { s.uniforms.uT = this.uTime; s.uniforms.uH = this.uHype; s.vertexShader = 'uniform float uT,uH;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph = instanceMatrix[3].x * 3.1 + instanceMatrix[3].z * 1.7; transformed.y += abs(sin(uT * (3. + 5. * uH) + ph)) * (.06 + .5 * uH);'); };
     const cm = new T.InstancedMesh(pg, pm, crowd.length); crowd.forEach(([fn, x, y, z], i) => { fn(V, x, y, z); M.makeTranslation(V); cm.setMatrixAt(i, M); C.setHex(cc[(i * 7 + (i >> 3)) % cc.length]); cm.setColorAt(i, C); }); cm.frustumCulled = false; g.add(cm);
     // both squads watching from the touchline
@@ -337,7 +348,7 @@ export class View {
     this.rings.count = r; this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
     if (this.zones) for (const z of this.zones) { z.visible = !z.userData.z.hit; z.userData.f.material.opacity = 0.6 + 0.3 * Math.sin(this.time * 6); }
     if (this.blimp) this.blimp.position.x = -40 + Math.sin(this.time * 0.05) * 30;
-    camera(this, dt);
+    NEAR.value = 0; camera(this, dt);
     const px = snap[J.PELVIS * 3], pz = snap[J.PELVIS * 3 + 2], d = this.look.dir, ax = this.camAt.x - this.camPos.x, az = this.camAt.z - this.camPos.z, al = Math.hypot(ax, az) || 1; this.dirX = ax / al; this.dirZ = az / al; // which way the camera looks
     const sx = px + this.dirX * 7, sz = pz + this.dirZ * 7; this.sun.position.set(sx + d[0] * 1.5, d[1] * 1.5, sz + d[2] * 1.5); this.sun.target.position.set(sx, 0, sz);
     this.shake *= Math.exp(-6 * dt);

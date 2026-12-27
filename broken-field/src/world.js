@@ -249,10 +249,10 @@ export class World {
     else {
       const ph = m ? p.phase + Math.PI : p.phase;
       if (this.state === 'ready') { g = Pose.idle(p.t, true); kind = 'idle'; }
-      else if (p.move === 'left' || p.move === 'right') g = Pose.juke((p.move === 'left') !== m ? -1 : 1);
-      else if (p.move === 'spin') g = Pose.spin(ph);
+      else if (p.move === 'left' || p.move === 'right') g = Pose.juke((p.move === 'left') !== m ? -1 : 1, p.moveT / 0.32);
+      else if (p.move === 'spin') g = Pose.spin(p.moveT / 0.56);
       else if (p.move === 'turn') g = Pose.plant((off > 0) !== m ? 1 : -1);
-      else if (p.move === 'jump') g = Pose.hurdle();
+      else if (p.move === 'jump') g = Pose.hurdle(p.moveT / 0.75);
       else if (p.move === 'slide') g = Pose.slide();
       else if (p.move === 'truck') g = Pose.truck(ph);
       else if (p.move === 'stiff') g = Pose.stiff(ph, m ? -p.stiffSide : p.stiffSide);

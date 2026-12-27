@@ -220,7 +220,7 @@ const chase = (v, dt) => {
     v.camAt.set(G.sx + Math.sin(a) * 10, aim, G.sz - Math.cos(a) * 10); v.fov = fov;
     v.roll = still ? 0 : lerp(v.roll || 0, -0.09 * (p.yaw - p.base) * (p.move === 'turn' ? 0 : 1) - 0.006 * p.lat + 0.006 * R * Math.sin(p.phase), ease(7));
   }
-  v.rush = still || down ? 0 : R;
+  v.rush = still || down ? 0 : R; v.seeThroughFrom = D * 0.72;
   G.cut = false;
 };
 const replayCam = (v, dt) => { const R = G.rep, s = G.snap, x = s[J.CHEST * 3], y = s[J.CHEST * 3 + 1], z = s[J.CHEST * 3 + 2], a = R.side * (0.9 + (R.t - R.hit + 1.1) * 0.42), d = (v.portrait ? 5.6 : 4.1), k = G.cut ? 1 : 1 - Math.exp(-7 * dt); v.camPos.set(lerp(v.camPos.x, x + Math.sin(a) * d, k), lerp(v.camPos.y, 1.25, k), lerp(v.camPos.z, z + Math.cos(a) * d, k)); v.camAt.set(lerp(v.camAt.x, x, k), lerp(v.camAt.y, Math.max(0.55, y * 0.85), k), lerp(v.camAt.z, z, k)); v.fov = 50; G.cut = false; };
@@ -239,10 +239,10 @@ function arrows(w) {
   }
   on.sort((m, n) => m.r - n.r);
   const show = []; for (const o of on) if (show.length < ARROWS.length && !show.some((q) => Math.abs(q.th - o.th) < 0.3)) show.push(o); // one arrow per direction
-  const W = innerWidth, H = innerHeight;
+  const W = innerWidth, H = innerHeight, P = H > W; // upright, keep clear of the buttons
   ARROWS.forEach((e, i) => {
     const o = show[i]; if (e.hidden !== !o) e.hidden = !o; if (!o) return;
-    const c = clamp(1 - (o.r - 1.8) / 13, 0, 1), k = (0.3 + 0.95 * c ** 1.6) * Math.min(1, H / 420 + 0.1), x = W / 2 + Math.sin(o.th) * Math.min(W * 0.3, 330), y = H * 0.5 + Math.cos(o.th) * (H * 0.47 - 44 * k);
+    const c = clamp(1 - (o.r - 1.8) / 13, 0, 1), k = (0.3 + 0.95 * c ** 1.6) * Math.min(1, H / 420 + 0.1), x = W / 2 + Math.sin(o.th) * Math.min(W * 0.3, 330), y = P ? H * 0.5 + Math.cos(o.th) * H * 0.245 : H * 0.5 + Math.cos(o.th) * (H * 0.47 - 44 * k);
     e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(-o.th).toFixed(3)}rad) scale(${k.toFixed(3)})`; e.style.opacity = (0.55 + 0.45 * c).toFixed(2); e.style.zIndex = 9 - i;
     e.className = (o.d.T.low ? 'low' : '') + (o.d.st === 'chase' ? '' : ' now');
   });

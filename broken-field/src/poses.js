@@ -3,6 +3,11 @@
 import { legs } from './gait.js';
 const { sin, cos, max } = Math;
 
+const ease = (u) => { const v = max(0, u < 1 ? u : 1); return v * v * (3 - 2 * v); };
+const mix = (a, b, k) => a.map((v, i) => v + ((b[i] || 0) - v) * k);
+// Swap the leg and splay columns, so a pose can be written for one side only.
+const flipLegs = (g) => { const o = [...g]; o[1] = -g[1]; o[2] = -g[2]; [o[3], o[4], o[5], o[6], o[7], o[8]] = [g[4], g[3], g[6], g[5], g[8], g[7]]; return o; };
+
 // Arms and shoulders swing against the legs.
 export function run(ph, s, carry) {
   const [tl, tr, kl, kr, lift] = legs(ph, s), a = cos(ph - 0.35), w = 0.35 + 0.65 * s;
@@ -17,15 +22,30 @@ export function run(ph, s, carry) {
 }
 export const idle = (t, carry) => [0.06, 0, 0, 0.1 + 0.02 * sin(t * 2), -0.06, 0.16, 0.12, 0.12, 0.12, 0.1, 0.12, 0.2, 0.15, 0.4, carry ? 1.95 : 0.4, 0.8];
 export const ready = (t) => [0.62 + 0.03 * sin(t * 3), 0, 0, 0.85, 0.75, 1.25, 1.2, 0.28, 0.28, 0.7, 0.7, 0.25, 0.25, 0.7, 0.7, 0.9];
-export const juke = (d) => [0.38, d * 0.42, d * 0.35, d > 0 ? 0.15 : 0.7, d > 0 ? 0.7 : 0.15, d > 0 ? 0.35 : 1.2, d > 0 ? 1.2 : 0.35, d > 0 ? 0.55 : 0.1, d > 0 ? 0.1 : 0.55, 0.9, 0.15, 0.7, 0.12, 0.7, 1.95, 0.8];
+// Sell the fake off the outside foot, then burst across it. d: side he goes; u: 0..1 through the move.
+export const juke = (d, u = 0.6) => {
+  //          lean roll twist | inside leg L, outside leg R, going left
+  const sell = [0.5, 0.2, 0.3, 0.75, 0.3, 1.5, 0.75, 0.05, 0.62, 0.75, 0.3, 0.75, 0.12, 0.9, 1.95, 0.8, 0];
+  const burst = [0.42, -0.5, -0.45, 0.95, -0.3, 1.35, 0.25, 0.42, 0.66, 1.0, 0.15, 0.9, 0.12, 0.6, 1.95, 0.8, 0.07];
+  const gather = [0.4, -0.2, -0.2, 0.35, 0.75, 0.6, 1.5, 0.3, 0.12, 0.6, 0.2, 0.5, 0.12, 1.1, 1.95, 0.8, 0.03];
+  const g = u < 0.62 ? mix(sell, burst, ease((u - 0.12) / 0.34)) : mix(burst, gather, ease((u - 0.62) / 0.38));
+  return d < 0 ? g : flipLegs(g);
+};
 // Foot jammed in the turf, hips dropped, shoulders already going the other way.
 export const plant = (d) => [0.3, d * 0.34, d * 0.75, d > 0 ? -0.1 : 0.95, d > 0 ? 0.95 : -0.1, d > 0 ? 0.95 : 1.15, d > 0 ? 1.15 : 0.95, d > 0 ? 0.5 : 0.1, d > 0 ? 0.1 : 0.5, 0.75, 0.2, 0.85, 0.12, 0.6, 1.95, 0.8];
-export const spin = (ph) => [0.3, 0, 0, 0.55 + 0.3 * sin(ph), 0.25 - 0.3 * sin(ph), 1, 0.9, 0.1, 0.1, 0.5, 0.35, 0.1, 0.05, 1.9, 2, 0.8];
-export const hurdle = () => [0.42, 0, 0.1, 1.75, 0.95, 0.75, 2.05, 0.05, 0.3, 0.9, 0.2, 0.8, 0.12, 0.6, 1.95, 0.8];
+// Low and tight, stepping round: one foot whips past while the other pivots.
+export const spin = (u = 0) => { const a = cos(u * Math.PI * 2), b = sin(u * Math.PI * 2), hop = 0.05 * max(0, sin(u * Math.PI * 2 - 0.6)); return [0.46, 0.12 * b, 0.28 * b, 0.62 + 0.42 * a, 0.62 - 0.42 * a, 1.25 - 0.3 * b, 1.25 + 0.3 * b, 0.3, 0.3, 0.95, 0.5, 0.2, 0.06, 2.0, 2.05, 0.75, hop]; };
+// Lead knee up and over, trail leg tucks through, then reach for the ground.
+export const hurdle = (u = 0.5) => {
+  const off = [0.3, 0, -0.25, 1.6, -0.55, 1.7, 0.5, 0.05, 0.05, -0.5, 0.35, 0.3, 0.12, 1.5, 1.95, 0.8];
+  const over = [0.62, 0, 0.25, 1.75, 0.7, 0.55, 2.3, 0.04, 0.5, 1.2, 0.2, 0.7, 0.12, 0.5, 1.95, 0.85];
+  const down = [0.34, 0, 0, 0.5, 1.15, 0.35, 1.75, 0.04, 0.1, 0.5, 0.2, 0.5, 0.12, 1.0, 1.95, 0.8];
+  return u < 0.5 ? mix(off, over, ease(u / 0.42)) : mix(over, down, ease((u - 0.55) / 0.4));
+};
 // Feet first, flat on the back hip, ball tucked.
 export const slide = () => [-1.28, -0.12, 0.15, 1.56, 1.92, 0.06, 0.9, 0.05, 0.16, -0.7, 0.2, 0.75, 0.12, 0.3, 1.95, 0.2];
 export const truck = (ph) => { const r = run(ph, 1, true); r[0] = 0.78; r[2] = 0.45; r[9] = 0.9; r[12] = 0.05; r[13] = 1.6; r[15] = 0.6; return r; };
-export const showboat = (ph) => { const r = run(ph, 0.85, true); r[0] = -0.1; r[16] += 0.03; r[10] = 2.3; r[12] = 0.9; r[14] = 0.3; r[9] = 1.4; r[11] = 0.9; r[13] = 0.4; r[15] = 0; return r; };
+export const showboat = (ph) => { const r = run(ph, 0.85, true); r[0] = -0.14 + 0.05 * cos(ph * 2); r[1] = sin(ph) * 0.13; r[3] += 0.3 * max(0, r[3]); r[4] += 0.3 * max(0, r[4]); r[16] += 0.04; r[10] = 2.35 + 0.25 * sin(ph * 2); r[12] = 0.9; r[14] = 0.3; r[9] = 1.4; r[11] = 0.9; r[13] = 0.4; r[15] = 0; return r; };
 export const reach = (ph, s) => { const r = run(ph, s, false); r[0] = 0.5; r[9] = r[10] = 1.35; r[11] = r[12] = 0.55; r[13] = r[14] = 0.35; r[15] = 0.9; return r; };
 export const wrap = () => [0.72, 0, 0, 0.75, -0.35, 0.8, 0.4, 0.15, 0.15, 1.4, 1.4, 0.35, 0.35, 0.2, 0.2, 0.9];
 export const dive = (low) => [low ? 1.5 : 1.12, 0, 0, low ? -1.3 : -0.8, low ? -1.1 : -0.55, 0.25, 0.45, 0.08, 0.08, 1.75, 1.75, 0.35, 0.35, 0.1, 0.1, 0.9];
@@ -37,7 +57,7 @@ export const catchBreath = (t) => [0.75 + 0.04 * sin(t * 4), 0, 0, 0.3, 0.3, 0.4
 // Mirror a pose left-to-right (ball carried in the other arm).
 export const mirror = (g) => [g[0], -g[1], -g[2], g[4], g[3], g[6], g[5], g[8], g[7], g[10], g[9], g[12], g[11], g[14], g[13], g[15], g[16]];
 // Straight-arm to one side while running. side: -1 left, 1 right
-export const stiff = (ph, side) => { const r = run(ph, 0.95, true), i = side > 0 ? 1 : 0; r[0] = 0.3; r[1] = side * 0.14; r[2] = -side * 0.5; r[9 + i] = 1.45; r[11 + i] = 0.6; r[13 + i] = 0.02; if (side > 0) { r[9] = 0.15; r[11] = 0.12; r[13] = 1.95; } return r; };
+export const stiff = (ph, side) => { const r = run(ph, 0.95, true), i = side > 0 ? 1 : 0; r[0] = 0.34; r[1] = side * 0.2; r[2] = -side * 0.55; r[9 + i] = 1.32; r[11 + i] = 0.95; r[13 + i] = 0.02; if (side > 0) { r[9] = 0.15; r[11] = 0.12; r[13] = 1.95; } return r; };
 // Bend a running pose around an injured leg: stiff knee, short stride, and a
 // dip of the whole body each time weight lands on it.
 export function limpOn(g, side, sev, ph) {

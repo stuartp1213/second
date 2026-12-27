@@ -61,9 +61,9 @@ export const LEVELS = [
   { name: 'Whiteout', blurb: 'Snow, poor footing and fresh legs.', look: 'snow', foe: 'blue', skill: 1.06, grip: 0.62,
     waves: ['pair missile divers zone bigs', 'trio hurdles blitz diver', 'line divers coolers bodyguard pair'], tips: [] },
   { name: 'Rivalry week', blurb: 'They have watched the film. They know you.', look: 'night', foe: 'teal', skill: 1.2,
-    waves: ['trio blitz divers bigs', 'gate blitz leap trio', 'line missile divers sleds trio'], tips: [] },
+    waves: ['trio blitz divers bigs', 'line missile divers sleds trio', 'gate blitz leap trio'], tips: [] },
   { name: 'The championship', blurb: 'Everything they have, all at once.', look: 'final', foe: 'gold', skill: 1.35,
-    waves: ['pair blitz divers trio bigs', 'line divers blitz fence trio', 'blitz trio line leap bodyguard divers'], tips: [] },
+    waves: ['line divers blitz fence trio', 'blitz trio line leap bodyguard divers', 'pair blitz divers trio bigs'], tips: [] },
 ];
 export const WAVES = 3;
 
