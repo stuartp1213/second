@@ -1,0 +1,12 @@
+{
+  "name": "broken-field",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test test/*.test.js",
+    "balance": "node tools/balance.mjs"
+  }
+}

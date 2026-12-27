@@ -1,0 +1,2 @@
+vendor/** -diff linguist-vendored
+android/gradlew text eol=lf

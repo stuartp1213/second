@@ -1,0 +1,6 @@
+// How often do hits cause injuries, and do injuries make life harder? `node tools/injuries.mjs`
+import { LEVELS, waveSetup } from '../src/levels.js'; import { playWave } from './bot.mjs';
+const T = +(process.argv[2] || 6); let runs = 0, tk = 0, inj = {}, tdInj = 0, td = 0, st = 0;
+for (let l = 0; l < 10; l++) for (let w = 0; w < 3; w++) for (let k = 0; k < T; k++) for (const bot of [true, false]) { const { w: W, log } = playWave(waveSetup(l, w), { bot }); runs++; const i = log.filter((e) => e.type === 'injury'); if (W.state === 'td') { td++; if (i.length) tdInj++; } else if (W.state === 'down') { tk++; i.forEach((e) => { const n = e.part + e.grade; inj[n] = (inj[n] || 0) + 1; }); } st += log.filter((e) => e.type === 'stiffed').length; }
+console.log({ runs, touchdowns: td, touchdownsWithInjury: tdInj, tackles: tk, injuriesInTackles: inj, stiffArms: st });
+for (const injuries of [{}, { legL: 1 }, { legL: 1, legR: 1 }, { armL: 1 }, { ribs: 1 }]) { let n = 0, s = 0, t = 0; for (const l of [4, 7, 9]) for (let k = 0; k < 20; k++) { const { w } = playWave({ ...waveSetup(l, 1), injuries }); n++; if (w.state === 'td') { s++; t += w.t; } } console.log(JSON.stringify(injuries).padEnd(24), 'win', Math.round(s / n * 100) + '%', 'time', (t / s).toFixed(1)); }
