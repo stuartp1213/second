@@ -15,6 +15,7 @@ import { Players, NEAR, MAX } from './players.js';
 import { buildStadium, follow, MIRROR, HYPE, FEET, merge, tint, box, cyl, cap } from './stadium.js';
 
 // Three grades of picture. ratio: most screen pixels per CSS pixel; mirror: size of the wet-turf reflection.
+const DROP = { at: new T.Vector3(), dir: new T.Vector3(), up: new T.Vector3(0, 1, 0), size: new T.Vector3(), q: new T.Quaternion() };
 export const QUALITY = {
   high: { ratio: 2, samples: 4, shadow: 2048, mirror: 0.4, grass: 15000, rain: 1, big: true, levels: 5, empty: 0 },
   medium: { ratio: 1.5, samples: 4, shadow: 1024, mirror: 0.25, grass: 6000, rain: 0.6, big: false, levels: 5, empty: 2 },
@@ -111,13 +112,14 @@ export class View {
   }
   splat(x, z, r) { if (!this.gore) return; const i = this.splI++ % this.splN; M.makeRotationY(Math.random() * 6.3).scale(V.set(r, 1, r)); M.setPosition(x, 0.024 + (i % 20) * 0.0004, z); this.spl.setMatrixAt(i, M); this.spl.count = Math.min(this.splN, this.splI); this.spl.instanceMatrix.needsUpdate = true; }
   hose() { this.spl.count = 0; this.splI = 0; } // wash the pitch between levels
-  blood(x, y, z, n, v) { if (this.gore) this.burst(x, y, z, { n, v, r: 0.06, cols: [0xa80014, 0xc8102a, 0x80000c], life: 2.5, g: 11, up: 1.3, wet: 1 }); }
+  blood(x, y, z, n, v) { if (this.gore) this.burst(x, y, z, { n: Math.ceil(n * 1.7), v, r: 0.03, cols: [0xa80014, 0xc8102a, 0x80000c], life: 2.5, g: 11, up: 1.3, wet: 1 }); }
   teeth(x, y, z, n) { if (this.gore) this.burst(x, y, z, { n, v: 4.5, r: 0.032, cols: [0xffffff, 0xfff0d0], life: 1.6, g: 10, up: 1.5 }); }
   fxClear() { for (const p of this.fxP) p.l = 0; this.starT = 1; }
-  burst(x, y, z, o = {}) { const { n = 8, v = 3, r = 0.09, cols = [0xffffff], life = 0.6, g = 7, up = 1, wet = 0, vx = 0, vz = 0 } = o; for (let i = 0; i < n; i++) { const p = this.fxP[this.fxI = (this.fxI + 1) % this.fxN], a = Math.random() * 6.3; p.x = x; p.y = y; p.z = z; p.vx = vx + Math.cos(a) * v * Math.random(); p.vz = vz + Math.sin(a) * v * Math.random(); p.vy = Math.random() * v * up; p.r = r * (0.4 + Math.random()); p.l = p.L = life * (0.6 + Math.random() * 0.6); p.g = g; p.wet = wet; C.setHex(cols[i % cols.length]); this.fx.setColorAt(this.fxI, C); } this.fx.instanceColor.needsUpdate = true; }
-  pow(x, y, z, s) { this.star.position.set(x, y, z); this.starS = s; this.starT = 0; this.star.visible = true; }
+  burst(x, y, z, o = {}) { const { n = 8, v = 3, r = 0.09, cols = [0xffffff], life = 0.6, g = 7, up = 1, wet = 0, vx = 0, vz = 0 } = o; for (let i = 0; i < n; i++) { const p = this.fxP[this.fxI = (this.fxI + 1) % this.fxN], a = Math.random() * 6.3; p.x = x; p.y = y; p.z = z; p.vx = vx + Math.cos(a) * v * Math.random(); p.vz = vz + Math.sin(a) * v * Math.random(); p.vy = Math.random() * v * up; p.r = r * (wet ? 0.3 + Math.random() ** 2 : 0.4 + Math.random()); p.l = p.L = life * (0.6 + Math.random() * 0.6); p.g = g; p.wet = wet; C.setHex(cols[i % cols.length]); this.fx.setColorAt(this.fxI, C); } this.fx.instanceColor.needsUpdate = true; }
+  pow(x, y, z, s) { this.star.position.set(x, y, z); this.starS = s * 0.62; this.starT = 0; this.star.visible = true; }
   stepFx(dt) {
-    this.fxP.forEach((p, i) => { if (p.l > 0) { p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y = Math.max(0.02, p.y + p.vy * dt); p.z += p.vz * dt; if (p.wet && p.y <= 0.02) { this.splat(p.x, p.z, p.r * (1.2 + Math.random() * 1.8)); p.l = 0; } const near = Math.hypot(p.x - this.cam.position.x, p.y - this.cam.position.y, p.z - this.cam.position.z) < 1.4, s = near ? 0 : p.r * Math.min(1, p.l / p.L * 2); M.makeScale(s, s, s).setPosition(p.x, p.y, p.z); this.fx.setMatrixAt(i, M); } else this.fx.setMatrixAt(i, HIDE); }); this.fx.instanceMatrix.needsUpdate = true;
+    this.fxP.forEach((p, i) => { if (p.l > 0) { p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y = Math.max(0.02, p.y + p.vy * dt); p.z += p.vz * dt; if (p.wet && p.y <= 0.02) { this.splat(p.x, p.z, p.r * (2.6 + Math.random() * 3.6)); p.l = 0; } const near = Math.hypot(p.x - this.cam.position.x, p.y - this.cam.position.y, p.z - this.cam.position.z), s = p.r * Math.min(1, p.l / p.L * 2) * Math.max(0, Math.min(1, near - 1.4)), v = Math.hypot(p.vx, p.vy, p.vz), k = 1 + Math.min(2.4, v * (p.wet ? 0.38 : 0.15)), w = s / Math.sqrt(k); // drawn out along the way it is flying
+      M.compose(DROP.at.set(p.x, p.y, p.z), DROP.q.setFromUnitVectors(DROP.up, DROP.dir.set(p.vx, p.vy, p.vz).multiplyScalar(1 / (v || 1))), DROP.size.set(w, s * k, w)); this.fx.setMatrixAt(i, M); } else this.fx.setMatrixAt(i, HIDE); }); this.fx.instanceMatrix.needsUpdate = true;
     if (this.starT < 1) { this.starT += dt * 4; const s = this.starS * (0.4 + 0.9 * Math.sqrt(Math.min(1, this.starT))); this.star.quaternion.copy(this.cam.quaternion); this.star.rotateZ(this.starS); this.star.scale.setScalar(s); this.star.material.opacity = Math.max(0, 1 - this.starT); } else this.star.visible = false;
   }
   // Every footfall throws up whatever is underfoot.
