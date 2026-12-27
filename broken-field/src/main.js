@@ -6,6 +6,7 @@ import { Tape, capture, sizeOf } from './snapshot.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { J } from './body.js';
+import { landed } from './gait.js';
 
 const $ = (id) => document.getElementById(id), css = (h) => '#' + h.toString(16).padStart(6, '0');
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -32,7 +33,7 @@ window.game = G; // for the test harness
 function loadWorld(setup) {
   const w = G.world = new World(setup);
   view.setScene(setup.look, w); view.paint(w, setup.foe);
-  G.kinds = w.props.map((p) => p.kind); G.snap = new Float32Array(sizeOf(w)); G.tape = new Tape(w); G.acc = 0; G.scale = 1; G.slow = 0; G.tick = 0; G.pend = null; G.camYaw = 0; G.cut = true;
+  G.kinds = w.props.map((p) => p.kind); G.snap = new Float32Array(sizeOf(w)); G.tape = new Tape(w); G.acc = 0; G.scale = 1; G.slow = 0; G.tick = 0; G.pend = null; G.camYaw = 0; G.sx = 0; G.sz = 1.5; G.rush = 0; G.heard = null; G.cut = true;
   G.shown = {}; // cached HUD values
 }
 function titleScene() {
@@ -45,7 +46,7 @@ function startWave(again) {
   const s = waveSetup(G.li, G.wi);
   loadWorld({ ...s, injuries: G.inj, power: G.power });
   G.intro = again === true ? 1 : 0; $('feed').textContent = '';
-  G.mode = 'play'; input.reset(); input.enabled = true; show(null);
+  G.mode = 'play'; input.reset(); input.live = false; input.enabled = true; show(null);
   $('hud').hidden = false; $('hud').className = ''; $('pops').textContent = '';
   $('rWave').textContent = `Level ${G.li + 1}, drive ${G.wi + 1} of ${WAVES}`; $('rTip').textContent = tip(s.tip);
   $('rGo').textContent = document.body.classList.contains('touch') ? 'Tap to hike' : 'Press space to hike'; $('ready').style.display = '';
@@ -55,20 +56,23 @@ const touchy = () => document.body.classList.contains('touch');
 function tip(id) {
   const hurt = Object.keys(G.inj).filter((k) => grade(G.inj[k]));
   const t = {
-    juke: ['Drag left or right on the left side to steer. When a ring lights up under a defender, juke.', 'Steer with A and D. When a ring lights up under a defender, juke with Q or E.'],
-    sprint: ['Push the stick up to sprint. It drains, so save some for the end.', 'Hold W to sprint. It drains, so save some for the end.'],
-    showboat: ['Pull the stick down to showboat. Get caught doing it and the points are gone.', 'Hold S to showboat. Get caught doing it and the points are gone.'],
-    jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.'],
-    dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.'],
-    zone: ['Run over the glowing strips for a bigger multiplier.', 'Run over the glowing strips for a bigger multiplier.'],
-    spin: ['Linemen stay on their feet and grab. Spin slips and breaks tackles.', 'Linemen stay on their feet and grab. Spin with R to break tackles.'],
-    slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.'],
+    // two thumbs, keyboard, one thumb
+    juke: ['Drag left or right on the left side to steer. When a ring lights up under a defender, juke.', 'Steer with A and D. When a ring lights up under a defender, juke with Q or E.', 'Drag your thumb anywhere to steer. When a ring lights up under a defender, flick left or right to juke.'],
+    sprint: ['Beaten defenders get up and chase. Arrows show how close they are. Push the stick up to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold W to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Push your thumb up and hold to sprint clear.'],
+    showboat: ['Hold the star to showboat for points. Milk it and the pack will run you down, and the points are gone.', 'Hold V to showboat for points. Milk it and the pack will run you down, and the points are gone.'],
+    turn: ['Boxed in? Pull the stick down to turn round and run back. Pull again to turn upfield.', 'Boxed in? Press S to turn round and run back. Press it again to turn upfield.', 'Boxed in? Turn round and run back. Turn again to head upfield.'],
+    wind: ['Every move costs stamina, and so does sprinting. Run out and all you can do is run.'],
+    jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.', 'Flick up to clear hurdles. Clip one and you will trip.'],
+    dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.', 'Blue rings and blue helmets dive low. Flick up to hurdle them.'],
+    zone: ['Run over the glowing strips for a bigger multiplier.'],
+    spin: ['Linemen stay on their feet and grab. Spin slips and breaks tackles.', 'Linemen stay on their feet and grab. Spin with R to break tackles.', 'Linemen stay on their feet and grab. Tap to spin out of tackles.'],
+    slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
     truck: ['Beating defenders fills the truck meter. When it is full, run someone over.', 'Beating defenders fills the truck meter. When it is full, press T and run someone over.'],
-    walls: ['Walls do not move. Find the gap, and let defenders find the wall.', 'Walls do not move. Find the gap, and let defenders find the wall.'],
-    missile: ['Red helmets come fast but cannot turn. Wait, then juke.', 'Red helmets come fast but cannot turn. Wait, then juke.'],
-    mud: ['Mud and rain: cut early, because you will slide.', 'Mud and rain: cut early, because you will slide.'],
+    walls: ['Walls do not move. Find the gap, and let defenders find the wall.'],
+    missile: ['Red helmets come fast but cannot turn. Wait, then juke.'],
+    mud: ['Mud and rain: cut early, because you will slide.'],
   }[id];
-  if (t) return t[touchy() ? 0 : 1];
+  if (t) return t[touchy() ? (input.one ? 2 : 0) : 1] || t[0];
   if (hurt.length) return `Playing hurt: ${hurt.map((k) => PART_NAMES[k] + (grade(G.inj[k]) === 2 ? ' broken' : ' sore')).join(', ')}. Score untouched and the trainer patches one up.`;
   return '';
 }
@@ -77,23 +81,25 @@ function downs() { $('downs').innerHTML = Array.from({ length: DOWNS }, (_, i) =
 input.onGo = () => {
   snd.unlock();
   if (G.mode === 'replay') { endReplay(); return; }
-  if (G.mode === 'play' && G.world.state === 'ready' && G.world.stateT > 0.35) { G.go = true; input.recentre(); }
+  if (G.mode === 'play' && G.world.state === 'ready' && G.world.stateT > 0.35) { G.go = true; input.recentre(); setTimeout(() => (input.live = true), 250); }
 };
 
 // ----------------------------------------------------------- game events
 function pop(text, pts, cls = '') { const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = text; if (pts) { const s = document.createElement('small'); s.textContent = '+' + pts; e.append(s); } const box = $('pops'); if (!cls.includes('huge')) for (const o of [...box.children]) if (!o.classList.contains('bad')) o.remove(); if (cls.includes('bad')) e.style.top = '38%'; box.append(e); setTimeout(() => e.remove(), cls.includes('huge') ? 2200 : 1100); }
 // Running list of tricks in the current combo.
 function feed(name, pts) { const e = document.createElement('div'); e.innerHTML = `<span>${name}</span><b>${pts}</b>`; const f = $('feed'); f.append(e); while (f.children.length > 5) f.firstChild.remove(); }
-const HOW = { left: 'Juked!', right: 'Juked!', spin: 'Spun out!', jump: 'Hurdled!', slide: 'Slid under!' };
+const HOW = { left: 'Juked!', right: 'Juked!', spin: 'Spun out!', jump: 'Hurdled!', slide: 'Slid under!', turn: 'Turned around!' };
 function handle(e, w) {
   const p = w.player, dirt = w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a];
   switch (e.type) {
     case 'snap': $('ready').style.display = 'none'; $('hud').classList.remove('pre'); snd.whistle(); break;
     case 'step': for (const [k, j] of [['legL', J.KNL], ['legR', J.KNR], ['armL', J.HAL], ['armR', J.HAR]]) if (grade(w.injuries[k]) === 2) { const [x, y, z] = p.at(j); view.blood(x, y, z, 2, 0.8); } // leaves a trail
-      e.muddy ? snd.splash() : snd.step(e.hard); if (e.hard || e.muddy) view.burst(e.x, 0.05, e.z, { n: e.muddy ? 6 : 2, v: 1.6, r: 0.05, cols: e.muddy ? [0x6b4127, 0x9d6b42] : dirt, life: 0.4 }); break;
+      e.muddy ? snd.splash() : snd.step(e.hard); view.burst(e.x, 0.05, e.z, { n: e.muddy ? 7 : e.hard ? 5 : 2, v: e.hard ? 2.6 : 1.8, r: 0.055, cols: e.muddy ? [0x6b4127, 0x9d6b42] : dirt, life: 0.45, up: 1.3 }); break;
     case 'move': snd.whoosh(); buzz(12); if (e.move !== 'jump') view.burst(p.x, 0.06, p.z, { n: 7, v: 2.4, cols: dirt, r: 0.07 }); if (e.move === 'truck') pop('Truck stick!'); if (e.move === 'slide') snd.slide(); break;
+    case 'winded': snd.puff(); pop('Out of breath', 0, 'bad'); buzz(20); break;
+    case 'commit': if (e.d.rear) buzz([10, 30, 10]); break;
     case 'land': snd.step(true); view.burst(p.x, 0.05, p.z, { n: 6, v: 2, cols: dirt, r: 0.06 }); break;
-    case 'evade': snd.ding(w.combo); snd.cheer(); pop(e.how ? HOW[e.how] : e.close ? 'Too close!' : 'Beaten!', e.pts); feed({ left: 'Juke', right: 'Juke', spin: 'Spin', jump: 'Hurdle', slide: 'Slide' }[e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
+    case 'evade': snd.ding(w.combo); snd.cheer(); pop(e.rear ? 'Shaken off!' : HOW[e.how] || (e.close ? 'Too close!' : 'Beaten!'), e.pts); feed({ left: 'Juke', right: 'Juke', spin: 'Spin', jump: 'Hurdle', slide: 'Slide', turn: 'Turn' }[e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
     case 'stiffed': snd.hit(6); snd.ding(w.combo); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.12; buzz(40); pop('Stiff arm!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 7, 3.5); view.teeth(x, y, z, 5); } feed('Stiff arm', e.pts); G.scale = 0.35; G.slow = 0.25; G.hype = 1; break;
     case 'swept': { const [x, y, z] = e.d.at(J.KNL); snd.hit(7); snd.ding(w.combo); view.pow(x, y + 0.2, z, 0.7); view.shake = 0.16; buzz(45); pop('Swept!', e.pts); feed('Slide tackle', e.pts); view.blood(x, y, z, 12, 4); view.teeth(e.d.x, 1.4, e.d.z, 4); G.scale = 0.3; G.slow = 0.35; G.hype = 1; break; }
     case 'truck': snd.hit(10); view.pow(e.d.x, 1.1, e.d.z, 1.3); view.shake = 0.3; buzz([30, 20, 50]); pop('Flattened!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 30, 6); view.teeth(x, y, z, 9); snd.squelch(); } feed('Truck', e.pts); G.scale = 0.25; G.slow = 0.35; G.hype = 1; view.burst(e.d.x, 1, e.d.z, { n: 14, v: 5, cols: [0xffd21f, 0xffffff, 0xff5a2c] }); break;
@@ -160,13 +166,19 @@ function levelGrid() {
   for (const b of $('grid').children) b.onclick = () => tapGo(() => startLevel(+b.dataset.l));
 }
 $('howBody').innerHTML = [
-  ['Steer', 'Drag anywhere on the left. Push up to sprint, pull down to showboat.', 'A D steer, W sprints, S showboats'],
+  ['One thumb', 'Hold the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. Tap to spin. The rest are buttons along the bottom.', ''],
+  ['Two thumbs', 'Hold the phone sideways. Steer and sprint with the left, and use the buttons on the right. Pull the stick down to turn round.', 'A D steer, W sprints, S turns'],
+  ['Sprint', 'The faster you go, the harder it is to change direction. Ease off before you cut.', ''],
+  ['Stamina', 'Sprinting and every move but the truck use it up. Empty it and you must get your breath back before you can do either.', ''],
+  ['The chase', 'Beaten defenders get up and come after you. A steady run just holds them off. Arrows point at them, grow as they close in, and flash when one is about to dive.', ''],
+  ['Turn round', 'Boxed in? Run back the other way, then turn upfield again when there is room.', 'S'],
   ['Juke', 'A hard cut to one side. Wait for the ring under a defender, then go.', 'Q or E'],
-  ['Spin', 'Slides off tacklers and tears you out of a grab.', 'R'],
+  ['Spin', 'Slides off tacklers and tears you out of a grab. You roll the way you are heading.', 'R'],
   ['Hurdle', 'Over obstacles, and over blue-helmet divers.', 'Space'],
   ['Slide', 'Goes under high tacklers and hurdles, and takes the legs from anyone standing. Blue helmets are already down there waiting.', 'C'],
   ['Stiff arm', 'Shoves off one upright defender. Useless against divers, risky on linemen.', 'F'],
   ['Truck', 'Fills as you beat people. Run straight through anyone for a second and a half.', 'T'],
+  ['Showboat', 'Hold it for points. It slows you down and winds them up. Get caught and the points are gone.', 'V'],
   ['Injuries', 'Hits land where they land. A bad leg makes you limp and weakens cuts off it. A broken arm flaps about and cannot stiff-arm. Sore ribs cost you wind. Score without being touched and the trainer fixes one up.', ''],
   ['Four downs', 'Three drives to clear a level, four tackles to lose it. Falling across the goal line still counts, and the middle of the end zone pays most.', ''],
 ].map(([h, t, k]) => `<p><b>${h}</b>${t}${k ? ` <kbd>${k}</kbd>` : ''}</p>`).join('');
@@ -190,31 +202,62 @@ window.onAndroidBack = () => { if (G.mode === 'play' || G.mode === 'replay') { p
 addEventListener('resize', () => { view.resize(); G.cut = true; });
 
 // --------------------------------------------------------------- cameras
+// Low and close behind the runner. The faster he goes the lower, closer and wider it gets.
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const chase = (v, dt) => {
-  const w = G.world, p = w.player, s = G.snap, x = s[J.PELVIS * 3], y = s[J.PELVIS * 3 + 1], z = s[J.PELVIS * 3 + 2], k = G.cut ? 1 : 1 - Math.exp(-9 * dt), td = w.state === 'td', down = p.body.limp;
-  G.camYaw = lerp(G.camYaw, p.yaw * 0.6, 1 - Math.exp(-3 * dt));
-  const D = (v.portrait ? 7.2 : 5.1) * (down ? 0.8 : 1), H = v.portrait ? 3.6 : 2.5, a = G.camYaw;
+  const w = G.world, p = w.player, s = G.snap, x = s[J.PELVIS * 3], y = s[J.PELVIS * 3 + 1], z = s[J.PELVIS * 3 + 2], ease = (r) => (G.cut ? 1 : 1 - Math.exp(-r * dt)), down = p.body.limp, still = calm.matches, P = v.portrait;
+  const sp = Math.hypot(p.vx, p.vz); G.rush = lerp(G.rush || 0, down || w.state !== 'live' ? 0 : p.move === 'truck' ? 1.15 : clamp((sp - 5.4) / 4, 0, 1), ease(3.5));
+  const want = p.base + (p.yaw - p.base) * 0.6; G.camYaw = G.cut ? want : lerp(G.camYaw, want, ease(p.move === 'turn' || Math.abs(want - G.camYaw) > 0.9 ? 7 : 3.5));
+  const R = G.rush, a = G.camYaw, D = P ? lerp(5.6, 4.7, R) : lerp(3.9, 2.9, R), H = P ? lerp(2.9, 2.3, R) : down ? 1.9 : lerp(2.1, 1.62, R), aim = P ? -0.5 : 1.3, fov = P ? lerp(70, 82, R) : lerp(60, still ? 66 : 80, R);
   if (w.state === 'ready' && G.intro < 1) { // fly back over the field so you can read the defence
-    const u = 1 - (1 - G.intro) ** 2.2, e = u * u * (3 - 2 * u);
-    v.camPos.set(0, lerp(11, H, e), lerp(-62, z + D, e)); v.camAt.set(0, lerp(-3, 1.15, e), v.camPos.z - 12); v.fov = v.portrait ? 72 : 60; if (G.cut) v.cam.fov = v.fov - 0.1; G.cut = false; return;
+    const u = 1 - (1 - G.intro) ** 2.2, e = u * u * (3 - 2 * u); G.sx = x; G.sz = z;
+    v.camPos.set(0, lerp(11, H, e), lerp(-62, z + D, e)); v.camAt.set(0, lerp(-3, aim, e), v.camPos.z - 10 - D); v.fov = fov; if (G.cut) v.cam.fov = v.fov - 0.1; G.cut = false; return;
   }
-  if (td) { const t = Math.min(1, w.stateT / 1.15), an = Math.PI * 0.86 * t * t * (3 - 2 * t); v.camPos.set(lerp(v.camPos.x, x + Math.sin(an) * 5, k), lerp(v.camPos.y, 2.75 - t * 1.2, k), lerp(v.camPos.z, z + Math.cos(an) * 5, k)); v.camAt.set(x, 1.1, z - 5 * (1 - t)); v.fov = 58; } else {
-    v.camPos.x = lerp(v.camPos.x, x * 0.93 - Math.sin(a) * D, k); v.camPos.y = lerp(v.camPos.y, H + (y - 0.95) * 0.2, k); v.camPos.z = lerp(v.camPos.z, z + Math.cos(a) * D, G.cut ? 1 : 1 - Math.exp(-14 * dt));
-    v.camAt.set(lerp(v.camAt.x, x + Math.sin(a) * 6, k), 1.15, v.camPos.z - 12); v.fov = (v.portrait ? 72 : 60) + (p.sprinting ? 7 : 0) + (p.move === 'truck' ? 9 : 0);
+  G.sx = lerp(G.sx, x, ease(10)); G.sz = lerp(G.sz, z, ease(15));
+  if (w.state === 'td') { const k = ease(9), t = Math.min(1, w.stateT / 1.15), an = Math.PI * 0.86 * t * t * (3 - 2 * t); v.camPos.set(lerp(v.camPos.x, x + Math.sin(an) * 5, k), lerp(v.camPos.y, 2.75 - t * 1.2, k), lerp(v.camPos.z, z + Math.cos(an) * 5, k)); v.camAt.set(x, 1.1, z - 5 * (1 - t)); v.fov = 58; } else {
+    const beat = still || p.y > 0.02 || p.move === 'slide' || down ? 0 : Math.cos(2 * p.phase) * (0.012 + 0.03 * R); // the camera takes each footfall too
+    v.camPos.set(G.sx * 0.95 - Math.sin(a) * D, lerp(v.camPos.y, H + (y - 0.95) * 0.25 - beat, ease(14)), G.sz + Math.cos(a) * D);
+    v.camAt.set(G.sx + Math.sin(a) * 10, aim, G.sz - Math.cos(a) * 10); v.fov = fov;
+    v.roll = still ? 0 : lerp(v.roll || 0, -0.09 * (p.yaw - p.base) * (p.move === 'turn' ? 0 : 1) - 0.006 * p.lat + 0.006 * R * Math.sin(p.phase), ease(7));
   }
+  v.rush = still || down ? 0 : R;
   G.cut = false;
 };
 const replayCam = (v, dt) => { const R = G.rep, s = G.snap, x = s[J.CHEST * 3], y = s[J.CHEST * 3 + 1], z = s[J.CHEST * 3 + 2], a = R.side * (0.9 + (R.t - R.hit + 1.1) * 0.42), d = (v.portrait ? 5.6 : 4.1), k = G.cut ? 1 : 1 - Math.exp(-7 * dt); v.camPos.set(lerp(v.camPos.x, x + Math.sin(a) * d, k), lerp(v.camPos.y, 1.25, k), lerp(v.camPos.z, z + Math.cos(a) * d, k)); v.camAt.set(lerp(v.camAt.x, x, k), lerp(v.camAt.y, Math.max(0.55, y * 0.85), k), lerp(v.camAt.z, z, k)); v.fov = 50; G.cut = false; };
 const titleCam = (v) => { const t = v.time; if (v.portrait) { v.camPos.set(0.5 + Math.sin(t * 0.3) * 0.4, 1.0, -2.9); v.camAt.set(0, 0.35, 1.5); v.fov = 62; } else { v.camPos.set(-0.75 + Math.sin(t * 0.3) * 0.3, 1.05, -2.35); v.camAt.set(0.95, 1.2, 1.5); v.fov = 48; } };
 
 // ------------------------------------------------------------------- hud
+// Arrows for men closing in from behind: they sit on the side he is coming from,
+// point at him, and grow as he gets nearer.
+const ARROWS = Array.from({ length: 4 }, () => { const b = document.createElement('b'); b.hidden = true; b.innerHTML = '<svg viewBox="0 0 88 88"><path d="M44 84L8 44h20V8q0-4 4-4h24q4 0 4 4v36h20z"/></svg>'; $('arrows').append(b); return b; });
+function arrows(w) {
+  const p = w.player, a = G.camYaw, on = [];
+  if (w.state === 'live' && !p.body.limp) for (const d of w.defenders) {
+    if (d.body.limp || !(d.hunting || (w.ahead(d) < -0.5 && (d.st === 'dive' || d.st === 'wrap' || d.st === 'commit')))) continue;
+    const dx = d.x - p.x, dz = d.z - p.z, r = Math.hypot(dx, dz); if (r > 17) continue;
+    on.push({ d, r, th: Math.atan2(dx * Math.cos(a) + dz * Math.sin(a), -(dx * Math.sin(a) - dz * Math.cos(a))) });
+  }
+  on.sort((m, n) => m.r - n.r);
+  const show = []; for (const o of on) if (show.length < ARROWS.length && !show.some((q) => Math.abs(q.th - o.th) < 0.3)) show.push(o); // one arrow per direction
+  const W = innerWidth, H = innerHeight;
+  ARROWS.forEach((e, i) => {
+    const o = show[i]; if (e.hidden !== !o) e.hidden = !o; if (!o) return;
+    const c = clamp(1 - (o.r - 1.8) / 13, 0, 1), k = (0.3 + 0.95 * c ** 1.6) * Math.min(1, H / 420 + 0.1), x = W / 2 + Math.sin(o.th) * Math.min(W * 0.3, 330), y = H * 0.5 + Math.cos(o.th) * (H * 0.47 - 44 * k);
+    e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(-o.th).toFixed(3)}rad) scale(${k.toFixed(3)})`; e.style.opacity = (0.55 + 0.45 * c).toFixed(2); e.style.zIndex = 9 - i;
+    e.className = (o.d.T.low ? 'low' : '') + (o.d.st === 'chase' ? '' : ' now');
+  });
+  const n = show[0]; // and you can hear the nearest one
+  if (n) { const c = clamp(1 - (n.r - 1.5) / 11, 0, 1); if (G.heard === n.d && landed(G.heardAt, n.d.phase)) snd.chaser(c, clamp(Math.sin(n.th), -1, 1)); G.heard = n.d; G.heardAt = n.d.phase; }
+}
 function hud(w) {
   const S = G.shown, set = (k, v, f) => { if (S[k] !== v) { S[k] = v; f(v); } }, p = w.player;
   set('s', Math.round(G.banked + w.score + w.showPts), (v) => ($('score').textContent = v.toLocaleString()));
   set('c', w.combo, (v) => ($('combo').textContent = v > 1 ? `x${v}` : ''));
   const y = Math.round(w.yards * 2) / 2; set('y', y, (v) => { $('prog').style.width = $('runner').style.left = v + '%'; $('where').textContent = v >= 100 ? 'Touchdown' : `${Math.ceil(100 - v)} to go`; });
-  set('st', Math.round(p.stamina * 50), (v) => ($('stam').style.width = v * 2 + '%')); set('g', !!p.gassed, (v) => $('stam').parentElement.classList.toggle('gas', v));
+  set('st', Math.round(p.stamina * 50), (v) => ($('stam').style.width = v * 2 + '%')); set('g', !!p.gassed, (v) => { $('stam').parentElement.classList.toggle('gas', v); $('pad').classList.toggle('tired', v); });
   set('pw', Math.round(w.power * 50), (v) => { $('pow').style.width = v * 2 + '%'; }); set('tk', w.power >= 1, (v) => (document.querySelector('.tk').hidden = !v));
+  set('bk', p.face < 0 && w.state === 'live', (v) => { const b = $('back'); b.hidden = !v; b.textContent = touchy() ? (input.one ? 'Running back' : 'Running back. Pull down to turn upfield') : 'Running back. Press S to turn upfield'; });
+  arrows(w);
   for (const k in w.injuries) set(k, grade(w.injuries[k]), (v) => $('b-' + k).setAttribute('class', 'g' + v));
   set('arm', w.canStiff(-1) || w.canStiff(1), (v) => document.querySelector('.md').classList.toggle('no', !v));
 }
@@ -251,10 +294,12 @@ function tick(real) {
     if (R.t >= R.end) endReplay();
   } else fx = 0;
   if (G.mode === 'title') cam = titleCam;
-  G.hype = Math.max(0, (G.hype || 0) - real * 0.5); const base = G.mode === 'title' ? 0.12 : w.state === 'td' ? 1 : 0.15 + 0.35 * w.yards / 100 + 0.35 * G.hype; view.uHype.value = lerp(view.uHype.value, base, Math.min(1, real * 4)); snd.hype(base);
+  if (G.cam) cam = G.cam;
+  if (cam !== chase) { view.roll = 0; view.rush = 0; }
+  G.hype = Math.max(0, (G.hype || 0) - real * 0.5); const base = G.mode === 'title' ? 0.12 : w.state === 'td' ? 1 : 0.15 + 0.35 * w.yards / 100 + 0.35 * G.hype; view.uHype.value = lerp(view.uHype.value, base, Math.min(1, real * 4)); snd.hype(base); snd.wind(G.mode === 'play' && w.state === 'live' && !w.player.body.limp ? clamp((Math.hypot(w.player.vx, w.player.vz) - 4) / 6, 0, 1) : 0);
   if (G.blind) { G.cut = true; return; }
   view.frame(G.snap, meta, G.mode === 'paused' ? 0 : Math.max(fx, 0.0001), cam);
 }
-// Test hooks: `manual` stops the clock, `blind` skips drawing. See tools/play.cjs.
-G.view = view; G.tickOnce = tick; G.startLevel = startLevel; G.startWave = startWave; G.save = save;
+// Test hooks: `manual` stops the clock, `blind` skips drawing, `cam` replaces the camera. See tools/play.cjs.
+G.view = view; G.input = input; G.tickOnce = tick; G.startLevel = startLevel; G.startWave = startWave; G.save = save;
 toTitle(); requestAnimationFrame(frame);

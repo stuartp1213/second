@@ -2,7 +2,9 @@ package com.brokenfield.game;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,6 +22,7 @@ import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.Map;
 
 /** Full-screen host for the game. Everything is served from the app's own assets; it never goes online. */
@@ -58,6 +61,12 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
+        // Flicks that start near the edge are moves, not Android's back gesture.
+        if (Build.VERSION.SDK_INT >= 29) {
+            web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                    v.setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, r - l, b - t))));
+        }
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web.setWebViewClient(new Client());
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");

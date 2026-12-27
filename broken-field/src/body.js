@@ -21,9 +21,9 @@ const G = 9.81;
 // positive swinging forward, in the player's heading frame.
 export const P = {
   LEAN: 0, ROLL: 1, TWIST: 2, THL: 3, THR: 4, KNL: 5, KNR: 6, SPL: 7, SPR: 8,
-  ARL: 9, ARR: 10, ABL: 11, ABR: 12, ELL: 13, ELR: 14, LOOK: 15,
+  ARL: 9, ARR: 10, ABL: 11, ABR: 12, ELL: 13, ELR: 14, LOOK: 15, LIFT: 16, // lift: metres of air under the lower foot
 };
-export const NP = 16;
+export const NP = 17;
 
 const len2 = (a, b) => Math.hypot(a, b);
 const RIGID = [
@@ -93,7 +93,7 @@ export class Body {
       set(13 + k, kx + SHIN * m * Math.sin(sp), ky - SHIN * Math.cos(sh) * Math.cos(sp), kz + SHIN * Math.sin(sh) * Math.cos(sp));
     }
     const low = Math.min(L[40], L[43], L[34], L[37]);
-    const base = (ANKLE - low) * s + py;
+    const base = (ANKLE - low + q[16]) * s + py;
     const c = Math.cos(yaw), sn = Math.sin(yaw), T = this.target;
     for (let i = 0; i < N; i++) {
       const lx = L[i * 3] * s, lz = L[i * 3 + 2] * s;

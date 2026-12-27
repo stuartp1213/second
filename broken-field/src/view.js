@@ -63,6 +63,7 @@ const PROP_GEO = {
 
 function canvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
 const css = (h) => '#' + h.toString(16).padStart(6, '0');
+const TILE = 46; // metres of turf detail kept around the camera
 const FONT = '"Lilita One", "Arial Black", Impact, sans-serif';
 
 const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), M = new T.Matrix4(), V = new T.Vector3(), HIDE = new T.Matrix4().makeScale(0, 0, 0);
@@ -216,7 +217,7 @@ export class View {
     // sky
     add(new T.SphereGeometry(380, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new T.Color(L.top) }, b: { value: new T.Color(L.low) } }, vertexShader: 'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 a,b;varying float h;void main(){gl_FragColor=vec4(mix(b,a,smoothstep(0.,.5,h)),1.);\n#include <colorspace_fragment>\n}' }), 0, 0, -45);
     const cl = new T.MeshBasicMaterial({ color: L.clouds, fog: false });
-    for (let i = 0; i < 9; i++) { const c = new T.Group(); const a = -1.35 + i * 0.34, r = 260; c.position.set(Math.sin(a) * r, 62 + (i * 37 % 40), -45 - Math.cos(a) * r); for (let k = 0; k < 5; k++) { const p = new T.Mesh(new T.SphereGeometry(9 + (k * i) % 5 * 1.6, 12, 8), cl); p.position.set((k - 2) * 10, (k % 2) * 5, 0); p.scale.y = 0.62; c.add(p); } g.add(c); }
+    for (let i = 0; i < 18; i++) { const c = new T.Group(); const a = -1.35 + i * 0.349, r = 260; c.position.set(Math.sin(a) * r, 62 + (i * 37 % 40), -45 - Math.cos(a) * r); for (let k = 0; k < 5; k++) { const p = new T.Mesh(new T.SphereGeometry(9 + (k * i) % 5 * 1.6, 12, 8), cl); p.position.set((k - 2) * 10, (k % 2) * 5, 0); p.scale.y = 0.62; c.add(p); } g.add(c); }
     // turf
     const mid = -GOAL / 2, Wd = HALF_W * 2 + 3, Ln = GOAL + 24 * YD;
     const turf = canvas(1024, 4096, (c, w, h) => {
@@ -242,15 +243,24 @@ export class View {
     side(118, (o, x, y, z) => (o.isBufferGeometry ? o.rotateY(Math.PI / 2).translate(-D - z, y, mid + x) : o.set(-D - z, y, mid + x)));
     side(118, (o, x, y, z) => (o.isBufferGeometry ? o.rotateY(Math.PI / 2).translate(D + z, y, mid + x) : o.set(D + z, y, mid + x)));
     side(50, (o, x, y, z) => (o.isBufferGeometry ? o.translate(x, y, -GOAL - 24 - z) : o.set(x, y, -GOAL - 24 - z)));
+    side(50, (o, x, y, z) => (o.isBufferGeometry ? o.translate(x, y, 24 + z) : o.set(x, y, 24 + z)));
     const standC = new T.Color(L.apron).lerp(new T.Color(L.top), 0.55);
     add(merge(step), toon({ color: standC }));
     const pg = merge([tint(new T.CapsuleGeometry(0.27, 0.34, 1, 6), 0xffffff), tint(new T.SphereGeometry(0.2, 6, 5).translate(0, 0.57, 0), 0xffd9b8)]);
     const pm = toon({ vertexColors: true }); pm.onBeforeCompile = (s) => { s.uniforms.uT = this.uTime; s.uniforms.uH = this.uHype; s.vertexShader = 'uniform float uT,uH;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph = instanceMatrix[3].x * 3.1 + instanceMatrix[3].z * 1.7; transformed.y += abs(sin(uT * (3. + 5. * uH) + ph)) * (.06 + .5 * uH);'); };
     const cm = new T.InstancedMesh(pg, pm, crowd.length); crowd.forEach(([fn, x, y, z], i) => { fn(V, x, y, z); M.makeTranslation(V); cm.setMatrixAt(i, M); C.setHex(cc[(i * 7 + (i >> 3)) % cc.length]); cm.setColorAt(i, C); }); cm.frustumCulled = false; g.add(cm);
+    // both squads watching from the touchline
+    const bench = []; for (let i = 0; i < 26; i++) for (const sd of [-1, 1]) if (i % 7) bench.push([sd * (HALF_W + 3.9 + (i * 7 % 3) * 0.45), -14 - i * 2.5, sd, sd < 0 ? HERO.jersey : 0x6a35f2]);
+    const sg = merge([tint(cap(0.2, 0.42).translate(0, 1.18, 0), 0xffffff), tint(ball(0.21, 1, 1, 1).translate(0, 1.72, 0), 0xffffff), ...[-0.1, 0.1].flatMap((x) => [tint(cap(0.085, 0.62).translate(x, 0.45, 0), 0xf4f0ff)]), ...[-1, 1].map((x) => tint(cap(0.07, 0.42).rotateZ(x * 0.35).translate(x * 0.3, 1.15, 0), 0xe0b090))]);
+    const bm = new T.InstancedMesh(sg, pm, bench.length); bench.forEach(([x, z, sd, c], i) => { M.makeRotationY(sd * Math.PI / 2).setPosition(x, 0, z); bm.setMatrixAt(i, M); bm.setColorAt(i, C.setHex(c)); }); bm.castShadow = true; bm.frustumCulled = false; g.add(bm);
     // padded boards round the pitch
     const bc = [0xff3d8a, 0xffd21f, 0x18b7c9, 0xff5a2c, 0x6a35f2], bg = [];
     for (let i = 0; i < 24; i++) for (const s of [-1, 1]) bg.push(tint(box(0.3, 0.95, 4.7, s * (D - 1.3), 0.47, 6 - i * 4.9), bc[(i + (s > 0 ? 2 : 0)) % 5]));
-    for (let i = 0; i < 9; i++) bg.push(tint(box(4.6, 0.95, 0.3, -19 + i * 4.8, 0.47, -GOAL - 21), bc[i % 5]));
+    for (let i = 0; i < 9; i++) bg.push(tint(box(4.6, 0.95, 0.3, -19 + i * 4.8, 0.47, -GOAL - 21), bc[i % 5]), tint(box(4.6, 0.95, 0.3, -19 + i * 4.8, 0.47, 21), bc[(i + 2) % 5]));
+    // sideline: marker pads every five yards, feather flags every ten
+    const fl = [];
+    for (let i = 0; i <= 20; i++) for (const s of [-1, 1]) { const x = s * (HALF_W + 1.7), z = -i * 5 * YD; bg.push(tint(box(0.34, 0.5, 0.34, x, 0.25, z), i % 2 ? 0xffffff : 0xff6a1f)); if (i % 2) fl.push(tint(cyl(0.035, 0.045, 3.3, 1.65).translate(x + s * 0.9, 0, z), 0x3a2f63), tint(box(0.8, 2.1, 0.07, x + s * 1.32, 2.2, z), bc[(i + (s > 0 ? 1 : 3)) % 5])); }
+    bg.push(...fl)
     add(merge(bg), toon({ vertexColors: true }));
     // goal posts
     const post = [cyl(0.16, 0.16, 3, 1.5).translate(0, 0, 1.2), box(6.2, 0.22, 0.22, 0, 3.05), ...[-3, 3].map((x) => cyl(0.1, 0.1, 7, 6.5).translate(x, 0, 0)), box(0.22, 0.22, 1.3, 0, 3, 0.6)];
@@ -267,12 +277,32 @@ export class View {
   glow() { return canvas(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(0.2, 'rgba(200,215,255,.35)'); r.addColorStop(1, 'rgba(120,140,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); }); }
 
   weather(L, g) {
+    this.ground(L, g);
     this.wx = null; if (!L.weather) return;
     const n = { rain: 700, snow: 900, confetti: 320 }[L.weather], geo = { rain: box(0.018, 0.7, 0.018), snow: new T.IcosahedronGeometry(0.045, 0), confetti: new T.PlaneGeometry(0.12, 0.2) }[L.weather];
     const m = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ color: L.weather === 'rain' ? 0xd8f2ff : 0xffffff, side: T.DoubleSide, transparent: true, opacity: L.weather === 'rain' ? 0.6 : 1 }), n); m.frustumCulled = false; g.add(m);
     const p = Array.from({ length: n }, () => [Math.random() * 36 - 18, Math.random() * 14, Math.random() * 40 - 32, Math.random() * 6]);
     if (L.weather === 'confetti') for (let i = 0; i < n; i++) { C.setHex([0xffc21a, 0xff3d8a, 0x1fd1c1, 0xffffff][i % 4]); m.setColorAt(i, C); }
     this.wx = { m, p, kind: L.weather };
+  }
+
+  // Things to run past. Tufts of grass and streaks of wind are recycled around
+  // the camera, so a few hundred cover the whole field.
+  ground(L, g) {
+    const n = 520, blade = (x, z, h, r) => new T.ConeGeometry(0.022, h, 3, 1, true).translate(0, h / 2, 0).rotateZ(r).translate(x, 0, z), snowy = L.weather === 'snow';
+    const geo = merge([blade(0, 0, 0.13, 0), blade(0.03, 0.01, 0.1, -0.4), blade(-0.03, -0.01, 0.1, 0.42), blade(0.01, 0.03, 0.085, -0.15)]);
+    const m = new T.InstancedMesh(geo, toon({ side: T.DoubleSide }), n), A = new T.Color(L.grassA), B = new T.Color(L.grassB), W = new T.Color(snowy ? 0x7fae8a : 0xffffff), K = new T.Color(snowy ? 0x4f8f63 : 0x06351c); m.frustumCulled = false; m.receiveShadow = true;
+    const p = Array.from({ length: n }, (_, i) => { C.copy(i % 2 ? A : B).lerp(i % 3 ? K : W, i % 3 ? 0.3 : 0.24); m.setColorAt(i, C); return [(Math.random() * 2 - 1) * (HALF_W + 5), Math.random() * TILE, Math.random() * 3.1, 0.7 + Math.random() * 0.9]; });
+    g.add(m); this.tufts = { m, p };
+    const wn = 64, wm = new T.InstancedMesh(box(0.014, 0.014, 1), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false }), wn); wm.frustumCulled = false; g.add(wm);
+    this.wind = { m: wm, z: 0, p: Array.from({ length: wn }, () => { const a = Math.random() * Math.PI * 2, r = 2.1 + Math.random() * 4.2; return [Math.cos(a) * r, Math.abs(Math.sin(a)) * r * 0.8 + 0.15, Math.random() * 26, 0.6 + Math.random()]; }) };
+  }
+  stepGround(dt) {
+    const c = this.cam.position, fx = this.dirX, fz = this.dirZ, wrap = (v, mid, len) => mid + (((v - mid) % len) + len * 1.5) % len - len / 2;
+    if (this.tufts) { const { m, p } = this.tufts, zc = c.z + fz * TILE * 0.42; p.forEach((q, i) => { M.makeRotationY(q[2]).scale(V.setScalar(q[3])); M.setPosition(q[0], 0, wrap(q[1], zc, TILE)); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; }
+    const w = this.wind; if (!w) return; const k = Math.max(0, (this.rush || 0) - 0.35) / 0.65; w.m.visible = k > 0.01; if (!w.m.visible) return;
+    w.m.material.opacity = Math.min(0.5, 0.42 * k); w.z += dt * (14 + 12 * k); // they come at you faster than the ground does
+    M.makeRotationY(Math.atan2(-fx, -fz)); w.p.forEach((q, i) => { const d = wrap(q[2] - w.z, 11, 26); X.set(-fz, 0, fx); V.set(c.x + X.x * q[0] + fx * d, q[1], c.z + X.z * q[0] + fz * d); Y.set(1, 1, (0.7 + 1.9 * k) * q[3]); M.makeRotationY(Math.atan2(-fx, -fz)).scale(Y).setPosition(V); w.m.setMatrixAt(i, M); }); w.m.instanceMatrix.needsUpdate = true;
   }
 
   // ------------------------------------------------------------------- fx
@@ -293,7 +323,7 @@ export class View {
   stepFx(dt) {
     this.fxP.forEach((p, i) => { if (p.l > 0) { p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y = Math.max(0.03, p.y + p.vy * dt); p.z += p.vz * dt; if (p.wet && p.y <= 0.03) { this.splat(p.x, p.z, p.r * (1.2 + Math.random() * 1.8)); p.l = 0; } const near = Math.hypot(p.x - this.cam.position.x, p.y - this.cam.position.y, p.z - this.cam.position.z) < 1.8, s = near ? 0 : p.r * Math.min(1, p.l / p.L * 2); M.makeScale(s, s, s).setPosition(p.x, p.y, p.z); this.fx.setMatrixAt(i, M); } else this.fx.setMatrixAt(i, HIDE); }); this.fx.instanceMatrix.needsUpdate = true;
     if (this.starT < 1) { this.starT += dt * 3.2; const s = this.starS * (0.4 + 0.9 * Math.sqrt(Math.min(1, this.starT))); const rz = this.star.rotation.z; this.star.quaternion.copy(this.cam.quaternion); this.star.rotateZ(rz * 0 + this.starS); this.star.scale.setScalar(s); this.star.material.opacity = 1 - this.starT; } else this.star.visible = false;
-    if (this.wx) { const { m, p, kind } = this.wx, c = this.cam.position; p.forEach((q, i) => { q[1] -= dt * (kind === 'rain' ? 19 : 1.7); if (q[1] < 0) q[1] += 14; const zz = ((q[2] - c.z) % 40 + 40) % 40 - 43, xx = q[0] + (kind === 'rain' ? 0 : Math.sin(this.time + q[3]) * 0.6); if (kind === 'confetti') M.makeRotationFromEuler(new T.Euler(this.time * 2 + q[3], q[3], this.time * 3)); else M.identity(); M.setPosition(xx + c.x * 0.5, q[1], zz + c.z); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; }
+    if (this.wx) { const { m, p, kind } = this.wx, c = this.cam.position; p.forEach((q, i) => { q[1] -= dt * (kind === 'rain' ? 19 : 1.7); if (q[1] < 0) q[1] += 14; const zz = ((q[2] - c.z) % 40 + 40) % 40 - 20 + this.dirZ * 17, xx = q[0] + (kind === 'rain' ? 0 : Math.sin(this.time + q[3]) * 0.6); if (kind === 'confetti') M.makeRotationFromEuler(new T.Euler(this.time * 2 + q[3], q[3], this.time * 3)); else M.identity(); M.setPosition(xx + c.x * 0.5, q[1], zz + c.z); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; }
   }
 
   // ---------------------------------------------------------------- frame
@@ -308,11 +338,12 @@ export class View {
     if (this.zones) for (const z of this.zones) { z.visible = !z.userData.z.hit; z.userData.f.material.opacity = 0.6 + 0.3 * Math.sin(this.time * 6); }
     if (this.blimp) this.blimp.position.x = -40 + Math.sin(this.time * 0.05) * 30;
     camera(this, dt);
-    const px = snap[J.PELVIS * 3], pz = snap[J.PELVIS * 3 + 2], d = this.look.dir; this.sun.position.set(px + d[0] * 1.5, d[1] * 1.5, pz - 7 + d[2] * 1.5); this.sun.target.position.set(px, 0, pz - 7);
+    const px = snap[J.PELVIS * 3], pz = snap[J.PELVIS * 3 + 2], d = this.look.dir, ax = this.camAt.x - this.camPos.x, az = this.camAt.z - this.camPos.z, al = Math.hypot(ax, az) || 1; this.dirX = ax / al; this.dirZ = az / al; // which way the camera looks
+    const sx = px + this.dirX * 7, sz = pz + this.dirZ * 7; this.sun.position.set(sx + d[0] * 1.5, d[1] * 1.5, sz + d[2] * 1.5); this.sun.target.position.set(sx, 0, sz);
     this.shake *= Math.exp(-6 * dt);
     this.cam.position.copy(this.camPos); if (this.shake > 0.002) { this.cam.position.x += Math.sin(this.time * 71) * this.shake; this.cam.position.y += Math.sin(this.time * 83) * this.shake; }
     this.cam.lookAt(this.camAt); if (this.roll) this.cam.rotateZ(this.roll);
     if (Math.abs(this.cam.fov - this.fov) > 0.02) { this.cam.fov += (this.fov - this.cam.fov) * Math.min(1, dt * 5); this.cam.updateProjectionMatrix(); }
-    this.stepFx(dt); this.r.render(this.scene, this.cam);
+    this.stepGround(dt); this.stepFx(dt); this.r.render(this.scene, this.cam);
   }
 }

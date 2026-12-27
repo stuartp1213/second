@@ -10,6 +10,7 @@ export class Sound {
       const b = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       // two bands of moving noise make a passable stadium
       this.crowd = [[420, 0.7], [1100, 0.9]].map(([f, q]) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.3; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(bp).connect(g).connect(this.out); s.start(); return { g, bp, f }; });
+      { const s = c.createBufferSource(); s.buffer = b; s.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8; const g = c.createGain(); g.gain.value = 0; s.connect(bp).connect(g).connect(this.out); s.start(); this.air = { g, bp }; }
     } catch { this.c = null; }
   }
   mute(m) { this.on = !m; if (this.c) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.c.currentTime, 0.05); }
@@ -17,6 +18,9 @@ export class Sound {
   hype(h) { if (!this.c) return; const t = this.c.currentTime; this.crowd[0].g.gain.setTargetAtTime(0.05 + h * 0.2, t, 0.3); this.crowd[1].g.gain.setTargetAtTime(0.01 + h * h * 0.16, t, 0.3); }
   n(dur, f0, f1, vol, type = 'lowpass', q = 1, at = 0) { const c = this.c; if (!c) return; const t = c.currentTime + at, s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(f).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + dur); }
   o(dur, f0, f1, vol, type = 'sine', at = 0) { const c = this.c; if (!c) return; const t = c.currentTime + at, s = c.createOscillator(); s.type = type; s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(g).connect(this.out); s.start(t); s.stop(t + dur); }
+  wind(k) { if (!this.c) return; const t = this.c.currentTime; this.air.g.gain.setTargetAtTime(k * k * 0.2, t, 0.12); this.air.bp.frequency.setTargetAtTime(350 + 900 * k, t, 0.12); }
+  chaser(k, pan) { const c = this.c; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner?.(); o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.09); g.gain.setValueAtTime(0.5 * k * k, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1); o.connect(g); if (p) { p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out); o.start(t); o.stop(t + 0.1); }
+  puff() { this.n(0.35, 1500, 700, 0.22, 'bandpass', 1.4); this.n(0.4, 900, 420, 0.2, 'bandpass', 1.2, 0.32); }
   step(h) { this.n(0.07, h ? 700 : 500, 120, h ? 0.16 : 0.1); }
   splash() { this.n(0.16, 1800, 400, 0.14, 'bandpass'); }
   whoosh() { this.n(0.24, 500, 2600, 0.22, 'bandpass', 1.5); }

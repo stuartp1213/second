@@ -1,0 +1,38 @@
+// The run itself, the pack behind, stamina, and turning round.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { World, COST, YD } from '../src/world.js'; import { botInput } from '../tools/bot.mjs';
+const over = (w) => ['down', 'oob', 'td'].includes(w.state);
+const play = (w, secs, inp) => { const ev = []; w.step({ go: true, steer: 0 }); for (let i = 0; i < secs * 120 && !over(w); i++) { w.step(inp(w) || { steer: 0 }); ev.push(...w.events.map((e) => ({ ...e, t: w.t }))); w.events.length = 0; } return ev; };
+const once = (when, act, rest = {}) => (w) => ({ steer: 0, ...rest, act: !w.did && when(w) ? (w.did = true, act) : null });
+
+for (const [name, inp] of [['running', {}], ['sprinting', { sprint: true }]]) test(`${name} has real flight between steps, and planted feet do not skate`, () => {
+  const w = new World({ items: [] }); play(w, 2, () => ({ steer: 0, ...inp }));
+  const X = w.player.body.x, last = [null, null]; let air = 0, slip = 0, n = 0, steps = 0;
+  for (let i = 0; i < 120; i++) { w.step({ steer: 0, ...inp }); let down = 0; for (const k of [0, 1]) { const y = X[40 + k * 3], z = X[41 + k * 3], on = y < 0.13; if (on) { down++; if (last[k] !== null) { slip += Math.abs(z - last[k]) * 120; n++; } else steps++; } last[k] = on ? z : null; } if (!down) air++; }
+  assert.ok(air > 40 && air < 90, `airborne ${air}/120`); assert.ok(slip / n < 0.6, `slip ${(slip / n).toFixed(2)} m/s`); assert.ok(steps >= 4 && steps <= 6, `${steps} steps a second`);
+});
+test('spins clockwise going left and counter-clockwise going right', () => {
+  for (const s of [-1, 1]) { const w = new World({ items: [] }); let sum = 0; play(w, 1.6, (w) => { sum += w.player.spinYaw; return { steer: s * 0.4, act: !w.did && w.t > 0.8 ? (w.did = true, 'spin') : null }; }); assert.equal(Math.sign(sum), -s, 'yaw grows clockwise seen from above'); }
+});
+test('steering is heavier the faster you go', () => {
+  const swing = (inp) => { const w = new World({ items: [] }); play(w, 1.6, () => ({ steer: 0, ...inp })); for (let i = 0; i < 36; i++) w.step({ steer: 1, ...inp }); return w.player.yaw; };
+  const strut = swing({ showboat: true }), run = swing({}), sprint = swing({ sprint: true }); assert.ok(strut > run * 1.1 && run > sprint * 1.5, [strut, run, sprint].map((v) => v.toFixed(2)).join(' '));
+});
+// Beat one man with the bot, then carry on in a fixed way.
+const after = (kind, rest) => { for (let k = 0; k < 30; k++) { const w = new World({ items: [{ k: kind, x: 0.8, y: 16 }] }), mem = {}; let beat = 0, chased = false; while (w.t < 30 && !over(w)) { const d = w.defenders[0]; if (!beat && w.t > 1 && w.ahead(d) < -1.5 && !w.player.body.limp && !w.grips.length) beat = w.t; w.step(beat ? { steer: -w.player.x * 0.1, ...rest } : { ...botInput(w, mem), sprint: false }); w.events.length = 0; if (beat && d.hunting) chased = true; } if (beat) return { w, chased }; } throw new Error('never got past him'); };
+test('beaten defenders get up and chase; a steady run holds them off, showboating does not', () => {
+  for (const kind of ['backer', 'missile', 'diver']) {
+    let safe = 0, caught = 0; for (let i = 0; i < 4; i++) { const a = after(kind, {}); assert.ok(a.chased, kind + ' gave up'); if (a.w.state === 'td') safe++; if (after(kind, { showboat: true }).w.state === 'down') caught++; }
+    assert.ok(safe >= 3, `${kind}: safe ${safe}/4`); assert.ok(caught >= 3, `${kind}: caught ${caught}/4`);
+  }
+});
+test('moves cost stamina, and a winded runner cannot make them', () => {
+  const w = new World({ items: [] }); play(w, 1, () => ({ steer: 0 })); const a = w.player.stamina; w.step({ steer: 0, act: 'spin' }); assert.ok(Math.abs(a - w.player.stamina - COST.spin) < 0.01);
+  const v = new World({ items: [] }); let n = 0; const ev = play(v, 9, (w) => ({ steer: 0, sprint: true, act: ++n % 60 ? null : 'spin' })); assert.ok(ev.some((e) => e.type === 'winded')); const i = ev.findIndex((e) => e.type === 'winded'); assert.ok(ev.slice(0, i).filter((e) => e.type === 'move').length <= 6);
+});
+test('you can turn round, run back, and turn upfield again', () => {
+  let back = 0; const w = new World({ items: [] }); play(w, 30, (w) => { back = Math.max(back, w.player.vz); return { steer: 0, act: !w.a && w.t > 4 ? (w.a = 1, 'turn') : w.a === 1 && w.t > 6 ? (w.a = 2, 'turn') : null }; });
+  assert.ok(back > 6.5, `top speed going back ${back.toFixed(1)}`); assert.equal(w.state, 'td');
+  const v = new World({ items: [] }); play(v, 12, once((w) => w.t > 2, 'turn')); assert.equal(v.state, 'oob'); assert.ok(v.player.z > 9 * YD);
+});
+test('showboating the wrong way earns nothing', () => { const w = new World({ items: [] }); play(w, 2.5, (w) => ({ steer: 0, showboat: w.player.face < 0, act: !w.did && w.t > 1.2 ? (w.did = true, 'turn') : null })); assert.equal(w.showPts, 0); assert.equal(w.tally.showboat, 0); });
