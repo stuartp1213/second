@@ -20,6 +20,7 @@ export class Sound {
   step(h) { this.n(0.07, h ? 700 : 500, 120, h ? 0.16 : 0.1); }
   splash() { this.n(0.16, 1800, 400, 0.14, 'bandpass'); }
   whoosh() { this.n(0.24, 500, 2600, 0.22, 'bandpass', 1.5); }
+  slide() { this.n(0.6, 1400, 350, 0.3, 'bandpass', 0.8); }
   hit(v) { const k = Math.min(1, v / 9); this.o(0.22 + k * 0.2, 150, 38, 0.4 + 0.6 * k); this.n(0.12 + 0.12 * k, 3200, 300, 0.25 + 0.5 * k); if (k > 0.5) this.n(0.07, 5200, 2200, 0.35 * k, 'bandpass', 3); }
   clunk(kind) { if (kind === 'cone') return this.o(0.08, 420, 260, 0.2, 'triangle'); this.o(0.16, kind === 'wall' || kind === 'dummy' ? 130 : 300, 70, 0.4, 'triangle'); this.n(0.1, 1800, 300, 0.25); }
   squelch() { this.n(0.22, 900, 180, 0.5, 'bandpass', 4); this.n(0.16, 1600, 300, 0.3, 'bandpass', 5, 0.05); }

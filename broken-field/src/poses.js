@@ -19,6 +19,8 @@ export const ready = (t) => [0.62 + 0.03 * sin(t * 3), 0, 0, 0.85, 0.75, 1.25, 1
 export const juke = (d) => [0.38, d * 0.42, d * 0.35, d > 0 ? 0.15 : 0.7, d > 0 ? 0.7 : 0.15, d > 0 ? 0.35 : 1.2, d > 0 ? 1.2 : 0.35, d > 0 ? 0.55 : 0.1, d > 0 ? 0.1 : 0.55, 0.9, 0.15, 0.7, 0.12, 0.7, 1.95, 0.8];
 export const spin = (ph) => [0.3, 0, 0, 0.55 + 0.3 * sin(ph), 0.25 - 0.3 * sin(ph), 1, 0.9, 0.1, 0.1, 0.5, 0.35, 0.1, 0.05, 1.9, 2, 0.8];
 export const hurdle = () => [0.42, 0, 0.1, 1.75, 0.95, 0.75, 2.05, 0.05, 0.3, 0.9, 0.2, 0.8, 0.12, 0.6, 1.95, 0.8];
+// Feet first, flat on the back hip, ball tucked.
+export const slide = () => [-1.28, -0.12, 0.15, 1.56, 1.92, 0.06, 0.9, 0.05, 0.16, -0.7, 0.2, 0.75, 0.12, 0.3, 1.95, 0.2];
 export const truck = (ph) => { const r = run(ph, 1, true); r[0] = 0.78; r[2] = 0.45; r[9] = 0.9; r[12] = 0.05; r[13] = 1.6; r[15] = 0.6; return r; };
 export const showboat = (ph) => { const r = run(ph, 0.95, true); r[0] = -0.08; r[10] = 2.3; r[12] = 0.9; r[14] = 0.3; r[9] = 1.4; r[11] = 0.9; r[13] = 0.4; r[15] = 0; return r; };
 export const reach = (ph, s) => { const r = run(ph, s, false); r[0] = 0.5; r[9] = r[10] = 1.35; r[11] = r[12] = 0.55; r[13] = r[14] = 0.35; r[15] = 0.9; return r; };

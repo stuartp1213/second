@@ -5,7 +5,7 @@ import { N, VITAL } from './body.js';
 export const PROPS = {
   cone:   { h: [0.16, 0.24, 0.16], m: 1.2, trip: 0.04 },
   cooler: { h: [0.32, 0.38, 0.3], m: 22, trip: 0.75 },
-  hurdle: { h: [1.1, 0.34, 0.06], m: 11, trip: 0.8 },
+  hurdle: { h: [1.1, 0.38, 0.06], m: 11, trip: 1.1, bar: 0.16 }, // bar: solid only above this (local y)
   bench:  { h: [1.35, 0.25, 0.24], m: 60, trip: 1 },
   dummy:  { h: [0.29, 0.86, 0.29], m: 45, trip: 0.9 },
   wall:   { h: [2.0, 0.6, 0.18], m: 0, trip: 1.2 },
@@ -15,7 +15,7 @@ export const PROPS = {
 export class Prop {
   constructor(kind, x, z, yaw = 0) {
     const d = PROPS[kind];
-    this.kind = kind; this.h = d.h; this.trip = d.trip; this.mass = d.m;
+    this.kind = kind; this.h = d.h; this.trip = d.trip; this.mass = d.m; this.bar = d.bar ?? -d.h[1];
     this.im = d.m ? 1 / d.m : 0;
     const [a, b, c] = d.h, k = d.m / 3;
     this.ii = d.m ? [1 / (k * (b * b + c * c)), 1 / (k * (a * a + c * c)), 1 / (k * (a * a + b * b))] : [0, 0, 0];
@@ -99,13 +99,13 @@ export function collideProp(B, o, first) {
     const dx = x[a] - p[0], dy = x[a + 1] - p[1], dz = x[a + 2] - p[2];
     if (Math.abs(dx) > o.reach + r || Math.abs(dz) > o.reach + r) continue;
     const lx = R[0] * dx + R[3] * dy + R[6] * dz, ly = R[1] * dx + R[4] * dy + R[7] * dz, lz = R[2] * dx + R[5] * dy + R[8] * dz;
-    const cx = Math.max(-h[0], Math.min(h[0], lx)), cy = Math.max(-h[1], Math.min(h[1], ly)), cz = Math.max(-h[2], Math.min(h[2], lz));
+    const cx = Math.max(-h[0], Math.min(h[0], lx)), cy = Math.max(o.bar, Math.min(h[1], ly)), cz = Math.max(-h[2], Math.min(h[2], lz));
     let nx = lx - cx, ny = ly - cy, nz = lz - cz, d = Math.hypot(nx, ny, nz), pen;
     if (d > r) continue;
     if (d > 1e-6) { nx /= d; ny /= d; nz /= d; pen = r - d; } else { // centre is inside: exit through nearest face
-      const ex = h[0] - Math.abs(lx), ey = h[1] - Math.abs(ly), ez = h[2] - Math.abs(lz);
+      const ex = h[0] - Math.abs(lx), ey = Math.min(h[1] - ly, ly - o.bar), ez = h[2] - Math.abs(lz);
       nx = ny = nz = 0;
-      if (ex < ey && ex < ez) { nx = Math.sign(lx) || 1; pen = ex + r; } else if (ey < ez) { ny = Math.sign(ly) || 1; pen = ey + r; } else { nz = Math.sign(lz) || 1; pen = ez + r; }
+      if (ex < ey && ex < ez) { nx = Math.sign(lx) || 1; pen = ex + r; } else if (ey < ez) { ny = h[1] - ly < ly - o.bar ? 1 : -1; pen = ey + r; } else { nz = Math.sign(lz) || 1; pen = ez + r; }
     }
     const wx = R[0] * nx + R[1] * ny + R[2] * nz, wy = R[3] * nx + R[4] * ny + R[5] * nz, wz = R[6] * nx + R[7] * ny + R[8] * nz;
     const rx = R[0] * cx + R[1] * cy + R[2] * cz, ry = R[3] * cx + R[4] * cy + R[5] * cz, rz = R[6] * cx + R[7] * cy + R[8] * cz;

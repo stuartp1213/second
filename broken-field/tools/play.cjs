@@ -46,11 +46,15 @@ let bad = 0;
       await p.touchscreen.tap(300, 200); await ev(p, () => ff(() => game.mode === 'play' && game.world.state === 'ready'));
       console.log('  downs after a tackle:', await ev(p, () => game.downs), 'injuries', await ev(p, () => JSON.stringify(game.inj)));
       await ev(p, () => { game.inj = { legL: 1, legR: 0, armL: 0, armR: 1, ribs: 0.6 }; game.power = 1; game.startWave(true); return ff(() => game.world.stateT > 0.5); });
-      await p.touchscreen.tap(100, 200); await ev(p, () => ff(() => game.world.yards > 5)); await s('hurt'); await ev(p, () => { const v = game.view, w = game.world.player; v.frame(game.snap, { n: 1 + game.world.defenders.length, kinds: game.kinds, held: true, hand: w.hand, injuries: { legL: 2, legR: 1, armL: 1, armR: 2, ribs: 1 } }, 0.0001, (v) => { v.camPos.set(w.x + 1.5, 1.3, w.z - 2.6); v.camAt.set(w.x, 0.9, w.z); }); }); await s('wounds');
+      await p.touchscreen.tap(100, 200); await ev(p, () => ff(() => game.world.yards > 5)); await p.waitForTimeout(600); await s('hurt'); await ev(p, () => { const v = game.view, w = game.world.player; v.frame(game.snap, { n: 1 + game.world.defenders.length, kinds: game.kinds, held: true, hand: w.hand, injuries: { legL: 2, legR: 1, armL: 1, armR: 2, ribs: 1 } }, 0.0001, (v) => { v.camPos.set(w.x + 1.5, 1.3, w.z - 2.6); v.camAt.set(w.x, 0.9, w.z); }); }); await s('wounds');
       await p.tap('#pauseBtn'); await s('pause'); await p.tap('#resume');
       await ev(p, () => { game.downs = 1; return ff(() => { if (game.mode === 'replay') game.rep.t = 99; return game.mode === 'result'; }); }); await p.waitForTimeout(500); await s('over');
     }),
     open('looks', L, async (p, s) => { await ev(p, () => window.useBot()); for (const l of [2, 5, 6, 7, 9]) { await ev(p, (l) => { game.startLevel(l); return ff(() => game.world.stateT > 0.1); }, l); await ev(p, () => ff(() => game.world.combo > 1 || game.world.player.body.limp)); await s('L' + (l + 1)); } }),
+    open('slide', L, async (p, s) => { // slide tackle a lineman, then under a hurdle
+      await ev(p, () => { game.startLevel(2); game.intro = 1; game.bot = (w) => { const d = w.defenders[0], r = Math.hypot(d.x - w.player.x, d.z - w.player.z); return { go: true, steer: Math.max(-1, Math.min(1, (d.x - w.player.x) * 0.4)), act: r < 3.4 && !w.used ? (w.used = true, 'slide') : null }; }; return ff(() => game.world.player.move === 'slide' && game.world.player.moveT > 0.2); }); await s('go');
+      await ev(p, () => ff(() => game.world.defenders[0].swept)); await ev(p, () => draw(14)); await s('sweep');
+    }),
   ]);
   await b.close(); process.exit(bad ? 1 : 0);
 })();

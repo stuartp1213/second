@@ -62,6 +62,7 @@ function tip(id) {
     dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.'],
     zone: ['Run over the glowing strips for a bigger multiplier.', 'Run over the glowing strips for a bigger multiplier.'],
     spin: ['Linemen stay on their feet and grab. Spin slips and breaks tackles.', 'Linemen stay on their feet and grab. Spin with R to break tackles.'],
+    slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.'],
     truck: ['Beating defenders fills the truck meter. When it is full, run someone over.', 'Beating defenders fills the truck meter. When it is full, press T and run someone over.'],
     walls: ['Walls do not move. Find the gap, and let defenders find the wall.', 'Walls do not move. Find the gap, and let defenders find the wall.'],
     missile: ['Red helmets come fast but cannot turn. Wait, then juke.', 'Red helmets come fast but cannot turn. Wait, then juke.'],
@@ -83,17 +84,18 @@ input.onGo = () => {
 function pop(text, pts, cls = '') { const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = text; if (pts) { const s = document.createElement('small'); s.textContent = '+' + pts; e.append(s); } const box = $('pops'); if (!cls.includes('huge')) for (const o of [...box.children]) if (!o.classList.contains('bad')) o.remove(); if (cls.includes('bad')) e.style.top = '38%'; box.append(e); setTimeout(() => e.remove(), cls.includes('huge') ? 2200 : 1100); }
 // Running list of tricks in the current combo.
 function feed(name, pts) { const e = document.createElement('div'); e.innerHTML = `<span>${name}</span><b>${pts}</b>`; const f = $('feed'); f.append(e); while (f.children.length > 5) f.firstChild.remove(); }
-const HOW = { left: 'Juked!', right: 'Juked!', spin: 'Spun out!', jump: 'Hurdled!' };
+const HOW = { left: 'Juked!', right: 'Juked!', spin: 'Spun out!', jump: 'Hurdled!', slide: 'Slid under!' };
 function handle(e, w) {
   const p = w.player, dirt = w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a];
   switch (e.type) {
     case 'snap': $('ready').style.display = 'none'; $('hud').classList.remove('pre'); snd.whistle(); break;
     case 'step': for (const [k, j] of [['legL', J.KNL], ['legR', J.KNR], ['armL', J.HAL], ['armR', J.HAR]]) if (grade(w.injuries[k]) === 2) { const [x, y, z] = p.at(j); view.blood(x, y, z, 2, 0.8); } // leaves a trail
       e.muddy ? snd.splash() : snd.step(e.hard); if (e.hard || e.muddy) view.burst(e.x, 0.05, e.z, { n: e.muddy ? 6 : 2, v: 1.6, r: 0.05, cols: e.muddy ? [0x6b4127, 0x9d6b42] : dirt, life: 0.4 }); break;
-    case 'move': snd.whoosh(); buzz(12); if (e.move !== 'jump') view.burst(p.x, 0.06, p.z, { n: 7, v: 2.4, cols: dirt, r: 0.07 }); if (e.move === 'truck') pop('Truck stick!'); break;
+    case 'move': snd.whoosh(); buzz(12); if (e.move !== 'jump') view.burst(p.x, 0.06, p.z, { n: 7, v: 2.4, cols: dirt, r: 0.07 }); if (e.move === 'truck') pop('Truck stick!'); if (e.move === 'slide') snd.slide(); break;
     case 'land': snd.step(true); view.burst(p.x, 0.05, p.z, { n: 6, v: 2, cols: dirt, r: 0.06 }); break;
-    case 'evade': snd.ding(w.combo); snd.cheer(); pop(e.how ? HOW[e.how] : e.close ? 'Too close!' : 'Beaten!', e.pts); feed({ left: 'Juke', right: 'Juke', spin: 'Spin', jump: 'Hurdle' }[e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
+    case 'evade': snd.ding(w.combo); snd.cheer(); pop(e.how ? HOW[e.how] : e.close ? 'Too close!' : 'Beaten!', e.pts); feed({ left: 'Juke', right: 'Juke', spin: 'Spin', jump: 'Hurdle', slide: 'Slide' }[e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
     case 'stiffed': snd.hit(6); snd.ding(w.combo); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.12; buzz(40); pop('Stiff arm!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 7, 3.5); view.teeth(x, y, z, 5); } feed('Stiff arm', e.pts); G.scale = 0.35; G.slow = 0.25; G.hype = 1; break;
+    case 'swept': { const [x, y, z] = e.d.at(J.KNL); snd.hit(7); snd.ding(w.combo); view.pow(x, y + 0.2, z, 0.7); view.shake = 0.16; buzz(45); pop('Swept!', e.pts); feed('Slide tackle', e.pts); view.blood(x, y, z, 12, 4); view.teeth(e.d.x, 1.4, e.d.z, 4); G.scale = 0.3; G.slow = 0.35; G.hype = 1; break; }
     case 'truck': snd.hit(10); view.pow(e.d.x, 1.1, e.d.z, 1.3); view.shake = 0.3; buzz([30, 20, 50]); pop('Flattened!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 30, 6); view.teeth(x, y, z, 9); snd.squelch(); } feed('Truck', e.pts); G.scale = 0.25; G.slow = 0.35; G.hype = 1; view.burst(e.d.x, 1, e.d.z, { n: 14, v: 5, cols: [0xffd21f, 0xffffff, 0xff5a2c] }); break;
     case 'showboat': pop('Showboat', e.pts); feed('Showboat', e.pts); break;
     case 'showLost': pop(`${e.pts} showboat lost`, 0, 'bad'); break;
@@ -162,6 +164,7 @@ $('howBody').innerHTML = [
   ['Juke', 'A hard cut to one side. Wait for the ring under a defender, then go.', 'Q or E'],
   ['Spin', 'Slides off tacklers and tears you out of a grab.', 'R'],
   ['Hurdle', 'Over obstacles, and over blue-helmet divers.', 'Space'],
+  ['Slide', 'Goes under high tacklers and hurdles, and takes the legs from anyone standing. Blue helmets are already down there waiting.', 'C'],
   ['Stiff arm', 'Shoves off one upright defender. Useless against divers, risky on linemen.', 'F'],
   ['Truck', 'Fills as you beat people. Run straight through anyone for a second and a half.', 'T'],
   ['Injuries', 'Hits land where they land. A bad leg makes you limp and weakens cuts off it. A broken arm flaps about and cannot stiff-arm. Sore ribs cost you wind. Score without being touched and the trainer fixes one up.', ''],
@@ -235,6 +238,7 @@ function tick(real) {
     while (G.acc >= DT) {
       G.acc -= DT; w.step(inp); inp.act = null; inp.go = false;
       if (w.state !== 'ready' && ++G.tick % 2 === 0 && G.mode === 'play') G.tape.push(w);
+      if (w.player.move === 'slide' && G.tick % 6 === 0 && G.mode === 'play' && !G.blind) view.burst(w.player.x, 0.06, w.player.z - 0.6, { n: 3, v: 2.6, r: 0.06, cols: w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a], life: 0.5, up: 1.4 });
       for (const e of w.events) { if (e.type === 'tackled') G.hitCount = G.tape.count; if (G.mode === 'play') handle(e, w); } w.events.length = 0;
     }
     capture(w, G.snap, DT - G.acc);

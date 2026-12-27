@@ -16,7 +16,8 @@ flatten you. Ten levels of three drives each; four downs per level.
 | Sprint / showboat | push the stick up / pull it down | W / S |
 | Juke | arrow buttons | Q / E |
 | Hurdle | up button | Space |
-| Spin | bottom button | R |
+| Spin | circling-arrow button | R |
+| Slide | down button | C |
 | Stiff arm | hand button | F |
 | Truck (when the meter is full) | yellow button | T |
 
@@ -41,6 +42,7 @@ To change a level, edit its pattern lists in `src/levels.js`, then run `npm run 
   running straight.
 - `npm run balance` – a bot plays every drive and prints win rates and scores.
 - `node tools/injuries.mjs` – how often hits cause injuries.
+- `node tools/film.cjs 5 15` – films the bot playing level 5 for 15 seconds.
 - `node tools/play.cjs` – plays the real game in a phone-sized browser and saves screenshots
   to `shots/` (needs Playwright, and `npm start` running).
 

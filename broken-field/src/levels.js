@@ -49,7 +49,7 @@ export const LEVELS = [
   { name: 'Leap day', blurb: 'Hurdles, and defenders who dive at your ankles.', look: 'day', foe: 'teal', skill: 0.66,
     waves: ['hurdles diver', 'fence solo diver', 'zone fence diver solo'], tips: ['jump', 'dive', 'zone'] },
   { name: 'Heavyweights', blurb: 'Linemen who are too big to run through. Usually.', look: 'dusk', foe: 'blue', skill: 0.72,
-    waves: ['big solo', 'big hurdles bigs', 'solo bigs coolers diver'], tips: ['spin', 'truck', null] },
+    waves: ['big solo', 'big hurdles bigs', 'solo bigs coolers diver'], tips: ['spin', 'slide', 'truck'] },
   { name: 'Bumper course', blurb: 'Walls, benches and tackle dummies in the way.', look: 'day', foe: 'violet', skill: 0.78,
     waves: ['walls solo benches diver', 'dummies pair coolers solo', 'gate leap benches big'], tips: ['walls', null, null] },
   { name: 'Friday lights', blurb: 'Night game. Heat-seeking safeties join in.', look: 'night', foe: 'teal', skill: 0.84,

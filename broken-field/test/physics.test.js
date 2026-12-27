@@ -13,7 +13,7 @@ test('running at a defender without a move gets you tackled, and bodies settle o
 });
 test('clipping a hurdle trips you; jumping clears it', () => {
   const items = [{ k: 'hurdle', x: 0, y: 20 }];
-  const a = new World({ items }); run(a, 6); const hit = a.player.balance < 1 || a.state !== 'live'; assert.ok(a.props[0].touched && hit);
+  let fell = 0; for (let i = 0; i < 12; i++) { const a = new World({ items }); run(a, 4); assert.ok(a.props[0].touched); if (a.state === 'down') fell++; } assert.ok(fell >= 6, `fell ${fell}/12`); // now and then you stumble through
   const b = new World({ items }); run(b, 6, (w) => ({ steer: 0, act: !w.jumped && w.player.z < w.props[0].p[2] + 2.1 ? (w.jumped = true, 'jump') : null })); assert.equal(b.props[0].touched, false);
 });
 test('walls stop you', () => { const w = new World({ items: [{ k: 'wall', x: 0, y: 20 }] }); run(w, 6); assert.notEqual(w.state, 'td'); assert.equal(w.props[0].p[0], 0); });
@@ -35,3 +35,9 @@ test('showboat points are lost if you are tackled while posing', () => {
   const b = new World({ items: [] }); run(b, 20, pose); assert.equal(b.state, 'td'); assert.ok(b.tally.showboat > 500);
 });
 test('the middle of the end zone pays most', () => { const w = new World({ items: [] }); const ev = run(w, 15); assert.equal(ev.find((e) => e.type === 'td').band, 500); assert.equal(bandAt(12), 100); assert.equal(Math.round(Object.values(w.tally).reduce((a, b) => a + b)), Math.round(w.score)); });
+
+const slideRun = (kind, dist, dx = 0) => { const w = new World({ items: [{ k: kind, x: dx, y: 20 }] }); const ev = run(w, 4, (w) => { const d = w.defenders[0], r = Math.hypot(d.x - w.player.x, d.z - w.player.z); return { steer: 0, act: !w.used && r < dist ? (w.used = true, 'slide') : null }; }); return { w, ev, has: (t) => ev.some((e) => e.type === t) }; };
+test('sliding into a standing lineman takes his legs', () => { let ok = 0; for (let i = 0; i < 8; i++) { const r = slideRun('big', 3.4); if (r.has('swept') && !r.has('tackled')) ok++; } assert.ok(ok >= 6, `${ok}/8`); });
+test('sliding goes under a high tackle', () => { let ok = 0; for (let i = 0; i < 10; i++) { const r = slideRun('missile', 5.2); if (!r.has('tackled')) ok++; } assert.ok(ok >= 7, `${ok}/10`); });
+test('sliding at a low diver is a mistake', () => { let hurt = 0; for (let i = 0; i < 10; i++) { const r = slideRun('diver', 4.4); if (r.has('tackled') || r.has('grab') || r.has('hit')) hurt++; } assert.ok(hurt >= 7, `${hurt}/10`); });
+test('you can slide under a hurdle', () => { const w = new World({ items: [{ k: 'hurdle', x: 0, y: 20 }] }); run(w, 6, (w) => ({ steer: 0, act: !w.used && w.player.z < w.props[0].p[2] + 2.6 ? (w.used = true, 'slide') : null })); assert.equal(w.props[0].touched, false); });

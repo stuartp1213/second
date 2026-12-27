@@ -1,6 +1,6 @@
 // Touch, tilt and keyboard, reduced to one small intent object.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const KEYS = { KeyJ: 'left', KeyQ: 'left', KeyL: 'right', KeyE: 'right', Space: 'jump', KeyI: 'jump', KeyK: 'spin', KeyR: 'spin', KeyF: 'stiff', KeyU: 'stiff', KeyT: 'truck', KeyO: 'truck' };
+const KEYS = { KeyJ: 'left', KeyQ: 'left', KeyL: 'right', KeyE: 'right', Space: 'jump', KeyI: 'jump', KeyK: 'spin', KeyR: 'spin', KeyC: 'slide', KeyX: 'slide', KeyF: 'stiff', KeyU: 'stiff', KeyT: 'truck', KeyO: 'truck' };
 
 export class Input {
   constructor(ui) {
@@ -16,7 +16,10 @@ export class Input {
     addEventListener('deviceorientation', (e) => {
       if (e.beta == null || e.gamma == null) return; this.tilt.seen = true;
       const a = screen.orientation?.angle ?? window.orientation ?? 0;
-      const raw = a === 90 ? e.beta : a === 270 || a === -90 ? -e.beta : e.gamma;
+      // which way is up, in device axes, then turned to match the screen
+      const r = Math.PI / 180, ux = -Math.cos(e.beta * r) * Math.sin(e.gamma * r), uy = Math.sin(e.beta * r);
+      const side = a === 90 ? -uy : a === 270 || a === -90 ? uy : a === 180 ? -ux : ux;
+      const raw = Math.asin(clamp(-side, -1, 1)) / r;
       this.tilt.raw = raw; this.tilt.zero ??= raw; this.tilt.v = clamp((raw - this.tilt.zero) / 20, -1, 1);
     });
   }

@@ -41,7 +41,8 @@ export function botInput(w, mem, reaction = 0.12) {
         const rel = d.x + d.vx * 0.3 - (p.x + p.vx * 0.3);
         let dir = rel > 0 ? 'left' : 'right';
         if (p.x < -HALF_W + 3) dir = 'right'; if (p.x > HALF_W - 3) dir = 'left';
-        out.act = r < 2.2 ? 'spin' : d.kind === 'backer' && w.canStiff(Math.sign(d.x - p.x) || 1) && lag(d) > 0.32 ? 'stiff' : dir;
+        const upright = d.st !== 'dive' && lag(d) > 0.24 && lag(d) < 0.3;
+        out.act = upright && r < 3.2 ? 'slide' : r < 2.2 ? 'spin' : d.kind === 'backer' && w.canStiff(Math.sign(d.x - p.x) || 1) && lag(d) > 0.32 ? 'stiff' : dir;
       }
     }
     if ((d.st === 'dive' || d.body.limp) && r < 3 && d.z < p.z && Math.abs(d.x - p.x) < 0.8 && lag(d) < 0.27) out.act = 'jump';

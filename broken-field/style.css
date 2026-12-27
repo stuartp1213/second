@@ -83,20 +83,21 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 #stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
 #stick span{position:absolute;left:50%;transform:translateX(-50%);font-weight:900;font-size:14px;text-shadow:0 0 4px var(--ink),0 1px 2px var(--ink)}#stick .u{top:-24px}#stick .d{bottom:-24px}
 #stick.sp i{background:var(--sea)}#stick.sh i{background:var(--sun)}
-#pad{position:absolute;right:calc(var(--r) + 4px);bottom:calc(var(--b) + 4px);width:228px;height:228px;display:none}
-.touch #pad{display:block}.touch #meters{bottom:var(--b)}
-#pad button{position:absolute;width:74px;height:74px;border-radius:50%;padding:0;display:grid;place-items:center;align-content:center;pointer-events:auto;font-size:13px;opacity:.93;touch-action:none}
+#pad{position:absolute;right:calc(var(--r) + 2px);bottom:calc(var(--b) + 4px);width:240px;height:164px;display:none}
+.touch #pad{display:block}
+#pad button{position:absolute;width:76px;height:76px;border-radius:24px;padding:0;display:grid;place-items:center;align-content:center;pointer-events:auto;font-size:13px;opacity:.93;touch-action:none}
 #pad em{font:900 13px/1 Nunito,sans-serif}
-#pad .up{left:77px;top:0;background:#7fe9ff}#pad .dn{left:77px;bottom:0;background:#c9a8ff}#pad .lf{left:0;top:77px}#pad .rt{right:0;top:77px}#pad .md{left:77px;top:77px;background:#ffb9d3}
+#pad .sp{left:0;top:0;background:#c9a8ff}#pad .up{left:82px;top:0;background:#7fe9ff}#pad .md{right:0;top:0;background:#ffb9d3}
+#pad .lf{left:0;bottom:0}#pad .dn{left:82px;bottom:0;background:#b8f08a}#pad .rt{right:0;bottom:0}
 #pad em{white-space:nowrap}
 #pad .no{filter:grayscale(1);opacity:.55}
-#pad .tk{left:-56px;top:-26px;width:104px;height:74px;border-radius:26px;background:var(--sun);font-size:23px;animation:beat .6s infinite}
+#pad .tk{left:82px;top:-74px;width:158px;height:66px;border-radius:26px;background:var(--sun);font-size:23px;animation:beat .6s infinite}
 #skip{position:absolute;left:50%;bottom:calc(var(--b) + 8px);transform:translateX(-50%);font:400 30px "Lilita One",sans-serif;display:none;text-align:center;line-height:1}
 #skip small{display:block;font:900 15px Nunito,sans-serif;-webkit-text-stroke:0;text-shadow:0 0 4px var(--ink),0 1px 3px var(--ink);margin-top:6px}
 .rep #skip{display:block}.rep #pad,.rep #meters,.rep #bar,.rep #stick,.rep #tr,.rep #tl{display:none!important}
 .rep::before,.rep::after{content:"";position:absolute;left:0;right:0;height:9vh;background:var(--ink)}.rep::before{top:0}.rep::after{bottom:0;z-index:-1}
 #wipe{position:fixed;inset:-10% -60%;background:linear-gradient(90deg,var(--hot) 0 34%,var(--sun) 34% 67%,var(--rose) 67%);transform:translateX(-120%) skewX(-18deg);pointer-events:none}
 #wipe.on{animation:wipe .7s linear}@keyframes wipe{to{transform:translateX(120%) skewX(-18deg)}}
-@media(max-width:760px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}#howBody,#setBody{grid-template-columns:minmax(0,1fr)}#bar{top:calc(var(--t) + 66px);width:70vw}#title{justify-content:flex-end;padding-bottom:calc(var(--b) + 20px)!important}#meters{left:var(--l);transform:none;grid-template-columns:auto 76px}#ready{width:84vw;bottom:calc(var(--b) + 270px)}.pre #ready{top:calc(var(--t) + 90px)}}
+@media(max-width:760px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}#howBody,#setBody{grid-template-columns:minmax(0,1fr)}#bar{top:calc(var(--t) + 66px);width:70vw}#title{justify-content:flex-end;padding-bottom:calc(var(--b) + 20px)!important}#meters{left:var(--l);transform:none;grid-template-columns:auto 76px}#ready{width:84vw;bottom:calc(var(--b) + 200px)}.pre #ready{top:calc(var(--t) + 90px)}}
 @media(max-height:460px){#result{gap:9px}#result .meds .med{width:32px;height:32px}#result h2{font-size:38px}#result .big{font-size:36px}#result .go{min-height:50px;font-size:24px}#grid button{min-height:112px}#grid b{font-size:32px}#title{gap:8px}#title button{min-height:44px;padding:4px 20px;font-size:18px}#title .go{font-size:26px;min-height:54px}h1{margin-bottom:4px}}
 @media(prefers-reduced-motion:reduce){.pop,#ready span,#pad .tk,#medic .g2{animation-name:none}#wipe.on{animation:none}}
