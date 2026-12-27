@@ -14,15 +14,15 @@ const DOWNS = 4;
 
 // ---- saved progress
 const KEY = 'broken-field-1';
-const save = { open: 1, best: {}, sound: true, tilt: false, replays: true, buzz: true, gore: true };
+const save = { open: 1, best: {}, sound: true, tilt: false, replays: true, buzz: true, gore: true, gfx: 'high', blur: true };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 const medalFor = (li, s) => medals(li).reduce((m, v, i) => (s >= v ? i + 1 : m), 0);
 
 await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-let view; try { view = new View($('view')); } catch (e) { $('nogl').hidden = false; throw e; }
+let view; try { view = new View($('view'), save.gfx); } catch (e) { $('nogl').hidden = false; throw e; }
 const snd = new Sound(), input = new Input({ view: $('view'), pad: $('pad'), stick: $('stick') });
-view.gore = save.gore; snd.on = save.sound; input.tiltOn = save.tilt;
+view.gore = save.gore; view.blur = save.blur; snd.on = save.sound; input.tiltOn = save.tilt; view.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; view.onThunder = (at) => G.mode !== 'title' && snd.thunder(at);
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 const buzz = (p) => { if (save.buzz) try { navigator.vibrate?.(p); } catch {} };
 
@@ -50,7 +50,7 @@ function startWave(again) {
   $('hud').hidden = false; $('hud').className = ''; $('pops').textContent = '';
   $('rWave').textContent = `Level ${G.li + 1}, drive ${G.wi + 1} of ${WAVES}`; $('rTip').textContent = tip(s.tip);
   $('rGo').textContent = document.body.classList.contains('touch') ? 'Tap to hike' : 'Press space to hike'; $('ready').style.display = '';
-  $('hud').classList.add('pre'); downs();
+  $('hud').classList.add('pre'); downs(); view.screen(LEVELS[G.li].name.toUpperCase(), `DRIVE ${G.wi + 1} OF ${WAVES}`);
 }
 const touchy = () => document.body.classList.contains('touch');
 function tip(id) {
@@ -85,7 +85,7 @@ input.onGo = () => {
 };
 
 // ----------------------------------------------------------- game events
-function pop(text, pts, cls = '') { const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = text; if (pts) { const s = document.createElement('small'); s.textContent = '+' + pts; e.append(s); } const box = $('pops'); if (!cls.includes('huge')) for (const o of [...box.children]) if (!o.classList.contains('bad')) o.remove(); if (cls.includes('bad')) e.style.top = '38%'; box.append(e); setTimeout(() => e.remove(), cls.includes('huge') ? 2200 : 1100); }
+function pop(text, pts, cls = '') { view.screen(text.replace(/!$/, '').toUpperCase(), pts ? '+' + pts : ''); const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = text; if (pts) { const s = document.createElement('small'); s.textContent = '+' + pts; e.append(s); } const box = $('pops'); if (!cls.includes('huge')) for (const o of [...box.children]) if (!o.classList.contains('bad')) o.remove(); if (cls.includes('bad')) e.style.top = '38%'; box.append(e); setTimeout(() => e.remove(), cls.includes('huge') ? 2200 : 1100); }
 // Running list of tricks in the current combo.
 function feed(name, pts) { const e = document.createElement('div'); e.innerHTML = `<span>${name}</span><b>${pts}</b>`; const f = $('feed'); f.append(e); while (f.children.length > 5) f.firstChild.remove(); }
 const HOW = { left: 'Juked!', right: 'Juked!', spin: 'Spun out!', jump: 'Hurdled!', slide: 'Slid under!' };
@@ -94,11 +94,11 @@ function handle(e, w) {
   switch (e.type) {
     case 'snap': $('ready').style.display = 'none'; $('hud').classList.remove('pre'); snd.whistle(); break;
     case 'step': for (const [k, j] of [['legL', J.KNL], ['legR', J.KNR], ['armL', J.HAL], ['armR', J.HAR]]) if (grade(w.injuries[k]) === 2) { const [x, y, z] = p.at(j); view.blood(x, y, z, 2, 0.8); } // leaves a trail
-      e.muddy ? snd.splash() : snd.step(e.hard); view.burst(e.x, 0.05, e.z, { n: e.muddy ? 7 : e.hard ? 5 : 2, v: e.hard ? 2.6 : 1.8, r: 0.055, cols: e.muddy ? [0x6b4127, 0x9d6b42] : dirt, life: 0.45, up: 1.3 }); break;
-    case 'move': snd.whoosh(); buzz(12); if (e.move !== 'jump') view.burst(p.x, 0.06, p.z, { n: 7, v: 2.4, cols: dirt, r: 0.07 }); if (e.move === 'truck') pop('Truck stick!'); if (e.move === 'slide') snd.slide(); break;
+      e.muddy ? snd.splash() : snd.step(e.hard); if (e.muddy || e.hard) view.burst(e.x, 0.05, e.z, { n: e.muddy ? 14 : 5, v: 2.6, r: e.muddy ? 0.026 : 0.014, cols: e.muddy ? [0x2e1c0e, 0x4a3019] : dirt, life: 0.45, up: 1.3 }); break;
+    case 'move': snd.whoosh(); buzz(12); if (e.move !== 'jump') view.burst(p.x, 0.06, p.z, { n: 16, v: 2.4, cols: dirt, r: 0.018 }); if (e.move === 'truck') pop('Truck stick!'); if (e.move === 'slide') snd.slide(); break;
     case 'winded': snd.puff(); pop('Out of breath', 0, 'bad'); buzz(20); break;
     case 'commit': if (e.d.rear) buzz([10, 30, 10]); break;
-    case 'land': snd.step(true); view.burst(p.x, 0.05, p.z, { n: 6, v: 2, cols: dirt, r: 0.06 }); break;
+    case 'land': snd.step(true); view.burst(p.x, 0.05, p.z, { n: 14, v: 2, cols: dirt, r: 0.018 }); break;
     case 'evade': snd.ding(w.combo); snd.cheer(); pop(e.rear ? 'Shaken off!' : HOW[e.how] || (e.close ? 'Too close!' : 'Beaten!'), e.pts); feed({ left: 'Juke', right: 'Juke', spin: 'Spin', jump: 'Hurdle', slide: 'Slide' }[e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
     case 'stiffed': snd.hit(6); snd.ding(w.combo); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.12; buzz(40); pop('Stiff arm!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 7, 3.5); view.teeth(x, y, z, 5); } feed('Stiff arm', e.pts); G.scale = 0.35; G.slow = 0.25; G.hype = 1; break;
     case 'swept': { const [x, y, z] = e.d.at(J.KNL); snd.hit(7); snd.ding(w.combo); view.pow(x, y + 0.2, z, 0.7); view.shake = 0.16; buzz(45); pop('Swept!', e.pts); feed('Slide tackle', e.pts); view.blood(x, y, z, 12, 4); view.teeth(e.d.x, 1.4, e.d.z, 4); G.scale = 0.3; G.slow = 0.35; G.hype = 1; break; }
@@ -113,11 +113,11 @@ function handle(e, w) {
     case 'injury': { const j = { legL: J.KNL, legR: J.KNR, armL: J.ELL, armR: J.ELR, ribs: J.CHEST }[e.part], [x, y, z] = p.at(j); view.blood(x, y, z, e.grade === 2 ? 34 : 10, e.grade === 2 ? 5.5 : 3); if (e.grade === 2) { snd.squelch(); G.scale = 0.2; G.slow = 0.4; } } snd[e.grade === 2 ? 'crack' : 'gasp'](); pop(cap(PART_NAMES[e.part]) + (e.part === 'ribs' ? ' ' : ' ') + (e.grade === 2 ? (e.part === 'ribs' ? 'cracked!' : 'broken!') : 'hurt'), 0, 'bad'); buzz(e.grade === 2 ? [60, 40, 90] : 40); break;
     case 'hit': snd.hit(e.v * (e.player ? 1 : 0.5)); if (e.v > 4.5) { view.blood(e.x, e.y, e.z, Math.min(30, e.v * 2.2 | 0), 2 + e.v * 0.35); if (e.v > 7) { view.teeth(e.x, e.y + 0.3, e.z, 5); snd.squelch(); } } if (e.player) { view.shake = Math.max(view.shake, Math.min(0.35, e.v * 0.04)); buzz(Math.min(90, e.v * 9)); if (e.v > 4) view.pow(e.x, e.y, e.z, Math.min(0.9, e.v * 0.085)); } view.burst(e.x, e.y, e.z, { n: Math.min(12, 3 + e.v | 0), v: 1.5 + e.v * 0.35, cols: [...dirt, 0xffffff], r: 0.06 }); break;
     case 'prop': snd.clunk(e.kind); view.burst(e.x, e.y, e.z, { n: 6, v: 2.5, cols: [0xffffff, 0xffd21f], r: 0.05 }); if (e.player && e.kind !== 'cone') { view.shake = Math.max(view.shake, Math.min(0.2, e.v * 0.03)); buzz(25); } break;
-    case 'thud': snd.n(0.12, 400, 90, 0.2); view.burst(e.x, 0.05, e.z, { n: 6, v: 2, cols: dirt, r: 0.07 }); break;
+    case 'thud': snd.n(0.12, 400, 90, 0.2); view.burst(e.x, 0.05, e.z, { n: 16, v: 2, cols: dirt, r: 0.02 }); break;
     case 'tackled': G.scale = 0.28; G.slow = 0.55; snd.gasp(); break;
     case 'down': snd.whistle(); pop(e.yards < 99.5 ? `Down at the ${Math.round(e.yards)}` : 'Inches short!', 0, 'bad'); G.pend = { t: 0.9, f: () => failed() }; break;
     case 'oob': snd.whistle(); pop('Out of bounds', 0, 'bad'); G.pend = { t: 1.3, f: () => failed(true) }; break;
-    case 'td': snd.roar(); snd.fanfare(); pop('Touchdown!', 0, 'huge'); setTimeout(() => G.mode === 'play' && pop(e.band === 500 ? 'Dead centre' : 'End zone', e.band), 500); buzz([40, 40, 40, 40, 120]); if (e.dive) { G.scale = 0.35; G.slow = 0.6; } for (let i = 0; i < 6; i++) view.burst(p.x + (i - 2.5) * 1.5, 2.5, p.z - 2, { n: 14, v: 5, cols: [0xffd21f, 0xff3d8a, 0x1fd1c1, 0xffffff], g: 3, life: 1.8, r: 0.09 }); G.pend = { t: 2.4, f: scored }; break;
+    case 'td': snd.roar(); snd.fanfare(); pop('Touchdown!', 0, 'huge'); setTimeout(() => G.mode === 'play' && pop(e.band === 500 ? 'Dead centre' : 'End zone', e.band), 500); buzz([40, 40, 40, 40, 120]); if (e.dive) { G.scale = 0.35; G.slow = 0.6; } for (let i = 0; i < 6; i++) view.burst(p.x + (i - 2.5) * 1.5, 2.5, p.z - 2, { n: 26, v: 5, cols: [0xffc414, 0xff2f74, 0x14c4b4, 0xffffff], g: 3, life: 1.8, r: 0.04 }); G.pend = { t: 2.4, f: scored }; break;
   }
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -183,10 +183,10 @@ $('howBody').innerHTML = [
   ['Injuries', 'Hits land where they land. A bad leg makes you limp and weakens cuts off it. A broken arm flaps about and cannot stiff-arm. Sore ribs cost you wind. Score without being touched and the trainer fixes one up.', ''],
   ['Four downs', 'Three drives to clear a level, four tackles to lose it. Falling across the goal line still counts, and the middle of the end zone pays most.', ''],
 ].map(([h, t, k]) => `<p><b>${h}</b>${t}${k ? ` <kbd>${k}</kbd>` : ''}</p>`).join('');
-const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore']];
+const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore'], ['blur', 'Motion blur']], GFX = { high: 'High', medium: 'Medium', low: 'Low' };
 function settings() {
-  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p>';
-  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; save[k] = !save[k]; if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); snd.tap(); settings(); };
+  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + `<button data-k="gfx">Graphics<i>${GFX[save.gfx]}</i></button>` + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p>';
+  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; if (k === 'gfx') { const q = Object.keys(GFX); view.quality = save.gfx = q[(q.indexOf(save.gfx) + 1) % q.length]; titleScene(); } else save[k] = !save[k]; if (k === 'blur') view.blur = save.blur; if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); snd.tap(); settings(); };
 }
 $('play').onclick = () => tapGo(() => startLevel(Math.min(save.open, LEVELS.length) - 1));
 $('pick').onclick = () => { snd.unlock(); snd.tap(); levelGrid(); show('levels'); };
@@ -265,16 +265,17 @@ function hud(w) {
 }
 
 // ------------------------------------------------------------------ loop
-let last = performance.now(), slowFrames = 0;
+let last = performance.now(), slowFrames = 0, seen = last, gap = 16, odd = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  gap += (Math.min(50, now - seen) - gap) * 0.05; seen = now; if (gap < 10.5 && (odd ^= 1)) return; // on a fast screen a steady 60 looks better than an uneven 100
   const real = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden || G.manual) return;
   tick(real);
   // drop resolution a notch if the device can't keep up
-  if (real > 0.024 && G.mode === 'play') { if (++slowFrames > 70 && view.ratio > 0.8) { view.ratio *= 0.82; view.r.setPixelRatio(view.ratio); view.resize(); slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 0.5);
+  if (real > 0.0195 && G.mode === 'play') { if (++slowFrames > 70) { view.ease(); slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 0.5);
 }
 function tick(real) {
-  const w = G.world; let meta = { n: 1 + w.defenders.length, kinds: G.kinds, held: w.ball.held, hand: w.player.hand, injuries: Object.fromEntries(Object.keys(w.injuries).map((k) => [k, grade(w.injuries[k])])) }, cam = chase, fx = real;
+  const w = G.world; let meta = { real, n: 1 + w.defenders.length, kinds: G.kinds, held: w.ball.held, hand: w.player.hand, power: w.player.move === 'truck' ? 1 : w.power >= 1 ? 0.45 : 0, injuries: Object.fromEntries(Object.keys(w.injuries).map((k) => [k, grade(w.injuries[k])])) }, cam = chase, fx = real;
   if (G.mode === 'play' || G.mode === 'title' || G.mode === 'wait' || G.mode === 'result') {
     if (G.slow > 0) G.slow -= real; else G.scale = lerp(G.scale, 1, 1 - Math.exp(-8 * real));
     G.acc += real * G.scale; fx = real * G.scale; let inp = input.enabled && G.mode === 'play' ? (G.bot ? G.bot(w) : input.read()) : { steer: 0 };
@@ -283,11 +284,11 @@ function tick(real) {
     while (G.acc >= DT) {
       G.acc -= DT; w.step(inp); inp.act = null; inp.go = false;
       if (w.state !== 'ready' && ++G.tick % 2 === 0 && G.mode === 'play') G.tape.push(w);
-      if (w.player.move === 'slide' && G.tick % 6 === 0 && G.mode === 'play' && !G.blind) view.burst(w.player.x, 0.06, w.player.z - 0.6, { n: 3, v: 2.6, r: 0.06, cols: w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a], life: 0.5, up: 1.4 });
+      if (w.player.move === 'slide' && G.tick % 6 === 0 && G.mode === 'play' && !G.blind) view.burst(w.player.x, 0.06, w.player.z - 0.6, { n: 7, v: 2.6, r: 0.02, cols: w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a], life: 0.5, up: 1.4 });
       for (const e of w.events) { if (e.type === 'tackled') G.hitCount = G.tape.count; if (G.mode === 'play') handle(e, w); } w.events.length = 0;
     }
     capture(w, G.snap, DT - G.acc);
-    meta.threats = w.state === 'ready' && G.mode === 'play' && G.intro < 1 ? w.defenders.map((d) => ({ x: d.x, z: d.z, low: d.T.low, u: 0 })) : G.mode === 'play' && w.state === 'live' && !w.player.body.limp ? w.defenders.filter((d) => (d.st === 'commit' || d.st === 'dive' || d.st === 'wrap') && !d.judged).map((d) => ({ x: d.x, z: d.z, low: d.T.low, u: d.commitT })) : [];
+    meta.threats = w.state === 'ready' && G.mode === 'play' && G.intro < 1 ? w.defenders.map((d, i) => ({ i: i + 1, x: d.x, z: d.z, low: d.T.low, u: 0 })) : G.mode === 'play' && w.state === 'live' && !w.player.body.limp ? w.defenders.flatMap((d, i) => ((d.st === 'commit' || d.st === 'dive' || d.st === 'wrap') && !d.judged ? [{ i: i + 1, x: d.x, z: d.z, low: d.T.low, u: d.commitT }] : [])) : [];
     if (G.pend && (G.pend.t -= real) <= 0) { const f = G.pend.f; G.pend = null; f(); }
     if (G.mode === 'play') hud(w);
   } else if (G.mode === 'replay') {
@@ -298,10 +299,12 @@ function tick(real) {
   if (G.mode === 'title') cam = titleCam;
   if (G.cam) cam = G.cam;
   if (cam !== chase) { view.roll = 0; view.rush = 0; }
-  G.hype = Math.max(0, (G.hype || 0) - real * 0.5); const base = G.mode === 'title' ? 0.12 : w.state === 'td' ? 1 : 0.15 + 0.35 * w.yards / 100 + 0.35 * G.hype; view.uHype.value = lerp(view.uHype.value, base, Math.min(1, real * 4)); snd.hype(base); snd.wind(G.mode === 'play' && w.state === 'live' && !w.player.body.limp ? clamp((Math.hypot(w.player.vx, w.player.vz) - 4) / 6, 0, 1) : 0);
+  G.hype = Math.max(0, (G.hype || 0) - real * 0.5); const base = G.mode === 'title' ? 0.12 : w.state === 'td' ? 1 : 0.15 + 0.35 * w.yards / 100 + 0.35 * G.hype; view.uHype.value = lerp(view.uHype.value, base, Math.min(1, real * 4)); snd.hype(base); snd.rain(view.look?.weather === 'rain' && G.mode !== 'paused' ? 1 : 0); snd.wind(G.mode === 'play' && w.state === 'live' && !w.player.body.limp ? clamp((Math.hypot(w.player.vx, w.player.vz) - 4) / 6, 0, 1) : 0);
   if (G.blind) { G.cut = true; return; }
   view.frame(G.snap, meta, G.mode === 'paused' ? 0 : Math.max(fx, 0.0001), cam);
 }
 // Test hooks: `manual` stops the clock, `blind` skips drawing, `cam` replaces the camera. See tools/play.cjs.
 G.view = view; G.input = input; G.tickOnce = tick; G.startLevel = startLevel; G.startWave = startWave; G.save = save;
+// The phone took the graphics chip back and has now returned it: rebuild what lived there.
+$('view').addEventListener('webglcontextrestored', () => { view.quality = save.gfx; view.setScene(G.world.level.look, G.world); });
 toTitle(); requestAnimationFrame(frame);

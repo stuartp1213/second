@@ -10,18 +10,21 @@ flatten you. Ten levels of three drives each; four downs per level.
   *Broken Field* run under the repository's Actions tab, then open it on your phone.
 - **Browser:** `npm start`, then open http://localhost:8080. No install step.
 
-| | Upright, one thumb | Sideways, two thumbs | Keys |
-|---|---|---|---|
-| Steer | drag anywhere (or tilt, in Settings) | drag on the left side (or tilt) | A / D |
-| Sprint | push up and hold | push the stick up | W |
-| Juke | flick left or right | arrow buttons | Q / E |
-| Hurdle | flick up | up button | Space |
-| Slide | flick down | down button | C |
-| Spin | tap | circling-arrow button | R |
-| Turn round | button | pull the stick down | S |
-| Stiff arm | button | hand button | F |
-| Showboat | hold the star | hold the star | V |
-| Truck (when the meter is full) | yellow button | yellow button | T |
+| | Tilt (either way up) | Upright, one thumb | Sideways, two thumbs | Keys |
+|---|---|---|---|---|
+| Steer | tip the phone | drag anywhere | drag on the left side | A / D |
+| Turn round | keep it tipped hard over | hold your thumb hard over, or pull down | hold the stick hard over, or pull it down | S |
+| Sprint | hold a thumb anywhere | push up and hold | push the stick up | W |
+| Juke | swipe left or right | flick left or right | arrow buttons | Q / E |
+| Hurdle | swipe up | flick up | up button | Space |
+| Slide | swipe down | flick down | down button | C |
+| Spin | swipe in a curve, left or right | flick in a curve, or tap | circling-arrow button | R |
+| Stiff arm | button | button | hand button | F |
+| Showboat | hold the star | hold the star | hold the star | V |
+| Truck (when the meter is full) | yellow button | yellow button | yellow button | T |
+
+Tilt is off until you turn it on in Settings. Lighter graphics and motion blur are there too,
+in case your phone needs them turned down.
 
 Every move but the truck costs stamina, and steering gets heavier the faster you go.
 Beaten defenders get up and chase; a steady run just holds them off, showboating does not.
@@ -37,8 +40,13 @@ wrapper that copies the game into the app and runs it full screen, offline.
 - `src/gait.js` – the sprint cycle. Planted feet are solved so they do not slide.
 - `src/poses.js` – the poses the muscles aim for, including limps.
 - `src/props.js` – rigid-body obstacles. `src/levels.js` – levels as lists of named patterns.
-- `src/view.js`, `src/looks.js` – Three.js drawing, and all the colours.
-- `src/input.js` – both touch schemes, tilt and keyboard. `src/main.js` – menus, HUD, camera, replays.
+- `src/view.js` – the camera, and the order everything is drawn in (Three.js). It uses:
+  - `src/sculpt.js` – models the player from blended solids at load; `src/players.js` dresses and moves him.
+  - `src/stadium.js` – pitch, grass, stands, lights. `src/weather.js` – rain, snow, lightning and so on.
+  - `src/sky.js` – scatters sunlight through the air; lights the sky, the haze and the reflections.
+  - `src/materials.js` – the shared surfaces. `src/post.js` – motion blur, glow, light shafts, colour grade.
+  - `src/looks.js` – every colour and lighting setting, one block per setting.
+- `src/input.js` – touch, tilt and keyboard. `src/gesture.js` – tells flicks from drags and curves. `src/main.js` – menus, HUD, camera, replays.
 
 To change a level, edit its pattern lists in `src/levels.js`, then run `npm run balance`.
 
@@ -48,10 +56,10 @@ To change a level, edit its pattern lists in `src/levels.js`, then run `npm run 
   running straight.
 - `npm run balance` – a bot plays every drive and prints win rates and scores.
 - `node tools/injuries.mjs` – how often hits cause injuries.
-- `node tools/film.cjs 5 15` – films the bot playing level 5 for 15 seconds (`TALL=1` for upright).
+- `node tools/film.cjs 5 15` – films the bot playing level 5 for 15 seconds (`TALL=1` for upright, `DPR=2` for sharper).
 - `node tools/gait.cjs` and `node tools/moves.cjs` – contact sheets of the run and every move,
   with measurements of flight, foot slip and cadence.
-- `node tools/touch.cjs` – checks both touch schemes with simulated thumbs.
+- `node tools/touch.cjs` – checks every touch scheme, tilt included, with simulated thumbs.
 - `node tools/play.cjs` – plays the real game in a phone-sized browser and saves screenshots
   to `shots/` (needs Playwright, and `npm start` running).
 

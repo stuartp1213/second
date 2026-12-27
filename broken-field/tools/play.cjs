@@ -1,17 +1,20 @@
 // Plays the real game in a phone-sized browser, fast-forwarding between moments,
 // and saves screenshots to shots/. Exits non-zero on any page error.
 //   npm start            (in another terminal)
-//   node tools/play.cjs [base url]
+//   node tools/play.cjs [base url] [scenes, comma separated]
+// Scenes: menu port tall drive fail looks slide. They are independent: run a few
+// at a time in separate processes to go faster. Some use the full picture, some the light one.
 const { chromium } = require('playwright'); const fs = require('fs');
-const base = process.argv[2] || 'http://localhost:8080'; fs.mkdirSync('shots', { recursive: true });
+const base = process.argv[2] || 'http://localhost:8080', only = process.argv[3]?.split(','); fs.mkdirSync('shots', { recursive: true });
 let bad = 0;
 (async () => {
   const b = await chromium.launch();
-  const open = async (name, vp, fn) => {
+  const open = async (name, vp, fn, gfx = 'low') => {
+    if (only && !only.includes(name)) return;
     const ctx = await b.newContext({ viewport: vp, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), p = await ctx.newPage(), errs = [];
     p.setDefaultTimeout(40000);
     p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('requestfailed', (r) => errs.push('failed ' + r.url()));
-    await p.goto(base + '/index.html'); await p.waitForFunction(() => window.game?.world);
+    await p.addInitScript((g) => { if (!localStorage.getItem('broken-field-1')) localStorage.setItem('broken-field-1', JSON.stringify({ gfx: g })); }, gfx); await p.goto(base + '/index.html'); await p.waitForFunction(() => window.game?.world);
     await p.evaluate(() => {
       game.manual = true;
       // run the game loop until cond() holds, then draw a few frames so cameras settle
@@ -30,7 +33,7 @@ let bad = 0;
       await ev(p, () => { game.save.open = 6; game.save.best = { 0: 9100, 1: 12500, 2: 7000 }; });
       for (const [id, n] of [['pick', 'levels'], ['help', 'how'], ['opts', 'settings']]) { await p.tap('#' + id); await s(n); await p.tap(`#${n} .back`); }
     }),
-    open('port', P, async (p, s) => { await ev(p, () => draw()); await s('title'); await p.tap('#play'); await ev(p, () => ff(() => game.mode === 'play' && game.intro >= 1)); await s('ready'); await p.touchscreen.tap(100, 600); await ev(p, () => ff(() => game.world.state === 'live' && game.world.yards > 8)); await s('run'); }),
+    open('port', P, async (p, s) => { await ev(p, () => draw()); await s('title'); await p.tap('#play'); await ev(p, () => ff(() => game.mode === 'play' && game.intro >= 1)); await s('ready'); await p.touchscreen.tap(100, 600); await ev(p, () => ff(() => game.world.state === 'live' && game.world.yards > 8)); await s('run'); }, 'high'),
     open('tall', P, async (p, s) => { // every other screen, held upright
       await ev(p, () => { draw(); game.save.open = 6; game.save.best = { 0: 9100, 1: 12500, 2: 7000 }; });
       for (const [id, n] of [['pick', 'levels'], ['help', 'how'], ['opts', 'settings']]) { await p.tap('#' + id); await s(n); await p.tap(`#${n} .back`); }
@@ -58,11 +61,11 @@ let bad = 0;
       await p.tap('#pauseBtn'); await s('pause'); await p.tap('#resume');
       await ev(p, () => { game.downs = 1; return ff(() => { if (game.mode === 'replay') game.rep.t = 99; return game.mode === 'result'; }); }); await p.waitForTimeout(500); await s('over');
     }),
-    open('looks', L, async (p, s) => { await ev(p, () => window.useBot()); for (const l of [2, 5, 6, 7, 9]) { await ev(p, (l) => { game.startLevel(l); return ff(() => game.world.stateT > 0.1); }, l); await ev(p, () => ff(() => game.world.combo > 1 || game.world.player.body.limp)); await s('L' + (l + 1)); } }),
+    open('looks', L, async (p, s) => { await ev(p, () => window.useBot()); for (const l of [2, 5, 6, 7, 9]) { await ev(p, (l) => { game.startLevel(l); return ff(() => game.world.stateT > 0.1); }, l); await ev(p, () => ff(() => game.world.combo > 1 || game.world.player.body.limp)); await s('L' + (l + 1)); } }, 'high'),
     open('slide', L, async (p, s) => { // slide tackle a lineman, then under a hurdle
       await ev(p, () => { game.startLevel(2); game.intro = 1; game.bot = (w) => { const d = w.defenders[0], r = Math.hypot(d.x - w.player.x, d.z - w.player.z); return { go: true, steer: Math.max(-1, Math.min(1, (d.x - w.player.x) * 0.4)), act: r < 3.4 && !w.used ? (w.used = true, 'slide') : null }; }; return ff(() => game.world.player.move === 'slide' && game.world.player.moveT > 0.2); }); await s('go');
       await ev(p, () => ff(() => game.world.defenders[0].swept)); await ev(p, () => draw(14)); await s('sweep');
-    }),
+    }, 'medium'),
   ]);
   await b.close(); process.exit(bad ? 1 : 0);
 })();
