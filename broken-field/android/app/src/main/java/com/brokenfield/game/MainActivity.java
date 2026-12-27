@@ -8,6 +8,7 @@ import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -18,6 +19,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayInputStream;
@@ -32,6 +34,8 @@ public class MainActivity extends Activity {
     private static final Map<String, String> TYPES = Map.of(
             "html", "text/html", "js", "text/javascript", "css", "text/css", "woff2", "font/woff2", "txt", "text/plain");
     private WebView web;
+    private long lastCrash = -180_000;
+    private int quickCrashes;
 
     @Override
     @SuppressLint("SetJavaScriptEnabled")
@@ -94,13 +98,24 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-            v.destroy(); // Android reclaimed the renderer while we were in the background
-            start();
+            // Usually Android reclaiming memory while we were in the background: start afresh.
+            // If it keeps dying in front of the player, the web engine itself is broken, so say so.
+            setContentView(new View(MainActivity.this));
+            v.destroy();
+            long now = SystemClock.elapsedRealtime();
+            quickCrashes = now - lastCrash < 180_000 ? quickCrashes + 1 : 0;
+            lastCrash = now;
+            if (quickCrashes < 2) start(); else {
+                Toast.makeText(MainActivity.this, R.string.webview_broken, Toast.LENGTH_LONG).show();
+                web = null;
+                finish();
+            }
             return true;
         }
     }
 
     private void back() {
+        if (web == null) return;
         web.evaluateJavascript("!!(window.onAndroidBack && window.onAndroidBack())", used -> {
             if (!"true".equals(used)) finish();
         });
@@ -128,7 +143,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
-    @Override protected void onPause() { super.onPause(); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); hideBars(); }
+    @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
 }

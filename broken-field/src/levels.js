@@ -47,7 +47,7 @@ export const LEVELS = [
   { name: 'First steps', blurb: 'Slow defenders and a dry field. Learn to juke.', look: 'day', foe: 'violet', skill: 0.6,
     waves: ['solo solo', 'solo cones solo', 'pair cones solo'], tips: ['juke', 'sprint', 'showboat'] },
   { name: 'Leap day', blurb: 'Hurdles, and defenders who dive at your ankles.', look: 'day', foe: 'teal', skill: 0.66,
-    waves: ['hurdles diver', 'fence solo diver', 'zone fence diver solo'], tips: ['jump', 'dive', 'zone'] },
+    waves: ['hurdles solo diver', 'fence solo diver', 'zone fence diver solo'], tips: ['jump', 'dive', 'zone'] },
   { name: 'Heavyweights', blurb: 'Linemen who are too big to run through. Usually.', look: 'dusk', foe: 'blue', skill: 0.72,
     waves: ['big solo', 'big hurdles bigs', 'solo bigs coolers diver'], tips: ['spin', 'slide', 'truck'] },
   { name: 'Bumper course', blurb: 'Walls, benches and tackle dummies in the way.', look: 'day', foe: 'violet', skill: 0.78,
@@ -59,11 +59,11 @@ export const LEVELS = [
   { name: 'Demolition', blurb: 'More obstacles than grass.', look: 'dusk', foe: 'violet', skill: 0.94,
     waves: ['sleds pair fence missile', 'gate dummies divers leap', 'sleds bodyguard fence divers dummies pair'], tips: [] },
   { name: 'Whiteout', blurb: 'Snow, poor footing and fresh legs.', look: 'snow', foe: 'blue', skill: 1.06, grip: 0.62,
-    waves: ['pair missile divers zone bigs', 'trio hurdles blitz diver', 'line divers coolers bodyguard pair'], tips: [] },
+    waves: ['pair missile divers zone bigs', 'line divers coolers bodyguard pair', 'trio hurdles blitz diver'], tips: [] },
   { name: 'Rivalry week', blurb: 'They have watched the film. They know you.', look: 'night', foe: 'teal', skill: 1.2,
-    waves: ['trio blitz divers bigs', 'line missile divers sleds trio', 'gate blitz leap trio'], tips: [] },
+    waves: ['line missile divers sleds trio', 'trio blitz divers bigs', 'gate blitz leap trio'], tips: [] },
   { name: 'The championship', blurb: 'Everything they have, all at once.', look: 'final', foe: 'gold', skill: 1.35,
-    waves: ['line divers blitz fence trio', 'blitz trio line leap bodyguard divers', 'pair blitz divers trio bigs'], tips: [] },
+    waves: ['line divers blitz fence trio', 'pair blitz divers trio bigs', 'blitz trio line leap bodyguard divers'], tips: [] },
 ];
 export const WAVES = 3;
 

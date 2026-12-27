@@ -1,1 +1,4 @@
-<resources><string name="app_name">Broken Field</string></resources>
+<resources>
+    <string name="app_name">Broken Field</string>
+    <string name="webview_broken">Broken Field keeps stopping. Update Android System WebView in the Play Store, then try again.</string>
+</resources>

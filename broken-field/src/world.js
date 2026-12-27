@@ -24,12 +24,12 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrapPi = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 // commit, launch: seconds before contact at which the defender commits / launches
-// hunt: speed when chasing from behind. The runner does 5.7 showboating, 7.4 running, 9.4 sprinting.
+// hunt: speed when chasing from behind; lunge: how much faster than the runner he dives from there, and from what range. The runner does 5.7 showboating, 7.4 running, 9.4 sprinting.
 export const TYPES = {
-  backer:  { scale: 1.0, mass: 1.1, speed: 6.0, accel: 12, react: 6, commit: 0.62, launch: 0.34, low: false, vy: 1.7, burst: 2.4, hunt: 6.8, power: 1 },
-  diver:   { scale: 0.95, mass: 0.9, speed: 6.8, accel: 14, react: 7, commit: 0.66, launch: 0.4, low: true, vy: 0.7, burst: 2.6, hunt: 7, power: 0.95 },
-  missile: { scale: 1.02, mass: 1.05, speed: 8.4, accel: 18, react: 4, commit: 0.6, launch: 0.36, low: false, vy: 2.3, burst: 2.8, hunt: 7.2, power: 1.25 },
-  big:     { scale: 1.12, mass: 1.7, speed: 3.9, accel: 8, react: 5, commit: 0.55, launch: 0.22, low: false, wrap: true, vy: 0, burst: 2.2, hunt: 4.6, power: 1.5 },
+  backer:  { scale: 1.0, mass: 1.1, speed: 6.0, accel: 12, react: 6, commit: 0.62, launch: 0.34, low: false, vy: 1.7, burst: 2.4, hunt: 6.8, lunge: 3.9, range: 2.2, power: 1 },
+  diver:   { scale: 0.95, mass: 0.9, speed: 6.8, accel: 14, react: 7, commit: 0.66, launch: 0.4, low: true, vy: 0.7, burst: 2.6, hunt: 7, lunge: 4.6, range: 1.35, power: 0.95 },
+  missile: { scale: 1.02, mass: 1.05, speed: 8.4, accel: 18, react: 4, commit: 0.6, launch: 0.36, low: false, vy: 2.3, burst: 2.8, hunt: 7.2, lunge: 2.9, range: 2.2, power: 1.25 },
+  big:     { scale: 1.12, mass: 1.7, speed: 3.9, accel: 8, react: 5, commit: 0.55, launch: 0.22, low: false, wrap: true, vy: 0, burst: 2.2, hunt: 4.6, lunge: 3, range: 2, power: 1.5 },
 };
 
 // Which joints count as which body part, and how readily each is hurt.
@@ -269,7 +269,8 @@ export class World {
     if (p.showing) {
       this.showT = (this.showT || 0) + dt;
       // paid out only once you stop posing: get caught mid-strut and it's gone
-      this.showPts += 110 * dt * this.combo; this.power = Math.min(1, this.power + dt * 0.12);
+      if (this.yards > this.best - 0.5) this.showPts += 110 * dt * this.combo; // fresh ground only
+      this.power = Math.min(1, this.power + dt * 0.12);
     } else { this.showT = 0; if (this.showPts && !held && p.balance > 0.8) this.bankShow(); } // not while someone is hanging off you
   }
 
@@ -378,7 +379,8 @@ export class World {
         // pack settles a few yards behind a steady run and closes on anything slower.
         want = chaseOver || dist > 26 || (d.kind === 'big' && dist > 12) ? 0 : (T.hunt + clamp((dist - 5) * 0.3, 0, 1.9)) * (0.94 + 0.06 * this.skill) + (p.showing ? 0.9 : 0); // nobody likes a show-off
       }
-      if (!chaseOver && tta < T.commit && dist < 8) {
+      // from behind he gathers himself for a good half second first, so there is time to answer the arrow
+      if (!chaseOver && (behind ? dist < 3 && cl > 0.3 : tta < T.commit && dist < 8)) {
         d.st = 'commit'; d.commitT = 0; d.rear = behind; this.emit('commit', { d });
         if (behind) { d.near = 9; d.judged = d.touched = false; }
       }
@@ -388,16 +390,18 @@ export class World {
       d.commitT += dt;
       const lead = clamp(tta, 0, 0.7);
       tx = rx + d.estX * lead; tz = rz + d.estZ * lead;
-      want = behind ? T.hunt + 0.6 : T.speed;
+      want = d.rear ? Math.min(T.hunt + 1.6, Math.hypot(vx, vz) + (dist > T.range - 0.4 ? 1.3 : 0)) : T.speed;
       goal = Pose.reach(d.phase, 0.8);
+      // Caught gathering himself from behind, he bites: a well-timed move makes him dive at thin air.
+      const fooled = d.rear && d.commitT > 0.08 && p.moveT < 0.25 && (p.move === 'left' || p.move === 'right' || p.move === 'spin' || p.move === (T.low ? 'jump' : 'slide'));
       // a linebacker who sees you go to ground early stays up, and pays for it
-      if (tta < T.launch && !(p.move === 'slide' && d.kind === 'backer')) {
-        const l = Math.hypot(tx, tz) || 1, sp = Math.hypot(d.vx, d.vz) * 0.75 + T.burst;
+      if ((d.rear ? fooled || (d.commitT > 0.55 && dist < T.range) : tta < T.launch) && !(p.move === 'slide' && d.kind === 'backer')) {
+        const l = Math.hypot(tx, tz) || 1, sp = d.rear ? Math.hypot(vx, vz) + T.lunge : Math.hypot(d.vx, d.vz) * 0.75 + T.burst;
         if (T.wrap) { d.st = 'wrap'; d.wrapT = 0; d.speed = sp; d.yaw = Math.atan2(tx, -tz); } else {
           d.st = 'dive'; d.diveT = 0; d.vx = tx / l * sp; d.vz = tz / l * sp; d.vy = T.vy; d.y = 0.02; d.yaw = Math.atan2(tx, -tz);
         }
         this.emit('launch', { d });
-      } else if (d.commitT > 1.1) { d.st = 'chase'; }
+      } else if (d.commitT > (d.rear ? 2 : 1.1) || (d.rear && dist > 3.8)) { d.st = 'chase'; }
     } else if (d.st === 'wrap') { // big men stay on their feet and grab
       d.wrapT += dt; want = T.speed * 0.6; goal = Pose.wrap();
       tx = Math.sin(d.yaw); tz = -Math.cos(d.yaw);
@@ -537,7 +541,7 @@ export class World {
       let dmg = dv * s * 0.21 * pw;
       if (o.body.limp) dmg *= 0.55;
       if (a === p) {
-        if (p.move === 'spin') dmg *= 0.4;
+        if (p.move === 'spin') dmg *= o.rear ? 0.15 : 0.4; // slips off his back
         if (p.move === 'truck') dmg *= 0.12;
         if (o.stiffed && p.move === 'stiff') dmg *= 0.15;
         if (p.move === 'slide') dmg *= o.swept ? 0.05 : o.T && o.T.low ? 2.6 : 0.3; // a low diver meets you head on
@@ -652,7 +656,8 @@ export class World {
       if (d.rear && !(d.body.limp && r > 1.3)) continue; // from behind, he has to dive and miss
       // beaten once the runner is past, having come close while they were lunging
       if (d.near < 2.7 && this.ahead(d) < -0.5 && r > 0.9 && !p.body.limp) {
-        d.judged = true; this.stats.evades++;
+        d.judged = true; if ((d.beaten = (d.beaten || 0) + 1) > 3) continue; // the same man only pays three times
+        this.stats.evades++;
         const how = p.lastT < 0.9 && p.last !== 'truck' ? p.last : null;
         this.bump(); this.power = Math.min(1, this.power + 0.25);
         this.emit('evade', { d, how, rear: !!d.rear, close: d.near < 1.5, pts: this.points(how ? 200 : 100) });

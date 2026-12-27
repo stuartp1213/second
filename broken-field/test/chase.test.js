@@ -26,6 +26,21 @@ test('beaten defenders get up and chase; a steady run holds them off, showboatin
     assert.ok(safe >= 3, `${kind}: safe ${safe}/4`); assert.ok(caught >= 3, `${kind}: caught ${caught}/4`);
   }
 });
+// Showboat until the man behind gathers himself, wait as long as a person would, then answer him.
+const answer = (kind, inp) => {
+  let ok = 0; for (let k = 0; k < 10; k++) {
+    const w = new World({ items: [{ k: kind, x: 9, y: 95 }] }), d = w.defenders[0], p = w.player; w.step({ go: true, steer: 0 }); for (let i = 0; i < 90; i++) w.step({ steer: 0 });
+    d.x = p.x + (k % 5 - 2) * 0.5; d.z = p.z + 6; d.st = 'chase'; d.vz = -6; d.settle(d.cur);
+    let seen = 0, did = false; while (w.t < 14 && !over(w) && !(seen && w.t - seen > 3)) { if (!seen && d.st === 'commit') seen = w.t; const go = seen && w.t - seen > 0.22 + k * 0.012, { act, ...rest } = inp; w.step(go ? { steer: 0, ...rest, act: act && !did ? (did = true, act) : null } : { steer: 0, showboat: true }); }
+    if (w.state === 'live' && !p.body.limp) ok++;
+  } return ok;
+};
+test('there is time to answer the arrow: right move, you get away; wrong one, or none, you do not', () => {
+  for (const kind of ['backer', 'missile', 'diver']) {
+    const low = kind === 'diver'; for (const inp of [{ act: 'left' }, { act: 'right' }, { act: 'spin' }, { sprint: true }, { act: low ? 'jump' : 'slide' }]) { const n = answer(kind, inp); assert.ok(n >= 9, `${kind} ${JSON.stringify(inp)}: ${n}/10 got away`); }
+    for (const inp of [{ showboat: true }, { act: low ? 'slide' : 'jump' }]) { const n = answer(kind, inp); assert.ok(n <= 6, `${kind} ${JSON.stringify(inp)}: ${n}/10 got away`); }
+  }
+});
 test('moves cost stamina, and a winded runner cannot make them', () => {
   const w = new World({ items: [] }); play(w, 1, () => ({ steer: 0 })); const a = w.player.stamina; w.step({ steer: 0, act: 'spin' }); assert.ok(Math.abs(a - w.player.stamina - COST.spin) < 0.01);
   const v = new World({ items: [] }); let n = 0; const ev = play(v, 9, (w) => ({ steer: 0, sprint: true, act: ++n % 60 ? null : 'spin' })); assert.ok(ev.some((e) => e.type === 'winded')); const i = ev.findIndex((e) => e.type === 'winded'); assert.ok(ev.slice(0, i).filter((e) => e.type === 'move').length <= 6);
