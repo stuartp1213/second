@@ -31,6 +31,14 @@ let bad = 0;
       for (const [id, n] of [['pick', 'levels'], ['help', 'how'], ['opts', 'settings']]) { await p.tap('#' + id); await s(n); await p.tap(`#${n} .back`); }
     }),
     open('port', P, async (p, s) => { await ev(p, () => draw()); await s('title'); await p.tap('#play'); await ev(p, () => ff(() => game.mode === 'play' && game.intro >= 1)); await s('ready'); await p.touchscreen.tap(100, 600); await ev(p, () => ff(() => game.world.state === 'live' && game.world.yards > 8)); await s('run'); }),
+    open('tall', P, async (p, s) => { // every other screen, held upright
+      await ev(p, () => { draw(); game.save.open = 6; game.save.best = { 0: 9100, 1: 12500, 2: 7000 }; });
+      for (const [id, n] of [['pick', 'levels'], ['help', 'how'], ['opts', 'settings']]) { await p.tap('#' + id); await s(n); await p.tap(`#${n} .back`); }
+      await ev(p, () => useBot()); await ev(p, () => { game.startLevel(4); return ff(() => game.world.combo > 1); }); await p.tap('#pauseBtn'); await s('pause'); await p.tap('#resume');
+      await ev(p, () => { game.bot = () => ({ go: true, steer: 0 }); return ff(() => game.mode === 'replay' && game.rep.t > game.rep.hit + 0.02); }); await ev(p, () => draw(70)); await s('replay');
+      await ev(p, () => { game.downs = 1; return ff(() => { if (game.mode === 'replay') game.rep.t = 99; return game.mode === 'result'; }); }); await p.waitForTimeout(500); await s('over');
+      await ev(p, async () => { await useBot(); game.startLevel(0); return ff(() => game.mode === 'result', 400); }); await p.waitForTimeout(500); await s('result');
+    }),
     open('drive', L, async (p, s) => { // a bot clears level 1 end to end
       await p.tap('#play'); await ev(p, () => ff(() => game.mode === 'play' && game.intro > 0.35)); await s('flyover'); await ev(p, () => ff(() => game.intro >= 1)); await s('ready');
       await ev(p, () => window.useBot()); await ev(p, () => ff(() => game.world.combo > 1)); await s('evade');

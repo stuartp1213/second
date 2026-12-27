@@ -170,7 +170,7 @@ $('howBody').innerHTML = [
   ['Two thumbs', 'Hold the phone sideways. Steer and sprint with the left, and use the buttons on the right. Pull the stick down to turn round.', 'A D steer, W sprints, S turns'],
   ['Sprint', 'The faster you go, the harder it is to change direction. Ease off before you cut.', ''],
   ['Stamina', 'Sprinting and every move but the truck use it up. Empty it and you must get your breath back before you can do either.', ''],
-  ['The chase', 'Beaten defenders get up and come after you. A steady run just holds them off. Arrows point at them, grow as they close in, and flash when one is about to dive.', ''],
+  ['The chase', 'Beaten defenders get up and come after you. A steady run just holds them off. Arrows point at them and grow as they close in. When one flashes, he is about to dive: juke, spin or sprint.', ''],
   ['Turn round', 'Boxed in? Run back the other way, then turn upfield again when there is room.', 'S'],
   ['Juke', 'A hard cut to one side. Wait for the ring under a defender, then go.', 'Q or E'],
   ['Spin', 'Slides off tacklers and tears you out of a grab. You roll the way you are heading.', 'R'],

@@ -41,6 +41,16 @@ test('there is time to answer the arrow: right move, you get away; wrong one, or
     for (const inp of [{ showboat: true }, { act: low ? 'slide' : 'jump' }]) { const n = answer(kind, inp); assert.ok(n <= 6, `${kind} ${JSON.stringify(inp)}: ${n}/10 got away`); }
   }
 });
+test('a defender stays who he is, whatever he is doing, and big men do not hunt', () => {
+  const kinds = ['big', 'backer', 'diver', 'missile'], w = new World({ items: kinds.map((k, i) => ({ k, x: 4 * i - 6, y: 12 + i })) }); w.step({ go: true, steer: 0 });
+  for (let i = 0; i < 900; i++) { w.step({ steer: 0, sprint: true }); assert.deepEqual(w.defenders.map((d) => d.kind), kinds); assert.ok(!w.defenders[0].hunting); }
+});
+test('a man gets up where he fell', () => {
+  const w = new World({ items: [{ k: 'backer', x: 9, y: 60 }] }), d = w.defenders[0], X = d.body.x; w.step({ go: true, steer: 0 }); d.goLimp(); let far = 0, up = 0;
+  for (let i = 0; i < 60; i++) { for (let k = 0; k < 45; k += 3) X[k] -= 0.08; w.step({ steer: 0 }); } // thrown five metres while down
+  for (let i = 0; i < 600 && up < 80; i++) { w.step({ steer: 0 }); if (d.st === 'getup' && !d.body.limp) { up++; far = Math.max(far, Math.hypot(X[6] - d.x, X[8] - d.z)); } }
+  assert.ok(up >= 80, 'got up'); assert.ok(far < 0.35, `body ${far.toFixed(2)} m from where he stands`);
+});
 test('moves cost stamina, and a winded runner cannot make them', () => {
   const w = new World({ items: [] }); play(w, 1, () => ({ steer: 0 })); const a = w.player.stamina; w.step({ steer: 0, act: 'spin' }); assert.ok(Math.abs(a - w.player.stamina - COST.spin) < 0.01);
   const v = new World({ items: [] }); let n = 0; const ev = play(v, 9, (w) => ({ steer: 0, sprint: true, act: ++n % 60 ? null : 'spin' })); assert.ok(ev.some((e) => e.type === 'winded')); const i = ev.findIndex((e) => e.type === 'winded'); assert.ok(ev.slice(0, i).filter((e) => e.type === 'move').length <= 6);

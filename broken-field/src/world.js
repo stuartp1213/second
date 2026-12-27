@@ -53,11 +53,11 @@ class Actor {
   // `kind` names the pose. Within one kind the body tracks it exactly, so a
   // stride keeps its full swing; a new kind is eased into at `rate`.
   aim(p, kind) {
-    if (kind !== this.kind) { this.kind = kind; for (let i = 0; i < NP; i++) this.off[i] = this.cur[i] - (p[i] || 0); }
+    if (kind !== this.posed) { this.posed = kind; for (let i = 0; i < NP; i++) this.off[i] = this.cur[i] - (p[i] || 0); }
     this.goal = p;
   }
   settle(p) { this.settleOn(p); this.body.pose(this.cur, this.x, this.y, this.z, this.yaw); this.body.snap(); }
-  settleOn(p) { this.cur.fill(0); this.cur.set(p); this.kind = null; }
+  settleOn(p) { this.cur.fill(0); this.cur.set(p); this.posed = null; }
   // Drive the muscles toward the current pose for this step.
   drive(dt) {
     const k = Math.exp(-this.rate * dt), g = this.goal, c = this.cur, o = this.off;
@@ -331,6 +331,7 @@ export class World {
         const s = J.SHR * 3, q = J.SHL * 3;
         d.yaw = Math.atan2(b.x[s + 2] - b.x[q + 2], b.x[s] - b.x[q]);
         d.settleOn(Pose.crouch());
+        b.pose(d.cur, d.x, d.y, d.z, d.yaw); // or he would be dragged toward where he was before he fell
       }
       return;
     }
@@ -395,7 +396,7 @@ export class World {
       // Caught gathering himself from behind, he bites: a well-timed move makes him dive at thin air.
       const fooled = d.rear && d.commitT > 0.08 && p.moveT < 0.25 && (p.move === 'left' || p.move === 'right' || p.move === 'spin' || p.move === (T.low ? 'jump' : 'slide'));
       // a linebacker who sees you go to ground early stays up, and pays for it
-      if ((d.rear ? fooled || (d.commitT > 0.55 && dist < T.range) : tta < T.launch) && !(p.move === 'slide' && d.kind === 'backer')) {
+      if ((d.rear ? fooled || (d.commitT > 0.55 && dist < T.range) : tta < T.launch) && !(p.move === 'slide' && d.kind === 'backer' && !d.rear)) {
         const l = Math.hypot(tx, tz) || 1, sp = d.rear ? Math.hypot(vx, vz) + T.lunge : Math.hypot(d.vx, d.vz) * 0.75 + T.burst;
         if (T.wrap) { d.st = 'wrap'; d.wrapT = 0; d.speed = sp; d.yaw = Math.atan2(tx, -tz); } else {
           d.st = 'dive'; d.diveT = 0; d.vx = tx / l * sp; d.vz = tz / l * sp; d.vy = T.vy; d.y = 0.02; d.yaw = Math.atan2(tx, -tz);

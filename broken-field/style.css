@@ -116,5 +116,11 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 #stick .d{display:none}#feed{margin-top:86px}
 #ready{bottom:calc(var(--b) + 92px)}
 }
+@media(orientation:portrait){ /* menus within a thumb's reach, and the runner left in view */
+  #paused,#result{justify-content:flex-end;padding-bottom:calc(var(--b) + 5vh);background:linear-gradient(rgba(26,20,51,.1) 20%,rgba(26,20,51,.86) 58%)}
+  #paused button{width:min(300px,100%)}
+  #result .board{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;gap:10px 26px}
+  #result .row{width:100%;max-width:340px}#result .row .go{flex:1 1 100%}#result .row button{flex:1}
+}
 @media(max-height:460px){#result{gap:9px}#result .meds .med{width:32px;height:32px}#result h2{font-size:38px}#result .big{font-size:36px}#result .go{min-height:50px;font-size:24px}#grid button{min-height:112px}#grid b{font-size:32px}#title{gap:8px}#title button{min-height:44px;padding:4px 20px;font-size:18px}#title .go{font-size:26px;min-height:54px}h1{margin-bottom:4px}}
 @media(prefers-reduced-motion:reduce){.pop,#ready span,#pad .tk,#medic .g2,#arrows .now svg{animation-name:none}#wipe.on{animation:none}}
