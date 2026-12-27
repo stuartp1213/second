@@ -16,6 +16,7 @@ export const DT = 1 / 120;
 export const COST = { left: 0.13, right: 0.13, spin: 0.2, jump: 0.14, slide: 0.17, stiff: 0.16, truck: 0 };
 export const HARD = 1.1; // steer past this and he keeps turning, right round if you hold it
 const BACK_LINE = 10 * YD; // behind your own end zone
+export const PLANE = -(GOAL - 0.36); // the near edge of the painted goal line, which belongs to the end zone
 
 // How sharply he can change direction at a given speed: everything at a jog,
 // about two thirds at a run, under a third flat out.
@@ -180,8 +181,8 @@ export class World {
     if (!held) p.balance = Math.min(1, p.balance + dt * 0.4);
 
     if (inp.act) { p.buffer = inp.act; p.bufDir = inp.dir || 0; p.bufT = 0.18; }
-    // a curved swipe can look straight at first: let the spin overrule a juke that has barely begun
-    if (live && p.buffer === 'spin' && p.bufDir && p.moveT < 0.11 && (p.move === 'left' || p.move === 'right')) { p.stamina += COST.left; p.move = null; p.cool = 0; }
+    // a curved swipe can look straight at first: let the spin overrule the juke, free of charge if that had barely begun
+    if (live && p.buffer === 'spin' && p.bufDir && (p.move === 'left' || p.move === 'right' || (p.last === 'left' || p.last === 'right') && p.lastT < 0.16)) { if (p.move && p.moveT < 0.15) p.stamina = Math.min(1, p.stamina + COST.left); p.move = null; p.cool = 0; }
     if (live && p.buffer && p.bufT > 0 && !p.move && p.cool <= 0 && p.y <= 0.02) this.startMove(p.buffer);
     else if (p.bufT <= 0) p.buffer = null;
 
@@ -375,11 +376,12 @@ export class World {
       d.rate = 10; d.aim(goal, 'ready'); d.drive(dt); return;
     }
     if (d.st === 'dive') { // ballistic: no more steering
-      d.diveT += dt; d.vy -= 9.81 * dt; d.y += d.vy * dt;
+      const skims = T.low && !d.rear; // a low diver skims the grass, arms out, still dangerous
+      d.diveT += dt; d.vy -= 9.81 * dt; d.y += d.vy * dt; if (skims && d.y < 0) d.y = d.vy = 0;
       d.x += (d.vx + d.px) * dt; d.z += (d.vz + d.pz) * dt;
       d.aim(Pose.dive(T.low), 'dive'); d.rate = 15; d.drive(dt);
       this.tryGrab(d);
-      if ((d.y <= 0 && d.diveT > 0.18)) { d.goLimp(); this.emit('thud', { x: d.x, z: d.z, v: 3 }); }
+      if (d.y <= 0 && d.diveT > (skims ? 0.45 : 0.18)) { d.goLimp(); this.emit('thud', { x: d.x, z: d.z, v: 3 }); }
       return;
     }
 
@@ -566,6 +568,7 @@ export class World {
         if (o.stiffed && p.move === 'stiff') dmg *= 0.15;
         if (p.move === 'slide') dmg *= o.swept ? 0.05 : o.T && o.T.low ? 2.6 : 0.3; // a low diver meets you head on
         if (p.move === 'left' || p.move === 'right') dmg *= 0.8;
+        if (!p.move && o.st === 'dive' && !o.rear && o.T.low) dmg *= 1.9; // took his legs away
       } else if (o === p) {
         dmg *= p.move === 'truck' ? 4 : 1.1;
         if (p.move === 'truck' && dv > 1.5 && !a.trucked) {
@@ -685,9 +688,9 @@ export class World {
     }
     for (const z of this.zones) if (!z.hit && Math.abs(p.x - z.x) < z.w && Math.abs(p.z - z.z) < z.l) { z.hit = true; this.bump(); this.emit('zone', { pts: this.points(300), z }); }
 
-    // Falling across the line still counts: the plane is the hips.
-    const px = b[6], py = b[7], pz = b[8];
-    if (pz <= -GOAL) {
+    // The ball in his hands only has to touch the line, and so does his head, chest or hips.
+    const px = b[6], py = b[7], pz = b[8], front = Math.min(pz, b[J.HEAD * 3 + 2], b[J.CHEST * 3 + 2], this.ball.held ? this.ball.x[2] - 0.14 : 0);
+    if (front <= PLANE) {
       this.best = 100; this.setState('td'); p.move = null; p.y = 0; this.grips = [];
       if (this.showPts) this.bankShow();
       const band = bandAt(px), n = 1000 + band + (this.stats.clean ? 500 : 0); this.score += n; this.tally.touchdowns += n;
@@ -695,6 +698,8 @@ export class World {
       return;
     }
     if (Math.abs(px) > HALF_W || pz > BACK_LINE) { this.setState('oob'); p.move = null; p.y = 0; this.emit('oob'); return; }
-    if (p.body.limp && (py < 0.4 || b[4] < 0.42 || p.limpT > 2.5)) { this.setState('down'); this.emit('down', { yards: y }); }
+    // Down where he lands, unless he is still sliding at a line he could reach.
+    const v = p.body.v, sliding = p.limpT < 4 && front - PLANE < 3 && Math.min(v[8], v[J.CHEST * 3 + 2], v[J.HEAD * 3 + 2], v[(p.hand < 0 ? J.HAL : J.HAR) * 3 + 2]) < -0.25;
+    if (p.body.limp && !sliding && (py < 0.4 || b[4] < 0.42 || p.limpT > 2.5)) { this.setState('down'); this.emit('down', { yards: y }); }
   }
 }

@@ -65,7 +65,7 @@ function tip(id) {
     jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.', 'Flick up to clear hurdles. Clip one and you will trip.', 'Swipe up to clear hurdles. Clip one and you will trip.'],
     dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.', 'Blue rings and blue helmets dive low. Flick up to hurdle them.', 'Blue rings and blue helmets dive low. Swipe up to hurdle them.'],
     zone: ['Run over the glowing strips for a bigger multiplier.'],
-    spin: ['Linemen stay on their feet and grab. Spin slips and breaks tackles.', 'Linemen stay on their feet and grab. Spin with R to break tackles.', 'Linemen stay on their feet and grab. Tap to spin out of tackles.', 'Linemen stay on their feet and grab. Swipe in a curve, left or right, to spin out of tackles.'],
+    spin: ['Linemen stay on their feet and grab. Spin slips and breaks tackles.', 'Linemen stay on their feet and grab. Spin with R to break tackles.', 'Linemen stay on their feet and grab. Tap to spin out of tackles.', 'Linemen stay on their feet and grab. Swipe across and curve up, like a hook, to spin out of tackles.'],
     slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
     truck: ['Beating defenders fills the truck meter. When it is full, run someone over.', 'Beating defenders fills the truck meter. When it is full, press T and run someone over.'],
     walls: ['Walls do not move. Find the gap, and let defenders find the wall.'],
@@ -166,8 +166,8 @@ function levelGrid() {
   for (const b of $('grid').children) b.onclick = () => tapGo(() => startLevel(+b.dataset.l));
 }
 $('howBody').innerHTML = [
-  ['One thumb', 'Hold the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. Tap or flick in a curve to spin. The rest are buttons along the bottom.', ''],
-  ['Tilt', 'Turn it on in Settings. Tip the phone to steer and hold a thumb anywhere to sprint. Swipe left or right to juke, up to hurdle, down to slide, and in a curve to spin that way.', ''],
+  ['One thumb', 'Hold the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. Tap to spin, or flick across and curve up like a hook. The rest are buttons along the bottom.', ''],
+  ['Tilt', 'Turn it on in Settings. Tip the phone to steer and hold a thumb anywhere to sprint. Swipe left or right to juke, up to hurdle, down to slide. Swipe across and curve up, like a hook, to spin that way.', ''],
   ['Two thumbs', 'Hold the phone sideways. Steer and sprint with the left, and use the buttons on the right.', 'A D steer, W sprints'],
   ['Sprint', 'The faster you go, the harder it is to change direction. Ease off before you cut.', ''],
   ['Stamina', 'Sprinting and every move but the truck use it up. Empty it and you must get your breath back before you can do either.', ''],
@@ -181,7 +181,7 @@ $('howBody').innerHTML = [
   ['Truck', 'Fills as you beat people. Run straight through anyone for a second and a half.', 'T'],
   ['Showboat', 'Hold it for points. It slows you down and winds them up. Get caught and the points are gone.', 'V'],
   ['Injuries', 'Hits land where they land. A bad leg makes you limp and weakens cuts off it. A broken arm flaps about and cannot stiff-arm. Sore ribs cost you wind. Score without being touched and the trainer fixes one up.', ''],
-  ['Four downs', 'Three drives to clear a level, four tackles to lose it. Falling across the goal line still counts, and the middle of the end zone pays most.', ''],
+  ['Four downs', 'Three drives to clear a level, four tackles to lose it. Falling or sliding over the goal line counts, even if it is only the ball in his hands, and the middle of the end zone pays most.', ''],
 ].map(([h, t, k]) => `<p><b>${h}</b>${t}${k ? ` <kbd>${k}</kbd>` : ''}</p>`).join('');
 const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore'], ['blur', 'Motion blur']], GFX = { high: 'High', medium: 'Medium', low: 'Low' };
 function settings() {
@@ -255,7 +255,7 @@ function hud(w) {
   const S = G.shown, set = (k, v, f) => { if (S[k] !== v) { S[k] = v; f(v); } }, p = w.player;
   set('s', Math.round(G.banked + w.score + w.showPts), (v) => ($('score').textContent = v.toLocaleString()));
   set('c', w.combo, (v) => ($('combo').textContent = v > 1 ? `x${v}` : ''));
-  const y = Math.round(w.yards * 2) / 2; set('y', y, (v) => { $('prog').style.width = $('runner').style.left = v + '%'; $('where').textContent = v >= 100 ? 'Touchdown' : `${Math.ceil(100 - v)} to go`; });
+  const y = w.state === 'td' ? 100 : Math.round(w.yards * 2) / 2; set('y', y, (v) => { $('prog').style.width = $('runner').style.left = v + '%'; $('where').textContent = v >= 100 ? 'Touchdown' : `${Math.ceil(100 - v)} to go`; });
   set('st', Math.round(p.stamina * 50), (v) => ($('stam').style.width = v * 2 + '%')); set('g', !!p.gassed, (v) => { $('stam').parentElement.classList.toggle('gas', v); $('pad').classList.toggle('tired', v); });
   set('pw', Math.round(w.power * 50), (v) => { $('pow').style.width = v * 2 + '%'; }); set('tk', w.power >= 1, (v) => (document.querySelector('.tk').hidden = !v));
   set('bk', p.face < 0 && w.state === 'live', (v) => { const b = $('back'); b.hidden = !v; b.textContent = touchy() ? 'Running back' : 'Running back. Press S to turn upfield'; });

@@ -18,7 +18,7 @@ flatten you. Ten levels of three drives each; four downs per level.
 | Juke | swipe left or right | flick left or right | arrow buttons | Q / E |
 | Hurdle | swipe up | flick up | up button | Space |
 | Slide | swipe down | flick down | down button | C |
-| Spin | swipe in a curve, left or right | flick in a curve, or tap | circling-arrow button | R |
+| Spin | swipe left or right and curve up, like a hook | the same, or tap | circling-arrow button | R |
 | Stiff arm | button | button | hand button | F |
 | Showboat | hold the star | hold the star | hold the star | V |
 | Truck (when the meter is full) | yellow button | yellow button | yellow button | T |

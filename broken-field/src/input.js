@@ -1,5 +1,5 @@
 // Touch, tilt and keyboard, reduced to one small intent object.
-import { Swipe } from './gesture.js';
+import { Swipe, GAP } from './gesture.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const KEYS = { KeyJ: 'left', KeyQ: 'left', KeyL: 'right', KeyE: 'right', Space: 'jump', KeyI: 'jump', KeyK: 'spin', KeyR: 'spin', KeyC: 'slide', KeyX: 'slide', KeyF: 'stiff', KeyU: 'stiff', KeyT: 'truck', KeyO: 'truck' };
 const REACH = 74, FULL = 54, OVER = 60; // stick travel; where it is hard over; past here he keeps turning
@@ -21,7 +21,7 @@ export class Input {
     zone.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return; touched(e); this.onGo(); if (e.pointerType === 'mouse') return;
       try { zone.setPointerCapture(e.pointerId); } catch {}
-      const swipe = new Swipe(e.timeStamp, e.clientX, e.clientY);
+      const swipe = new Swipe(e.timeStamp, e.clientX, e.clientY, this.tilting);
       if (this.tilting) { this.touches.set(e.pointerId, { swipe, since: performance.now() }); return; } // either thumb, anywhere
       if (this.stick || (!this.one && e.clientX > innerWidth * 0.6)) return; // the right thumb's side
       this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t0: e.timeStamp, far: 0, swipe }; this.draw();
@@ -33,6 +33,7 @@ export class Input {
       if (this.one) {
         s.far = Math.max(s.far, Math.hypot(x - s.x, y - s.y));
         if (this.flick(s.swipe, e) || s.swipe.called || e.timeStamp < s.swipe.quiet) { s.x = x; s.y = y; s.dx = s.dy = 0; s.pulled = 0; this.draw(); return; } // start steering afresh from where it ends
+        if (s.swipe.armed) return; // a flick in progress steers nothing
       }
       s.dx = x - s.x; s.dy = y - s.y;
       if (Math.abs(s.dx) > REACH) s.x = x - Math.sign(s.dx) * REACH; s.dx = clamp(s.dx, -REACH, REACH); if (Math.abs(s.dy) > 62) s.y = y - Math.sign(s.dy) * 62; s.dy = clamp(s.dy, -62, 62);
@@ -60,7 +61,7 @@ export class Input {
     if (!T.seen) { T.seen = true; this.dress(); }
   }
   take(r) { if (!r) return false; this.act = r.act; this.dir = r.dir || 0; return true; }
-  flick(swipe, e) { let hit = false; for (const c of e.getCoalescedEvents?.() || []) hit = this.take(swipe.add(c.timeStamp, c.clientX, c.clientY)) || hit; return this.take(swipe.add(e.timeStamp, e.clientX, e.clientY)) || hit; }
+  flick(swipe, e) { let hit = false; swipe.seen = performance.now(); for (const c of e.getCoalescedEvents?.() || []) hit = this.take(swipe.add(c.timeStamp, c.clientX, c.clientY)) || hit; return this.take(swipe.add(e.timeStamp, e.clientX, e.clientY)) || hit; }
   // Upright phone, one thumb: drag to steer, flick for moves, curve or tap to spin.
   get one() { return innerHeight > innerWidth; }
   // The phone is the steering wheel: hold anywhere to sprint, swipe for moves, no stick.
@@ -74,6 +75,8 @@ export class Input {
   read() {
     const k = (...c) => c.some((x) => this.keys.has(x)), s = this.stick, now = performance.now();
     let steer = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0), hold = false;
+    // a flick that ends with the thumb resting on the glass
+    for (const w of [this.one && s?.swipe, ...[...this.touches.values()].map((t) => t.swipe)]) if (w && w.armed && !w.called && now - w.seen > GAP) this.take(w.settle());
     if (s) steer = steering(s.dx, FULL, OVER, REACH);
     if (this.tilting) { if (!steer) steer = this.tilt.v; for (const t of this.touches.values()) hold ||= now - t.since > HOLD; }
     const out = { steer: clamp(steer, -1.3, 1.3), back: k('KeyS', 'ArrowDown') || !!(s?.pulled && now - s.pulled > (this.one ? 110 : 40)), sprint: hold || k('KeyW', 'ArrowUp', 'ShiftLeft', 'ShiftRight') || !!(s && s.dy < -26), showboat: k('KeyV', 'KeyZ') || this.show !== null, act: this.act, dir: this.dir };
