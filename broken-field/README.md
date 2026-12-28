@@ -2,7 +2,8 @@
 
 A physics-driven American football running game for Android, in the spirit of
 *Backbreaker: Tackle Alley*. One runner, 100 yards, and everybody else trying to
-flatten you. Ten levels of three drives each; four downs per level.
+flatten you. Ten levels of three drives each; he plays on until his health runs out,
+and after a touchdown the trainer will patch him up for points.
 
 ## Play it
 
