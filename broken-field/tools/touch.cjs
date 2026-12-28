@@ -35,9 +35,12 @@ let bad = 0;
   { const s = await one.stroke(drag(200, 560, 0, -45, 260)); ok('one thumb: a slow push up sprints, no hurdle', s.acts + s.last.sprint, 'true'); }
   ok('one thumb: flick and return is one move', (await one.stroke([...drag(200, 560, 90, 0, 90), ...drag(290, 560, -90, 0, 110).slice(1)])).acts, 'right');
   ok('one thumb: two flicks in one touch', (await one.stroke([...drag(200, 560, 80, 0, 80), [330, 280, 560], ...drag(280, 560, 0, -80, 80).slice(1)])).acts, 'right,jump');
+  // held by a defender: one wide button, big enough to hammer without looking, and nothing under the same thumb
+  const grabbed = async (name, t) => { await t.p.evaluate(() => document.getElementById('pad').classList.add('grab')); const r = await t.p.evaluate(() => { const q = document.querySelector('.md').getBoundingClientRect(); return [q.x, q.y, q.width, q.height, document.querySelector('.sb').offsetWidth]; }), hits = []; for (const f of [0.15, 0.85]) hits.push((await t.stroke([[0, r[0] + r[2] * f, r[1] + r[3] / 2]])).acts); ok(name + ': held, one wide Break free button', [r[2] >= 220 && r[3] >= 60, r[4], ...hits].join(), 'true,0,stiff,stiff'); await t.p.evaluate(() => document.getElementById('pad').classList.remove('grab')); };
   for (const [sel, act] of [['.md', 'stiff']]) { const [x, y] = await one.hold('#pad ' + sel); ok('one thumb: button ' + act, (await one.stroke([[0, x, y]])).acts, act); }
   { const [x, y] = await one.hold('#pad .sb'); const s = await one.stroke([[0, x, y], [300, x + 2, y]]); ok('one thumb: hold showboat', s.last.showboat, true); ok('one thumb: release showboat', await one.p.evaluate(() => game.input.read().showboat), false); }
   const two = await phone({ width: 844, height: 390 });
+  await grabbed('one thumb', one); await grabbed('two thumbs', two);
   ok('two thumbs: a fast drag only steers', (await two.stroke(drag(150, 250, 60, 0, 60))).acts, '');
   { const s = await two.stroke([...drag(150, 200, 0, 55, 120), [200, 150, 257]]); ok('two thumbs: pull down runs him back', (Math.abs(s.last.steer) > 2.8) + s.acts, 'true'); }
   for (const [sel, act] of [['.lf', 'left'], ['.rt', 'right'], ['.up', 'jump'], ['.dn', 'slide'], ['.sp', 'spin'], ['.md', 'stiff']]) { const [x, y] = await two.hold('#pad ' + sel); ok('two thumbs: button ' + act, (await two.stroke([[0, x, y]])).acts, act); }
@@ -52,6 +55,7 @@ let bad = 0;
     { const s = await t.stroke([[0, x, y], [60, x, y], [120, x + 1, y], [120, x, y + 1]]); ok(name + ': tap and hold sprints, no stick, no move', [s.last.sprint, s.acts, s.stick].join(), 'true,,none'); }
     { const s = await t.stroke([[0, x, y], [150, x, y + 1], ...drag(x, y, 90, 0, 90).slice(1), [200, x + 90, y]]); ok(name + ': swipe while holding keeps sprinting', s.acts + s.last.sprint, 'righttrue'); }
     ok(name + ': letting go stops the sprint', await t.p.evaluate(() => game.input.read().sprint), false);
+    await grabbed(name, t);
     ok(name + ': only the buttons you cannot swipe', await t.p.evaluate(() => [...document.querySelectorAll('#pad button')].filter((b) => b.offsetWidth).map((b) => b.dataset.a).join()), 'stiff,showboat');
     await t.p.screenshot({ path: `shots/${name.replace(' ', '-')}.png` });
   }

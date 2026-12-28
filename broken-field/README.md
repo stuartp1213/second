@@ -18,7 +18,8 @@ flatten you. Ten levels of three drives each; four downs per level.
 | Juke: one of the moves you have earned, picked at random | swipe left or right | flick left or right | arrow buttons | Q / E |
 | Hurdle | swipe up | flick up | up button | Space |
 | Slide | swipe down | flick down | down button | C |
-| Spin free when grabbed | swipe left or right | flick left or right, or tap | arrow or circling-arrow buttons | Q / E / R |
+| Break free when grabbed | hammer the big button | hammer the big button | hammer the big button | F, fast |
+| Or spin out of the grab | swipe left or right | flick left or right, or tap | arrow or circling-arrow buttons | Q / E / R |
 | Stiff arm | button | button | hand button | F |
 | Showboat | hold the star | hold the star | hold the star | V |
 | Truck (when the meter is full) | yellow button | yellow button | yellow button | T |
@@ -31,6 +32,9 @@ Beaten defenders get up and chase; a steady run just holds them off, showboating
 
 - **Cut it fine.** Dodge in the last quarter of a second and time slows, the crowd gasps, and you
   get bonus points and half a truck meter.
+- **Fight out of a grab.** When somebody has hold of you, the stiff arm button turns into
+  *Break free*. Each tap is a shove: three or so throw a man off, a giant takes more, and a sore
+  arm shoves weaker. Fighting back also keeps you on your feet for longer.
 - **Watch for pairs.** From level 4 on, defenders work together: one herds you at the touchline
   where another waits, or two come in high and low. The call flashes up as they start.
 - **Locker room.** Medals (thirty in all) unlock kits, helmets, celebrations and new jukes.
@@ -59,11 +63,20 @@ wrapper that copies the game into the app and runs it full screen, offline.
   - `src/sky.js` – scatters sunlight through the air; lights the sky, the haze and the reflections.
   - `src/materials.js` – the shared surfaces. `src/post.js` – motion blur, glow, light shafts, colour grade.
   - `src/looks.js` – every colour and lighting setting, one block per setting.
+- `src/haptics.js` – what each hit feels like on the vibration motor. `src/perf.js` – the performance recorder and speed test.
 - `src/input.js` – touch, tilt and keyboard. `src/gesture.js` – tells flicks from drags. `src/main.js` – menus, HUD, camera, replays.
 
 To change a level, edit its pattern lists in `src/levels.js`, then run `npm run balance`.
 
 What might come next is in [ROADMAP.md](ROADMAP.md).
+
+## Performance reports
+
+The game always records how well it runs: frame times, script and physics time, draw calls,
+memory, and on Android also heat, battery, processor use and clock speeds where the phone allows
+it. **Settings, Export report** saves it as a text file (Downloads/GridBlocked on Android) with a
+summary at the top. **Speed test** runs the same five stretches every time, so two phones or two
+versions can be compared. Nothing leaves the phone unless you share the file.
 
 ## Tools
 
@@ -76,6 +89,7 @@ What might come next is in [ROADMAP.md](ROADMAP.md).
 - `node tools/film.cjs 5 15` – films the bot playing level 5 for 15 seconds (`TALL=1` for upright, `DPR=2` for sharper).
 - `node tools/gait.cjs` and `node tools/moves.cjs` – contact sheets of the run and every move,
   with measurements of flight, foot slip and cadence.
+- `node tools/report.mjs report.txt` – reads a performance report exported from the game's Settings.
 - `node tools/touch.cjs` – checks every touch scheme, tilt included, with simulated thumbs.
 - `node tools/play.cjs` – plays the real game in a phone-sized browser and saves screenshots
   to `shots/` (needs Playwright, and `npm start` running).

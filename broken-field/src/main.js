@@ -11,6 +11,8 @@ import * as Reel from './clip.js';
 import * as Locker from './locker.js';
 import { PARTY } from './poses.js';
 import { landed } from './gait.js';
+import { Haptics } from './haptics.js';
+import { Perf, LEGS, LEG, pilot } from './perf.js';
 
 const $ = (id) => document.getElementById(id), css = (h) => '#' + h.toString(16).padStart(6, '0');
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,7 +20,7 @@ const DOWNS = 4;
 
 // ---- saved progress
 const KEY = 'broken-field-1'; // the game's first name; changing it would lose everyone's progress
-const save = { open: 1, best: {}, kit: 'blaze', helmet: 'wing', party: 'mix', off: [], seen: 0, sound: true, tilt: false, replays: true, buzz: true, gore: true, gfx: 'high', blur: true };
+const save = { open: 1, best: {}, kit: 'blaze', helmet: 'wing', party: 'mix', off: [], seen: 0, sound: true, tilt: false, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 const medalFor = (li, s) => medals(li).reduce((m, v, i) => (s >= v ? i + 1 : m), 0), won = () => Object.entries(save.best).reduce((a, [li, s]) => a + (LEVELS[li] ? medalFor(+li, s) : 0), 0);
@@ -28,17 +30,19 @@ let view; try { view = new View($('view'), save.gfx); } catch (e) { $('nogl').hi
 const snd = new Sound(), input = new Input({ view: $('view'), pad: $('pad'), stick: $('stick') });
 view.gore = save.gore; view.blur = save.blur; snd.on = save.sound; input.tiltOn = save.tilt; view.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; view.onThunder = (at) => G.mode !== 'title' && snd.thunder(at);
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
-const buzz = (p) => { if (save.buzz) try { navigator.vibrate?.(p); } catch {} };
+const hap = new Haptics(), feel = (name, k) => hap.feel(name, k); hap.on = save.buzz;
+const perf = new Perf({ gl: view.r.getContext() }), tell = () => { perf.set = Object.fromEntries(['gfx', 'blur', 'tilt', 'gore', 'replays', 'sound', 'buzz'].map((k) => [k, save[k]])); }; tell();
 
 const G = { mode: 'title', li: 0, wi: 0, downs: DOWNS, banked: 0, inj: noInjuries(), world: null, snap: null, tape: null, acc: 0, scale: 1, slow: 0, tick: 0, power: 0 };
 window.game = G; // for the test harness
 
 // ---------------------------------------------------------------- set-up
 function loadWorld(setup) {
-  const n = won(), w = G.world = new World({ ...setup, jukes: Locker.moveset(save, n), party: Locker.partyFor(save, n) });
+  const n = won(), began = performance.now(), w = G.world = new World({ ...setup, jukes: Locker.moveset(save, n), party: Locker.partyFor(save, n) });
   const me = Locker.dress(save, n), foe = KITS[setup.foe]; view.setScene(setup.look, w, setup.venue, G.fans = { home: [me.jersey, me.trim], away: [foe.jersey, foe.trim] }); view.paint(w, setup.foe, me); // the crowd wears your colours
   G.kinds = w.props.map((p) => p.kind); G.snap = new Float32Array(sizeOf(w)); G.tape = new Tape(w, 9); G.acc = 0; G.scale = 1; G.slow = 0; G.tick = 0; G.pend = null; G.camYaw = 0; G.sx = 0; G.sz = 1.5; G.rush = 0; G.heard = null; G.cut = true;
   G.shown = {}; // cached HUD values
+  perf.mark('load', Math.round(performance.now() - began)); perf.skip();
 }
 function titleScene() {
   G.mode = 'title'; input.enabled = false;
@@ -52,7 +56,7 @@ function startWave(again) {
   $('again2').hidden = true;
   G.intro = again === true ? 1 : 0; $('feed').textContent = '';
   G.mode = 'play'; input.reset(); input.live = false; input.enabled = true; show(null);
-  $('hud').hidden = false; $('hud').className = ''; $('pops').textContent = '';
+  $('hud').hidden = false; $('hud').className = G.bench ? 'test' : ''; $('pops').textContent = '';
   $('rWave').textContent = `Level ${G.li + 1}, drive ${G.wi + 1} of ${WAVES}`; $('rTip').textContent = tip(s.tip);
   $('rGo').textContent = document.body.classList.contains('touch') ? 'Tap to hike' : 'Press space to hike'; $('ready').style.display = '';
   $('hud').classList.add('pre'); downs(); view.screen(LEVELS[G.li].name.toUpperCase(), `DRIVE ${G.wi + 1} OF ${WAVES}`); if ((G.wi || G.downs < DOWNS) && Math.random() < 0.6) view.react('wave'); // a bit of fun while they wait
@@ -70,7 +74,7 @@ function tip(id) {
     jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.', 'Flick up to clear hurdles. Clip one and you will trip.', 'Swipe up to clear hurdles. Clip one and you will trip.'],
     dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.', 'Blue rings and blue helmets dive low. Flick up to hurdle them.', 'Blue rings and blue helmets dive low. Swipe up to hurdle them.'],
     zone: ['Run over the glowing strips for a bigger multiplier.'],
-    spin: ['Linemen stay on their feet and grab. Juke while you are held and you spin free.', 'Linemen stay on their feet and grab. Juke while you are held and you spin free.', 'Linemen stay on their feet and grab. If one gets hold of you, flick left or right to spin free.', 'Linemen stay on their feet and grab. If one gets hold of you, swipe left or right to spin free.'],
+    spin: ['Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, tap F fast to shove him off, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or flick sideways to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or swipe sideways to spin out of it.'],
     slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
     truck: ['Beating defenders fills the truck meter. When it is full, run someone over.', 'Beating defenders fills the truck meter. When it is full, press T and run someone over.'],
     walls: ['Walls do not move. Find the gap, and let defenders find the wall.'],
@@ -102,47 +106,51 @@ function handle(e, w) {
     case 'snap': $('ready').style.display = 'none'; $('hud').classList.remove('pre'); snd.whistle(); break;
     case 'step': for (const [k, j] of [['legL', J.KNL], ['legR', J.KNR], ['armL', J.HAL], ['armR', J.HAR]]) if (grade(w.injuries[k]) === 2) { const [x, y, z] = p.at(j); view.blood(x, y, z, 2, 0.8); } // leaves a trail
       e.muddy ? snd.splash() : snd.step(e.hard); if (e.muddy || e.hard) view.burst(e.x, 0.05, e.z, { n: e.muddy ? 14 : 5, v: 2.6, r: e.muddy ? 0.026 : 0.014, cols: e.muddy ? [0x2e1c0e, 0x4a3019] : dirt, life: 0.45, up: 1.3 }); break;
-    case 'move': snd.whoosh(); buzz(12); if (e.move === 'left' || e.move === 'right' || e.move === 'spin') view.mark('skid', p.x, p.z, 0.75, Math.atan2(p.vx, -p.vz)); if (e.move !== 'jump') view.burst(p.x, 0.06, p.z, { n: 16, v: 2.4, cols: dirt, r: 0.018 }); if (e.move === 'truck') pop('Truck stick!'); if (e.move === 'slide') snd.slide(); break;
-    case 'winded': snd.puff(); pop('Out of breath', 0, 'bad'); buzz(20); break;
-    case 'commit': if (e.d.rear) buzz([10, 30, 10]); break;
+    case 'move': snd.whoosh(); feel('move'); if (e.move === 'left' || e.move === 'right' || e.move === 'spin') view.mark('skid', p.x, p.z, 0.75, Math.atan2(p.vx, -p.vz)); if (e.move !== 'jump') view.burst(p.x, 0.06, p.z, { n: 16, v: 2.4, cols: dirt, r: 0.018 }); if (e.move === 'truck') pop('Truck stick!'); if (e.move === 'slide') snd.slide(); break;
+    case 'winded': snd.puff(); pop('Out of breath', 0, 'bad'); feel('winded'); break;
+    case 'commit': if (e.d.rear) feel('behind'); break;
     case 'land': snd.step(true); view.mark('divot', p.x, p.z, 0.26, p.yaw); view.burst(p.x, 0.05, p.z, { n: 14, v: 2, cols: dirt, r: 0.018 }); break;
     // left it to the last blink: the world stops to watch, and pays up once he is past
-    case 'nick': G.scale = 0.16; G.slow = 0.34; view.focus = 1; view.react('up', 1.6); snd.still(); buzz([18, 30, 18]); break;
-    case 'call': snd.shout(); pop(e.play === 'trap' ? `Trap on the ${e.side * Math.cos(G.camYaw) < 0 ? 'left' : 'right'}!` : 'High and low!', 0, 'bad call'); buzz(15); break;
-    case 'handDown': snd.step(true); snd.n(0.1, 500, 120, 0.25); buzz(20); view.burst(e.x, 0.05, e.z, { n: 18, v: 2.4, cols: dirt, r: 0.02 }); view.mark('divot', e.x, e.z, 0.3, p.yaw); break;
+    case 'nick': G.scale = 0.16; G.slow = 0.34; view.focus = 1; view.react('up', 1.6); snd.still(); feel('nick'); break;
+    case 'call': snd.shout(); pop(e.play === 'trap' ? `Trap on the ${e.side * Math.cos(G.camYaw) < 0 ? 'left' : 'right'}!` : 'High and low!', 0, 'bad call'); feel('call'); break;
+    case 'handDown': snd.step(true); snd.n(0.1, 500, 120, 0.25); feel('hand'); view.burst(e.x, 0.05, e.z, { n: 18, v: 2.4, cols: dirt, r: 0.02 }); view.mark('divot', e.x, e.z, 0.3, p.yaw); break;
     case 'saved': pop('Kept his feet!', e.pts); feed('Balance', e.pts); snd.ding(w.combo); snd.cheer(); break;
-    case 'spiked': snd.hit(5); buzz(30); view.burst(p.x, 0.05, p.z, { n: 20, v: 3, cols: dirt, r: 0.02 }); snd.cheer(); break;
-    case 'evade': if (e.fine) { snd.ding(w.combo + 4); snd.roar(); pop('Cut it fine!', e.pts, 'fine'); feed('Last second', e.pts); G.scale = 0.4; G.slow = 0.3; view.focus = Math.max(view.focus, 0.7); view.burst(p.x, 1, p.z, { n: 18, v: 4.5, cols: [0x7df9ff, 0xffffff, 0xffd21f], r: 0.04, g: 2 }); buzz(35); G.hype = 1; break; }
+    case 'spiked': snd.hit(5); feel('spike'); view.burst(p.x, 0.05, p.z, { n: 20, v: 3, cols: dirt, r: 0.02 }); snd.cheer(); break;
+    case 'evade': if (e.fine) { snd.ding(w.combo + 4); snd.roar(); pop('Cut it fine!', e.pts, 'fine'); feed('Last second', e.pts); G.scale = 0.4; G.slow = 0.3; view.focus = Math.max(view.focus, 0.7); view.burst(p.x, 1, p.z, { n: 18, v: 4.5, cols: [0x7df9ff, 0xffffff, 0xffd21f], r: 0.04, g: 2 }); feel('fine'); G.hype = 1; break; }
       snd.ding(w.combo); snd.cheer(); pop(e.rear ? 'Shaken off!' : HOW[e.style || e.how] || (e.close ? 'Too close!' : 'Beaten!'), e.pts); feed({ cut: 'Juke', hop: 'Jump cut', fake: 'Fake', cross: 'Crossover', spin: 'Spin', stutter: 'Stutter step', swim: 'Swim move', whirl: 'Flying spin', jump: 'Hurdle', slide: 'Slide' }[e.style || e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
-    case 'stiffed': snd.hit(6); snd.ding(w.combo); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.12; buzz(40); pop('Stiff arm!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 7, 3.5); view.teeth(x, y, z, 5); } feed('Stiff arm', e.pts); G.scale = 0.35; G.slow = 0.25; G.hype = 1; break;
-    case 'swept': { view.react('up', 1.2); const [x, y, z] = e.d.at(J.KNL); snd.hit(7); snd.ding(w.combo); view.pow(x, y + 0.2, z, 0.7); view.shake = 0.16; buzz(45); pop('Swept!', e.pts); feed('Slide tackle', e.pts); view.blood(x, y, z, 12, 4); view.teeth(e.d.x, 1.4, e.d.z, 4); G.scale = 0.3; G.slow = 0.35; G.hype = 1; break; }
-    case 'truck': snd.hit(10); view.react('up', 1.6); view.pow(e.d.x, 1.1, e.d.z, 1.3); view.shake = 0.3; buzz([30, 20, 50]); pop('Flattened!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 30, 6); view.teeth(x, y, z, 9); snd.squelch(); } feed('Truck', e.pts); G.scale = 0.25; G.slow = 0.35; G.hype = 1; view.burst(e.d.x, 1, e.d.z, { n: 14, v: 5, cols: [0xffd21f, 0xffffff, 0xff5a2c] }); break;
+    case 'stiffed': snd.hit(6); snd.ding(w.combo); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.12; feel('stiff'); pop('Stiff arm!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 7, 3.5); view.teeth(x, y, z, 5); } feed('Stiff arm', e.pts); G.scale = 0.35; G.slow = 0.25; G.hype = 1; break;
+    case 'swept': { view.react('up', 1.2); const [x, y, z] = e.d.at(J.KNL); snd.hit(7); snd.ding(w.combo); view.pow(x, y + 0.2, z, 0.7); view.shake = 0.16; feel('swept'); pop('Swept!', e.pts); feed('Slide tackle', e.pts); view.blood(x, y, z, 12, 4); view.teeth(e.d.x, 1.4, e.d.z, 4); G.scale = 0.3; G.slow = 0.35; G.hype = 1; break; }
+    case 'truck': snd.hit(10); view.react('up', 1.6); view.pow(e.d.x, 1.1, e.d.z, 1.3); view.shake = 0.3; feel('flat'); pop('Flattened!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 30, 6); view.teeth(x, y, z, 9); snd.squelch(); } feed('Truck', e.pts); G.scale = 0.25; G.slow = 0.35; G.hype = 1; view.burst(e.d.x, 1, e.d.z, { n: 14, v: 5, cols: [0xffd21f, 0xffffff, 0xff5a2c] }); break;
     case 'showboat': pop('Showboat', e.pts); feed('Showboat', e.pts); break;
     case 'showLost': pop(`${e.pts} showboat lost`, 0, 'bad'); break;
     case 'comboEnd': $('feed').textContent = ''; break;
     case 'zone': snd.ding(w.combo + 2); pop('Hot route!', e.pts); feed('Hot route', e.pts); view.burst(p.x, 0.4, p.z, { n: 18, v: 4, cols: [0xffe14d, 0xffffff], r: 0.08 }); break;
-    case 'grab': snd.n(0.1, 900, 300, 0.25); buzz(25); pop('Grabbed!', 0, 'bad'); break;
-    case 'breakFree': pop('Broke free!'); snd.cheer(); break;
-    case 'noArm': pop(`${e.side < 0 ? 'Left' : 'Right'} arm is broken`, 0, 'bad'); buzz(30); break;
-    case 'injury': { const j = { legL: J.KNL, legR: J.KNR, armL: J.ELL, armR: J.ELR, ribs: J.CHEST }[e.part], [x, y, z] = p.at(j); view.blood(x, y, z, e.grade === 2 ? 34 : 10, e.grade === 2 ? 5.5 : 3); if (e.grade === 2) { snd.squelch(); G.scale = 0.2; G.slow = 0.4; } } snd[e.grade === 2 ? 'crack' : 'gasp'](); pop(cap(PART_NAMES[e.part]) + (e.part === 'ribs' ? ' ' : ' ') + (e.grade === 2 ? (e.part === 'ribs' ? 'cracked!' : 'broken!') : 'hurt'), 0, 'bad'); buzz(e.grade === 2 ? [60, 40, 90] : 40); break;
-    case 'hit': snd.hit(e.v * (e.player ? 1 : 0.5)); if (e.v > 4.5) { view.blood(e.x, e.y, e.z, Math.min(30, e.v * 2.2 | 0), 2 + e.v * 0.35); if (e.v > 7) { view.teeth(e.x, e.y + 0.3, e.z, 5); snd.squelch(); } } if (e.player) { view.shake = Math.max(view.shake, Math.min(0.35, e.v * 0.04)); buzz(Math.min(90, e.v * 9)); if (e.v > 4) view.pow(e.x, e.y, e.z, Math.min(0.9, e.v * 0.085)); } view.burst(e.x, e.y, e.z, { n: Math.min(12, 3 + e.v | 0), v: 1.5 + e.v * 0.35, cols: dirt, r: 0.02 }); break;
-    case 'prop': snd.clunk(e.kind); view.burst(e.x, e.y, e.z, { n: 6, v: 2.5, cols: [0xffffff, 0xffd21f], r: 0.05 }); if (e.player && e.kind !== 'cone') { view.shake = Math.max(view.shake, Math.min(0.2, e.v * 0.03)); buzz(25); } break;
+    case 'grab': snd.n(0.1, 900, 300, 0.25); feel('grab'); G.strain = 0.3; pop(touchy() ? 'Grabbed!' : 'Grabbed! Tap F', 0, 'bad'); if (w.t - (G.grabbed ?? -9) > 1.5) { G.scale = 0.35; G.slow = 0.28; } G.grabbed = w.t; break; // a beat to see what has happened
+    case 'shove': snd.hit(1.5 + 2 * e.k); feel('shove', e.k); view.shake = Math.max(view.shake, 0.04 + 0.05 * e.k); break;
+    case 'shovedOff': snd.hit(6); snd.ding(w.combo); if (e.free) snd.cheer(); feel('free'); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.14; pop('Shoved off!', e.pts); feed('Shoved off', e.pts); G.scale = 0.45; G.slow = 0.18; G.hype = 1; break;
+    case 'breakFree': pop('Broke free!'); feel('free'); snd.cheer(); break;
+    case 'noArm': pop(`${e.side < 0 ? 'Left' : 'Right'} arm is broken`, 0, 'bad'); feel('hurt', 0.5); break;
+    case 'injury': { const j = { legL: J.KNL, legR: J.KNR, armL: J.ELL, armR: J.ELR, ribs: J.CHEST }[e.part], [x, y, z] = p.at(j); view.blood(x, y, z, e.grade === 2 ? 34 : 10, e.grade === 2 ? 5.5 : 3); if (e.grade === 2) { snd.squelch(); G.scale = 0.2; G.slow = 0.4; } } snd[e.grade === 2 ? 'crack' : 'gasp'](); pop(cap(PART_NAMES[e.part]) + (e.part === 'ribs' ? ' ' : ' ') + (e.grade === 2 ? (e.part === 'ribs' ? 'cracked!' : 'broken!') : 'hurt'), 0, 'bad'); feel(e.grade === 2 ? 'snap' : 'hurt'); break;
+    case 'hit': snd.hit(e.v * (e.player ? 1 : 0.5)); if (e.v > 4.5) { view.blood(e.x, e.y, e.z, Math.min(30, e.v * 2.2 | 0), 2 + e.v * 0.35); if (e.v > 7) { view.teeth(e.x, e.y + 0.3, e.z, 5); snd.squelch(); } } if (e.player) { view.shake = Math.max(view.shake, Math.min(0.35, e.v * 0.04)); if (e.v > 0.8) feel('hit', e.v / 9); if (e.v > 4) view.pow(e.x, e.y, e.z, Math.min(0.9, e.v * 0.085)); } view.burst(e.x, e.y, e.z, { n: Math.min(12, 3 + e.v | 0), v: 1.5 + e.v * 0.35, cols: dirt, r: 0.02 }); break;
+    case 'prop': snd.clunk(e.kind); view.burst(e.x, e.y, e.z, { n: 6, v: 2.5, cols: [0xffffff, 0xffd21f], r: 0.05 }); if (e.player && e.kind !== 'cone') { view.shake = Math.max(view.shake, Math.min(0.2, e.v * 0.03)); feel('prop'); } break;
     case 'thud': snd.n(0.12, 400, 90, 0.2); view.mark('divot', e.x, e.z, 0.65); view.burst(e.x, 0.05, e.z, { n: 16, v: 2, cols: dirt, r: 0.02 }); break;
-    case 'tackled': { G.marked = view.mkI; G.hitBy = e.d ? 1 + w.defenders.indexOf(e.d) : 0; view.mark('divot', p.x, p.z, 0.9); const k = clamp((e.clash || e.v) / 15, 0.35, 1); G.stop = 0.05 + 0.06 * k; G.scale = 0.28; G.slow = 0.55; snd.slam(k); snd.gasp(k); view.shake = Math.max(view.shake, 0.16 + 0.3 * k); buzz([40 + 40 * k | 0, 30, 60 * k | 0]); break; } // everything stops for a blink as it lands
+    case 'tackled': { G.marked = view.mkI; G.hitBy = e.d ? 1 + w.defenders.indexOf(e.d) : 0; view.mark('divot', p.x, p.z, 0.9); const k = clamp((e.clash || e.v) / 15, 0.35, 1); G.stop = 0.05 + 0.06 * k; G.scale = 0.28; G.slow = 0.55; snd.slam(k); snd.gasp(k); view.shake = Math.max(view.shake, 0.16 + 0.3 * k); feel('slam', k); break; } // everything stops for a blink as it lands
     case 'down': snd.whistle(); snd.groan(); view.react('down', 3); pop(e.yards < 99.5 ? `Down at the ${Math.round(e.yards)}` : 'Inches short!', 0, 'bad'); G.pend = { t: 0.9, f: () => failed() }; break;
     case 'oob': snd.whistle(); view.react('down', 1.6); pop('Out of bounds', 0, 'bad'); G.pend = { t: 1.3, f: () => failed(true) }; break;
-    case 'td': snd.roar(); view.react('up', 6); snd.fanfare(); pop('Touchdown!', 0, 'huge'); setTimeout(() => G.mode === 'play' && pop(e.band === 500 ? 'Dead centre' : 'End zone', e.band), 500); buzz([40, 40, 40, 40, 120]); if (e.dive) { G.scale = 0.35; G.slow = 0.6; } for (let i = 0; i < 6; i++) view.burst(p.x + (i - 2.5) * 1.5, 2.5, p.z - 2, { n: 26, v: 5, cols: [0xffc414, 0xff2f74, 0x14c4b4, 0xffffff], g: 3, life: 1.8, r: 0.04 }); G.pend = { t: 3.3, f: scored }; $('hud').classList.add('won'); setTimeout(() => { if (G.mode === 'play' && G.world === w) $('again2').hidden = false; }, 900); G.tdAt = G.tape.count; break;
+    case 'td': snd.roar(); view.react('up', 6); snd.fanfare(); pop('Touchdown!', 0, 'huge'); setTimeout(() => G.mode === 'play' && pop(e.band === 500 ? 'Dead centre' : 'End zone', e.band), 500); feel('score'); if (e.dive) { G.scale = 0.35; G.slow = 0.6; } for (let i = 0; i < 6; i++) view.burst(p.x + (i - 2.5) * 1.5, 2.5, p.z - 2, { n: 26, v: 5, cols: [0xffc414, 0xff2f74, 0x14c4b4, 0xffffff], g: 3, life: 1.8, r: 0.04 }); G.pend = { t: 3.3, f: scored }; $('hud').classList.add('won'); setTimeout(() => { if (G.mode === 'play' && G.world === w) $('again2').hidden = false; }, 900); G.tdAt = G.tape.count; break;
   }
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 function scored() {
+  if (G.bench) return startWave(true);
   const w = G.world; G.banked += Math.round(w.score); for (const k in w.tally) G.tally[k] += Math.round(w.tally[k]); G.inj = { ...w.injuries }; G.power = w.power; G.grime = [...w.player.grime];
   const fixed = w.stats.clean ? treat(G.inj) : null; G.wi++;
   if (G.wi >= WAVES) return levelDone();
   wipe(() => { startWave(); if (fixed) pop(`Trainer patched your ${PART_NAMES[fixed]}`); });
 }
 function failed(noReplay) {
+  if (G.bench) return startWave(true);
   const w = G.world; G.inj = { ...w.injuries }; G.power = w.power * 0.5; G.grime = [...w.player.grime]; G.downs--;
   if (save.replays && !noReplay && G.tape.length > 1) startReplay(); else afterFail();
 }
@@ -178,14 +186,14 @@ function levelDone() {
 function gameOver() {
   $('result').innerHTML = `<h2>Turnover on downs</h2><p>You reached drive ${G.wi + 1} of ${WAVES} on level ${G.li + 1}, ${LEVELS[G.li].name}.</p><div class="big">${(G.banked + Math.round(G.world.score)).toLocaleString()}</div><div class="row"><button class="go" id="again">Try again</button><button id="menuBtn">Menu</button></div>`; finish();
 }
-function finish() { G.mode = 'result'; input.enabled = false; $('hud').hidden = true; show('result'); $('again').onclick = () => tapGo(() => startLevel(G.li)); $('menuBtn').onclick = () => tapGo(toTitle); }
+function finish() { perf.stash(); G.mode = 'result'; input.enabled = false; $('hud').hidden = true; show('result'); $('again').onclick = () => tapGo(() => startLevel(G.li)); $('menuBtn').onclick = () => tapGo(toTitle); }
 
 // ----------------------------------------------------------------- menus
 const SECTIONS = ['title', 'levels', 'how', 'settings', 'locker', 'result', 'clip', 'paused'];
 function show(id) { for (const s of SECTIONS) $(s).hidden = s !== id; G.screen = id; }
 function wipe(f) { const w = $('wipe'); w.classList.remove('on'); void w.offsetWidth; w.classList.add('on'); G.mode = G.mode === 'play' ? 'wait' : G.mode; setTimeout(f, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 330); }
 function tapGo(f) { if (G.busy) return; G.busy = true; snd.unlock(); snd.tap(); wipe(() => { G.busy = false; f(); }); }
-function toTitle() { $('hud').hidden = true; $('fresh').hidden = !Locker.earned(save.seen, won()).length; titleScene(); show('title'); $('play').textContent = Object.keys(save.best).length ? `Play level ${Math.min(save.open, LEVELS.length)}` : 'Play'; }
+function toTitle() { perf.stash(); $('hud').hidden = true; $('fresh').hidden = !Locker.earned(save.seen, won()).length; titleScene(); show('title'); $('play').textContent = Object.keys(save.best).length ? `Play level ${Math.min(save.open, LEVELS.length)}` : 'Play'; }
 function levelGrid() {
   $('grid').innerHTML = LEVELS.map((l, i) => { const open = i < save.open, b = save.best[i], m = b ? medalFor(i, b) : 0, L = LOOKS[l.look]; return `<button data-l="${i}" ${open ? '' : 'disabled'} style="--c:${css({ day: 0x1a8fe6, dusk: 0xd9486e, night: 0x33209c, rain: 0x3f6f9c, snow: 0x3a8fc9, dome: 0x0a7f8c, final: 0xc2358c }[l.look] ?? L.top)}"><b>${i + 1}</b>${l.name}<small>${!open ? 'Locked' : b ? `<span class="med m${m}"></span>${b.toLocaleString()}` : l.blurb}</small></button>`; }).join('');
   for (const b of $('grid').children) b.onclick = () => tapGo(() => startLevel(+b.dataset.l));
@@ -203,7 +211,8 @@ $('howBody').innerHTML = [
   ['Teamwork', 'From level 4 they talk to each other. A trap herds you to one side, where a second man is waiting: cut back inside early. High and low means two in a row, so do not spend everything on the first.', ''],
   ['Locker room', 'Every medal counts towards new kits, helmets, celebrations and jukes. They change how you look, never how well you play.', ''],
   ['Replays', 'Tap Save clip during a replay to film it. After a touchdown, tap Watch it back.', ''],
-  ['Spin', 'Tears you out of a grab. Juke while someone has hold of you and this is always what you get.', 'R'],
+  ['Break free', 'When someone has hold of you, the stiff arm button turns into Break free. Tap it fast: each tap is a shove, and a few throw him off. Giants take more. Fighting back also keeps you on your feet for longer.', 'F'],
+  ['Spin', 'The other way out of a grab, for more stamina. Juke while someone has hold of you and this is always what you get.', 'R'],
   ['Hurdle', 'Over obstacles, and over blue-helmet divers.', 'Space'],
   ['Slide', 'Goes under high tacklers and hurdles, and takes the legs from anyone standing. Blue helmets are already down there waiting.', 'C'],
   ['Stiff arm', 'Shoves off one upright defender. Useless against divers, risky on linemen.', 'F'],
@@ -213,9 +222,21 @@ $('howBody').innerHTML = [
   ['Four downs', 'Three drives to clear a level, four tackles to lose it. Falling or sliding over the goal line counts, even if it is only the ball in his hands, and the middle of the end zone pays most.', ''],
 ].map(([h, t, k]) => `<p><b>${h}</b>${t}${k ? ` <kbd>${k}</kbd>` : ''}</p>`).join('');
 const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore'], ['blur', 'Motion blur']], GFX = { high: 'High', medium: 'Medium', low: 'Low' };
-function settings() {
-  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + `<button data-k="gfx">Graphics<i>${GFX[save.gfx]}</i></button>` + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p>';
-  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; if (k === 'gfx') { const q = Object.keys(GFX); view.quality = save.gfx = q[(q.indexOf(save.gfx) + 1) % q.length]; titleScene(); } else save[k] = !save[k]; if (k === 'blur') view.blur = save.blur; if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); snd.tap(); settings(); };
+// ---- how well it runs: always being recorded, exported from here
+async function exportReport() { const t = perf.text(), P = window.Phone; return P?.report ? (P.report(perf.name, t) ? 'Saved in Downloads, in the GridBlocked folder.' : 'It could not be saved.') : (await Reel.download(new Blob([t], { type: 'text/plain' }), perf.name)) || 'Look in your downloads.'; }
+function runTest() { G.runs = (G.runs || 0) + 1; G.bench = { i: -1, t: 0 }; G.bot = pilot; leg(); }
+function leg() {
+  const B = G.bench; if (++B.i >= LEGS.length) return endTest(); const [q, li] = LEGS[B.i]; B.t = 0; view.quality = q; startLevel(li); G.intro = 1; // no flight over the field
+}
+function endTest(early) {
+  const n = G.runs; G.bench = null; G.bot = null; view.quality = save.gfx; input.reset(); $('hud').classList.remove('test'); if (early) return toTitle();
+  const T = perf.bench = perf.table().filter((q) => q.scene.startsWith(`Test ${n}:`)), slow = T.filter((q) => q.fps < 57); perf.stash(); titleScene(); $('hud').hidden = true;
+  $('result').innerHTML = `<h2>Speed test</h2><table><tr><th></th><th>Frames a second</th><th>Slowest 1 in 100</th></tr>${T.map((q) => `<tr><td>${q.scene.replace(/^.*: L(\d+)/, 'Level $1,')}</td><td>${q.fps}</td><td>${q.low1}</td></tr>`).join('')}</table><p>${slow.length ? 'Sixty is the aim. Anything well under it will look less smooth.' : 'Smooth all the way through.'}</p><p id="perfNote"></p><div class="row"><button class="go" id="again">Export report</button><button id="menuBtn">Menu</button></div>`;
+  $('again').onclick = async () => { snd.tap(); $('perfNote').textContent = await exportReport(); }; $('menuBtn').onclick = () => tapGo(toTitle); show('result');
+}
+function settings(note) {
+  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + `<button data-k="gfx">Graphics<i>${GFX[save.gfx]}</i></button>` + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p>' + `<h3>Performance</h3><button data-k="meter" aria-pressed="${save.meter}">Show frame rate<i>${save.meter ? 'On' : 'Off'}</i></button><button data-x="test">Speed test<i>1 minute</i></button><button data-x="export">Export report<i>${perf.empty ? 'Play first' : 'Ready'}</i></button><p id="perfNote">${note || 'While you play, the game records its speed, processor and graphics load, heat, battery and memory. Nothing leaves your phone unless you export it and send it to somebody.'}</p>`;
+  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; if (b.dataset.x) { snd.tap(); if (b.dataset.x === 'test') return tapGo(runTest); return settings(perf.empty ? 'Nothing to export yet. Play a drive or run the speed test first.' : await exportReport()); } if (k === 'gfx') { const q = Object.keys(GFX); view.quality = save.gfx = q[(q.indexOf(save.gfx) + 1) % q.length]; titleScene(); } else save[k] = !save[k]; if (k === 'blur') view.blur = save.blur; if (k === 'buzz') { hap.on = save.buzz; feel('slam', 1); } if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); tell(); snd.tap(); settings(); };
 }
 // ---- the locker room: tap to wear it, tap a locked one to try it on
 function locker(tab = G.tab || 'kit') {
@@ -239,11 +260,11 @@ $('pick').onclick = () => { snd.unlock(); snd.tap(); levelGrid(); show('levels')
 $('help').onclick = () => { snd.unlock(); snd.tap(); show('how'); };
 $('opts').onclick = () => { snd.unlock(); snd.tap(); settings(); show('settings'); };
 for (const b of document.querySelectorAll('.back')) b.onclick = () => { snd.tap(); G.screen === 'locker' ? leaveLocker() : show('title'); };
-function pause() { if (G.mode !== 'play' && G.mode !== 'replay') return; if (G.clip) { const c = G.clip; G.clip = null; c.stop(); $('hud').classList.remove('rec'); $('skipNote').textContent = 'tap to skip'; } /* a recording cannot be paused */ G.from = G.mode; G.mode = 'paused'; input.enabled = false; input.reset(); show('paused'); snd.suspend(true); }
+function pause() { if (G.bench) return endTest(true); if (G.mode !== 'play' && G.mode !== 'replay') return; perf.stash(); if (G.clip) { const c = G.clip; G.clip = null; c.stop(); $('hud').classList.remove('rec'); $('skipNote').textContent = 'tap to skip'; } /* a recording cannot be paused */ G.from = G.mode; G.mode = 'paused'; hap.stop(); input.enabled = false; input.reset(); show('paused'); snd.suspend(true); }
 function resume() { if (G.mode !== 'paused') return; G.mode = G.from; input.enabled = true; show(null); snd.suspend(false); last = performance.now(); }
 $('pauseBtn').onclick = pause; $('resume').onclick = resume; $('restart').onclick = () => { snd.suspend(false); tapGo(() => startLevel(G.li)); }; $('quit').onclick = () => { snd.suspend(false); tapGo(toTitle); };
 addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyP') G.mode === 'paused' ? resume() : pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); snd.suspend(true); } else if (G.mode !== 'paused') snd.suspend(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); perf.stash(); snd.suspend(true); } else if (G.mode !== 'paused') snd.suspend(false); });
 // Android back button: returns true when the game used it.
 window.onAndroidBack = () => { if (G.mode === 'play' || G.mode === 'replay') { pause(); return true; } if (G.mode === 'paused') { resume(); return true; } if (G.screen === 'clip') { closeClip(); return true; } if (G.screen === 'locker') { leaveLocker(); return true; } if (G.screen && G.screen !== 'title') { G.screen === 'result' ? tapGo(toTitle) : show('title'); return true; } return false; };
 addEventListener('resize', () => { view.resize(); G.cut = true; });
@@ -285,7 +306,7 @@ const ARROWS = Array.from({ length: 4 }, () => { const b = document.createElemen
 function arrows(w) {
   const p = w.player, a = G.camYaw, on = [];
   if (w.state === 'live' && !p.body.limp) for (const d of w.defenders) {
-    if (d.body.limp || !(d.hunting || (w.ahead(d) < -0.5 && (d.st === 'dive' || d.st === 'wrap' || d.st === 'commit')))) continue;
+    if (d.body.limp || w.grips.some((g) => g.d === d) || !(d.hunting || (w.ahead(d) < -0.5 && (d.st === 'dive' || d.st === 'wrap' || d.st === 'commit')))) continue;
     const dx = d.x - p.x, dz = d.z - p.z, r = Math.hypot(dx, dz); if (r > 17) continue;
     on.push({ d, r, th: Math.atan2(dx * Math.cos(a) + dz * Math.sin(a), -(dx * Math.sin(a) - dz * Math.cos(a))) });
   }
@@ -310,6 +331,9 @@ function hud(w) {
   set('pw', Math.round(w.power * 50), (v) => { $('pow').style.width = v * 2 + '%'; }); set('tk', w.power >= 1, (v) => (document.querySelector('.tk').hidden = !v));
   // facing away from the end zone, a pointer to it
   const lost = w.state === 'live' && !p.body.limp && Math.cos(G.camYaw) < (S.bk ? 0.72 : 0.6); set('bk', lost, (v) => ($('back').hidden = !v)); if (lost) set('bt', Math.round(-G.camYaw * 180 / Math.PI), (v) => ($('back').firstElementChild.style.transform = `rotate(${v}deg)`));
+  // somebody has hold of him: the buttons turn into one big one
+  const held = w.state === 'live' && !p.body.limp && w.grips.length > 0, k = held ? Math.max(...w.grips.map((g) => g.d.loose || 0)) : 0;
+  set('held', held, (v) => { $('pad').classList.toggle('grab', v); document.querySelector('.md em').textContent = v ? 'Break free!' : 'Stiff arm'; }); set('loose', Math.round(k * 20), (v) => $('pad').style.setProperty('--k', v * 5 + '%'));
   arrows(w);
   for (const k in w.injuries) set(k, grade(w.injuries[k]), (v) => $('b-' + k).setAttribute('class', 'g' + v));
   set('arm', w.canStiff(-1) || w.canStiff(1), (v) => document.querySelector('.md').classList.toggle('no', !v));
@@ -317,13 +341,22 @@ function hud(w) {
 
 // ------------------------------------------------------------------ loop
 let last = performance.now(), slowFrames = 0, seen = last, gap = 16, odd = 0;
+const NOTED = new Set(['tackled', 'td', 'truck', 'stiffed', 'swept', 'shovedOff', 'grab', 'nick', 'injury', 'snap', 'call']); // worth having beside a slow moment
+const stat = { mode: 'menu', calls: 0, tris: 0, scale: 1, men: 0 };
+function where() { // which stretch of the report this frame belongs to
+  const B = G.bench, li = G.li + 1; if (B) return B.t < 1 ? 'Test warm-up' : `Test ${G.runs}: L${li} ${view.grade}`;
+  return G.mode === 'play' ? `L${li} ${view.grade}` : G.mode === 'replay' ? `L${li} ${view.grade} replay` : 'Menus';
+}
 function frame(now) {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); perf.beat(now);
   gap += (Math.min(50, now - seen) - gap) * 0.05; seen = now; if (gap < 10.5 && (odd ^= 1)) return; // on a fast screen a steady 60 looks better than an uneven 100
-  const real = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden || G.manual) return;
-  tick(real);
+  const dt = now - last, real = Math.min(0.05, dt / 1000); last = now; if (document.hidden || G.manual) return perf.skip();
+  const t = performance.now(); tick(real);
+  const I = view.r.info.render, w = G.world; stat.mode = G.mode === 'play' || G.mode === 'replay' ? G.mode : 'menu'; stat.calls = I.calls; stat.tris = I.triangles; stat.scale = view.ratio; stat.men = 0; for (const d of w.defenders) if (!d.body.limp) stat.men++;
+  perf.scene(where()); perf.frame(dt, performance.now() - t, G.simMs, stat); if (perf.line !== G.line) $('perf').textContent = save.meter ? G.line = perf.line : ''; $('perf').hidden = !save.meter || stat.mode === 'menu';
+  if (G.bench && G.mode === 'play' && (G.bench.t += Math.min(1, dt / 1000)) > LEG + 1) return leg(); // real seconds, however slow the phone
   // drop resolution a notch if the device can't keep up
-  if (real > 0.0195 && G.mode === 'play') { if (++slowFrames > 70) { view.ease(); slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 0.5);
+  if (real > 0.0195 && G.mode === 'play' && !G.bench) { if (++slowFrames > 70) { if (view.ease()) perf.mark('graphics eased', Math.round(view.ratio * 100) / 100); slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 0.5);
 }
 function tick(real) {
   const w = G.world; let meta = { real, n: 1 + w.defenders.length, kinds: G.kinds, held: w.ball.held, hand: w.player.hand, power: w.player.move === 'truck' ? 1 : w.power >= 1 ? 0.45 : 0, injuries: Object.fromEntries(Object.keys(w.injuries).map((k) => [k, grade(w.injuries[k])])) }, cam = chase, fx = real;
@@ -333,22 +366,24 @@ function tick(real) {
     const pace = G.hold ? 0 : G.scale; G.acc += real * pace; fx = real * pace; let inp = input.enabled && G.mode === 'play' ? (G.bot ? G.bot(w) : input.read()) : { steer: 0 };
     if (G.go) { inp.go = true; G.go = false; }
     if (G.mode === 'play' && w.state === 'ready' && G.intro < 1) G.intro = Math.min(1, G.intro + real / 2.6);
-    while (G.acc >= DT) {
+    const began = performance.now(); while (G.acc >= DT) {
       G.acc -= DT; w.step(inp); inp.act = null; inp.go = false;
       if (w.state !== 'ready' && ++G.tick % 2 === 0 && G.mode === 'play') G.tape.push(w);
       if (w.player.move === 'slide' && G.tick % 6 === 0 && G.mode === 'play' && !G.blind) view.burst(w.player.x, 0.06, w.player.z - 0.6, { n: 7, v: 2.6, r: 0.02, cols: w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a], life: 0.5, up: 1.4 });
-      for (const e of w.events) { if (e.type === 'tackled') G.hitCount = G.tape.count; if (G.mode === 'play') handle(e, w); } w.events.length = 0;
+      for (const e of w.events) { if (e.type === 'tackled') G.hitCount = G.tape.count; if (NOTED.has(e.type)) perf.mark(e.type); if (G.mode === 'play') handle(e, w); } w.events.length = 0;
     }
+    G.simMs = performance.now() - began;
     capture(w, G.snap, DT - G.acc);
     meta.threats = w.state === 'ready' && G.mode === 'play' && G.intro < 1 ? w.defenders.map((d, i) => ({ i: i + 1, x: d.x, z: d.z, low: d.T.low, u: 0 })) : G.mode === 'play' && w.state === 'live' && !w.player.body.limp ? w.defenders.flatMap((d, i) => ((d.st === 'commit' || d.st === 'dive' || d.st === 'wrap') && !d.judged ? [{ i: i + 1, x: d.x, z: d.z, low: d.T.low, u: d.commitT }] : [])) : [];
     if (G.pend && (G.pend.t -= real) <= 0) { const f = G.pend.f; G.pend = null; f(); }
     if (G.mode === 'play') hud(w);
+    if (G.mode === 'play' && w.state === 'live' && w.grips.length && !w.player.body.limp && (G.strain -= real) <= 0) { G.strain = 0.2; feel('strain', 1 - w.player.balance); } // you can feel him pulling you down
   } else if (G.mode === 'replay') {
     const R = G.rep; fx = R.step(real); if (fx === null) { endReplay(); fx = 0; } else {
       if (R.cut) { view.fxClear(); if (!G.clip) $('angle').textContent = R.name; }
       Object.assign(meta, R.tape.read(R.t, G.snap)); cam = R.camera;
       view.mk.count = Math.min(view.mkN, R.td || R.t >= R.hit ? view.mkI : G.marked); // the hole he made is not there until he makes it
-      if (!R.thump && !R.td && R.t >= R.hit) { R.thump = true; snd.hit(8); view.shake = 0.12; const s = G.snap, i = J.CHEST * 3; view.pow(s[i], s[i + 1], s[i + 2], 0.6); view.blood(s[i], s[i + 1], s[i + 2], 34, 5); view.teeth(s[i], s[i + 1] + 0.35, s[i + 2], 8); snd.squelch(); }
+      if (!R.thump && !R.td && R.t >= R.hit) { R.thump = true; snd.hit(8); feel('slam', 0.4); view.shake = 0.12; const s = G.snap, i = J.CHEST * 3; view.pow(s[i], s[i + 1], s[i + 2], 0.6); view.blood(s[i], s[i + 1], s[i + 2], 34, 5); view.teeth(s[i], s[i + 1] + 0.35, s[i + 2], 8); snd.squelch(); }
     }
   } else fx = 0;
   if (G.mode === 'title') cam = G.screen === 'locker' ? lockerCam : titleCam;
@@ -358,11 +393,11 @@ function tick(real) {
   view.focus = Math.max(0, (view.focus || 0) - real * (G.slow > 0 ? 0.5 : 3));
   G.hype = Math.max(0, (G.hype || 0) - real * 0.5); const base = G.mode === 'title' ? 0.12 : w.state === 'td' ? 1 : 0.15 + 0.35 * w.yards / 100 + 0.35 * G.hype; view.uHype.value = lerp(view.uHype.value, base, Math.min(1, real * 4)); snd.hype(base); snd.rain(view.look?.weather === 'rain' && G.mode !== 'paused' ? 1 : 0); snd.wind(G.mode === 'play' && w.state === 'live' && !w.player.body.limp ? clamp((Math.hypot(w.player.vx, w.player.vz) - 4) / 6, 0, 1) : 0);
   if (G.blind) { G.cut = true; return; }
-  view.frame(G.snap, meta, G.mode === 'paused' ? 0 : Math.max(fx, 0.0001), cam);
+  perf.gpuBegin(); view.frame(G.snap, meta, G.mode === 'paused' ? 0 : Math.max(fx, 0.0001), cam); perf.gpuEnd();
   if (G.clip && G.mode === 'replay') G.clip.frame();
 }
 // Test hooks: `manual` stops the clock, `blind` skips drawing, `cam` replaces the camera. See tools/play.cjs.
-G.view = view; G.input = input; G.tickOnce = tick; G.startLevel = startLevel; G.startWave = startWave; G.save = save;
+G.view = view; G.input = input; G.perf = perf; G.hap = hap; G.runTest = runTest; G.tickOnce = tick; G.startLevel = startLevel; G.startWave = startWave; G.save = save;
 // The phone took the graphics chip back and has now returned it: rebuild what lived there.
 $('view').addEventListener('webglcontextrestored', () => { view.quality = save.gfx; view.setScene(G.world.level.look, G.world, G.world.level.venue, G.fans); });
-toTitle(); requestAnimationFrame(frame);
+G.simMs = 0; toTitle(); perf.mark('ready', Math.round(performance.now())); requestAnimationFrame(frame);

@@ -31,6 +31,7 @@ import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Map;
 
@@ -41,10 +42,13 @@ public class MainActivity extends Activity {
     private static final Map<String, String> TYPES = Map.of(
             "html", "text/html", "js", "text/javascript", "css", "text/css", "woff2", "font/woff2", "txt", "text/plain");
     private WebView web;
+    private Motor motor;
+    private Meter meter;
     private long lastCrash = -180_000;
     private int quickCrashes;
 
     @Override
+    @SuppressWarnings("deprecation")
     @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -57,6 +61,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
+        motor = new Motor(this);
+        meter = new Meter(this, getWindowManager().getDefaultDisplay());
         start();
     }
 
@@ -86,7 +92,8 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * What the game may ask of the phone: put a replay clip in the gallery, and offer it to other apps.
+     * What the game may ask of the phone: put a replay clip in the gallery, save a performance report, offer either
+     * to other apps, work the vibration motor, and say how hard it is working.
      * Only the game's own files ever run in this WebView, so nobody else can call it.
      */
     private class Phone {
@@ -132,10 +139,39 @@ public class MainActivity extends Activity {
             } catch (IOException | RuntimeException e) { drop(); return false; }
         }
 
-        @JavascriptInterface public synchronized void share() {
-            if (clip == null || !saved) return;
-            Intent i = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, clip).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            runOnUiThread(() -> startActivity(Intent.createChooser(i, getString(R.string.share_clip))));
+        @JavascriptInterface public synchronized void share() { if (clip != null && saved) offer(clip, type, R.string.share_clip); }
+
+        private void offer(Uri what, String kind, int title) {
+            Intent i = new Intent(Intent.ACTION_SEND).setType(kind).putExtra(Intent.EXTRA_STREAM, what).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            runOnUiThread(() -> startActivity(Intent.createChooser(i, getString(title))));
+        }
+
+        @JavascriptInterface public void buzz(String ms, String strength) { motor.play(ms, strength); }
+
+        @JavascriptInterface public String about() { return meter.about(motor); }
+
+        @JavascriptInterface public String vitals() { return meter.latest(); }
+
+        /** Puts a text file in Downloads/GridBlocked and offers it to other apps. */
+        @JavascriptInterface public synchronized boolean report(String name, String text) {
+            if (!clips()) return false;
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name.replaceAll("[^A-Za-z0-9 ._-]", ""));
+            v.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/GridBlocked");
+            Uri u = null;
+            try {
+                u = getContentResolver().insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+                try (OutputStream o = u == null ? null : getContentResolver().openOutputStream(u)) {
+                    if (o == null) return false;
+                    o.write(text.getBytes(StandardCharsets.UTF_8));
+                }
+                offer(u, "text/plain", R.string.share_report);
+                return true;
+            } catch (IOException | RuntimeException e) {
+                if (u != null) try { getContentResolver().delete(u, null, null); } catch (RuntimeException ignored) { /* nothing more to do */ }
+                return false;
+            }
         }
 
         // Something went wrong part way: leave nothing half-written behind.
@@ -213,7 +249,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
-    @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); hideBars(); }
-    @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
+    @Override protected void onPause() { super.onPause(); meter.run(false); motor.play("", ""); if (web != null) web.onPause(); }
+    @Override protected void onResume() { super.onResume(); meter.run(true); if (web != null) web.onResume(); hideBars(); }
+    @Override protected void onDestroy() { meter.close(); if (web != null) web.destroy(); super.onDestroy(); }
 }

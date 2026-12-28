@@ -38,7 +38,10 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 #setBody button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}
 #setBody button i{font-style:normal;background:#cfc6ea;border-radius:10px;padding:2px 12px}
 #setBody button[aria-pressed=true] i{background:var(--sea)}
-#setBody p{grid-column:1/-1;margin:4px 0 0}
+#setBody p{grid-column:1/-1;margin:4px 0 0}#setBody h3{grid-column:1/-1;margin:14px 0 0;font:400 24px/1.1 "Lilita One",sans-serif;color:var(--sun)}
+#perf{position:fixed;left:50%;bottom:2px;transform:translateX(-50%);z-index:9;pointer-events:none;white-space:nowrap;font:900 12px/1 Nunito,sans-serif;font-variant-numeric:tabular-nums;color:#fff;background:rgba(26,20,51,.72);padding:4px 9px;border-radius:7px}
+#result table{border-collapse:collapse;font-weight:900}#result th{font-size:14px;padding:4px 12px;text-align:right;color:var(--sun)}#result td{padding:5px 12px;text-align:right}#result td:first-child{text-align:left}
+.test #pad,.test #ready,.test #tr,.test #again2{display:none!important}
 #title .pair{display:flex;gap:10px;width:min(250px,64vw)}#title .pair button{width:auto;flex:1;padding:6px 4px;font-size:17px;white-space:nowrap}
 #fresh{font:900 13px/1 Nunito,sans-serif;background:var(--rose);color:#fff;border-radius:8px;padding:3px 8px;margin-left:10px;vertical-align:3px}
 #paused,#result,#clip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(26,20,51,.62);color:#fff;text-align:center}
@@ -133,6 +136,9 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 #feed{margin-top:86px}
 #ready{bottom:calc(var(--b) + 92px)}
 }
+/* somebody has hold of you: one big button to hammer, filling up as his grip goes */
+#pad.grab .sp,#pad.grab .up,#pad.grab .sb{display:none}
+#pad.grab .md{left:0;right:auto;width:100%;border-radius:26px;opacity:1;background:linear-gradient(90deg,var(--hot) var(--k,0%),var(--sun) var(--k,0%));animation:beat .42s infinite;filter:none}#pad.grab .md em{font:400 25px/1 "Lilita One",sans-serif}#pad.grab .md svg{display:none}#pad.grab .md:active{transform:scale(.96);animation:none}
 /* tilt: the whole screen takes swipes, so only what cannot be swiped is a button */
 .tilting #pad .sp,.tilting #pad .up,.tilting #pad .lf,.tilting #pad .rt,.tilting #pad .dn{display:none}
 @media(orientation:landscape){.tilting #pad{height:76px}.tilting #pad .sb{left:82px;top:0;height:76px}.tilting #pad .tk{top:-78px}}
@@ -143,4 +149,4 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
   #result .row{width:100%;max-width:340px}#result .row .go{flex:1 1 100%}#result .row button{flex:1}
 }
 @media(max-height:460px){#result{gap:9px}#result .meds .med{width:32px;height:32px}#result h2{font-size:38px}#result .big{font-size:36px}#result .go{min-height:50px;font-size:24px}#grid button{min-height:112px}#grid b{font-size:32px}#title{gap:8px}#title button{min-height:44px;padding:4px 20px;font-size:18px}#title .go{font-size:26px;min-height:54px}h1{margin-bottom:4px}}
-@media(prefers-reduced-motion:reduce){.pop,#ready span,#pad .tk,#medic .g2,#arrows .now svg{animation-name:none}#wipe.on{animation:none}}
+@media(prefers-reduced-motion:reduce){.pop,#ready span,#pad .tk,#pad.grab .md,#medic .g2,#arrows .now svg{animation-name:none}#wipe.on{animation:none}}
