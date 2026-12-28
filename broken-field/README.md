@@ -13,12 +13,12 @@ flatten you. Ten levels of three drives each; four downs per level.
 | | Tilt (either way up) | Upright, one thumb | Sideways, two thumbs | Keys |
 |---|---|---|---|---|
 | Steer | tip the phone | drag anywhere | drag on the left side | A / D |
-| Turn round | keep it tipped hard over | hold your thumb hard over, or pull down | hold the stick hard over, or pull it down | S |
+| Turn, as far as you like | keep it tipped | keep your thumb over, or pull down to run back | keep the stick over, or pull it down to run back | hold A / D, or S to run back |
 | Sprint | hold a thumb anywhere | push up and hold | push the stick up | W |
-| Juke | swipe left or right | flick left or right | arrow buttons | Q / E |
+| Juke: one of five moves, picked at random | swipe left or right | flick left or right | arrow buttons | Q / E |
 | Hurdle | swipe up | flick up | up button | Space |
 | Slide | swipe down | flick down | down button | C |
-| Spin | swipe left or right and curve up, like a hook | the same, or tap | circling-arrow button | R |
+| Spin free when grabbed | swipe left or right | flick left or right, or tap | arrow or circling-arrow buttons | Q / E / R |
 | Stiff arm | button | button | hand button | F |
 | Showboat | hold the star | hold the star | hold the star | V |
 | Truck (when the meter is full) | yellow button | yellow button | yellow button | T |
@@ -46,7 +46,7 @@ wrapper that copies the game into the app and runs it full screen, offline.
   - `src/sky.js` – scatters sunlight through the air; lights the sky, the haze and the reflections.
   - `src/materials.js` – the shared surfaces. `src/post.js` – motion blur, glow, light shafts, colour grade.
   - `src/looks.js` – every colour and lighting setting, one block per setting.
-- `src/input.js` – touch, tilt and keyboard. `src/gesture.js` – tells flicks from drags and curves. `src/main.js` – menus, HUD, camera, replays.
+- `src/input.js` – touch, tilt and keyboard. `src/gesture.js` – tells flicks from drags. `src/main.js` – menus, HUD, camera, replays.
 
 To change a level, edit its pattern lists in `src/levels.js`, then run `npm run balance`.
 

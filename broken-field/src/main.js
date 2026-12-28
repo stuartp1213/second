@@ -60,12 +60,12 @@ function tip(id) {
     juke: ['Drag left or right on the left side to steer. When a ring lights up under a defender, juke.', 'Steer with A and D. When a ring lights up under a defender, juke with Q or E.', 'Drag your thumb anywhere to steer. When a ring lights up under a defender, flick left or right to juke.', 'Tip the phone to steer. When a ring lights up under a defender, swipe left or right to juke.'],
     sprint: ['Beaten defenders get up and chase. Arrows show how close they are. Push the stick up to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold W to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Push your thumb up and hold to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold a thumb anywhere to sprint clear.'],
     showboat: ['Hold the star to showboat for points. Milk it and the pack will run you down, and the points are gone.', 'Hold V to showboat for points. Milk it and the pack will run you down, and the points are gone.'],
-    turn: ['Boxed in? Hold the stick hard over and he keeps turning, right round if you like. Let go to straighten up.', 'Boxed in? Press S to turn round and run back. Press it again to turn upfield.', 'Boxed in? Hold your thumb hard over and he keeps turning, right round if you like. Let go to straighten up.', 'Boxed in? Keep the phone tipped hard over and he keeps turning, right round if you like. Level it to straighten up.'],
+    turn: ['Boxed in? Keep the stick over and he keeps turning, as far round as you like. Let go and he runs straight on from there.', 'Boxed in? Keep A or D held and he keeps turning, as far round as you like. Let go and he runs straight on from there. S runs him back toward you.', 'Boxed in? Keep your thumb over and he keeps turning, as far round as you like. Let go and he runs straight on from there.', 'Boxed in? Keep the phone tipped and he keeps turning, as far round as you like. Level it and he runs straight on from there.'],
     wind: ['Every move costs stamina, and so does sprinting. Run out and all you can do is run.'],
     jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.', 'Flick up to clear hurdles. Clip one and you will trip.', 'Swipe up to clear hurdles. Clip one and you will trip.'],
     dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.', 'Blue rings and blue helmets dive low. Flick up to hurdle them.', 'Blue rings and blue helmets dive low. Swipe up to hurdle them.'],
     zone: ['Run over the glowing strips for a bigger multiplier.'],
-    spin: ['Linemen stay on their feet and grab. Spin slips and breaks tackles.', 'Linemen stay on their feet and grab. Spin with R to break tackles.', 'Linemen stay on their feet and grab. Tap to spin out of tackles.', 'Linemen stay on their feet and grab. Swipe across and curve up, like a hook, to spin out of tackles.'],
+    spin: ['Linemen stay on their feet and grab. Juke while you are held and you spin free.', 'Linemen stay on their feet and grab. Juke while you are held and you spin free.', 'Linemen stay on their feet and grab. If one gets hold of you, flick left or right to spin free.', 'Linemen stay on their feet and grab. If one gets hold of you, swipe left or right to spin free.'],
     slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
     truck: ['Beating defenders fills the truck meter. When it is full, run someone over.', 'Beating defenders fills the truck meter. When it is full, press T and run someone over.'],
     walls: ['Walls do not move. Find the gap, and let defenders find the wall.'],
@@ -88,7 +88,7 @@ input.onGo = () => {
 function pop(text, pts, cls = '') { view.screen(text.replace(/!$/, '').toUpperCase(), pts ? '+' + pts : ''); const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = text; if (pts) { const s = document.createElement('small'); s.textContent = '+' + pts; e.append(s); } const box = $('pops'); if (!cls.includes('huge')) for (const o of [...box.children]) if (!o.classList.contains('bad')) o.remove(); if (cls.includes('bad')) e.style.top = '38%'; box.append(e); setTimeout(() => e.remove(), cls.includes('huge') ? 2200 : 1100); }
 // Running list of tricks in the current combo.
 function feed(name, pts) { const e = document.createElement('div'); e.innerHTML = `<span>${name}</span><b>${pts}</b>`; const f = $('feed'); f.append(e); while (f.children.length > 5) f.firstChild.remove(); }
-const HOW = { left: 'Juked!', right: 'Juked!', spin: 'Spun out!', jump: 'Hurdled!', slide: 'Slid under!' };
+const HOW = { cut: 'Juked!', hop: 'Jump cut!', fake: 'Sold the fake!', cross: 'Crossed over!', spin: 'Spun out!', jump: 'Hurdled!', slide: 'Slid under!' };
 function handle(e, w) {
   const p = w.player, dirt = w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a];
   switch (e.type) {
@@ -99,7 +99,7 @@ function handle(e, w) {
     case 'winded': snd.puff(); pop('Out of breath', 0, 'bad'); buzz(20); break;
     case 'commit': if (e.d.rear) buzz([10, 30, 10]); break;
     case 'land': snd.step(true); view.burst(p.x, 0.05, p.z, { n: 14, v: 2, cols: dirt, r: 0.018 }); break;
-    case 'evade': snd.ding(w.combo); snd.cheer(); pop(e.rear ? 'Shaken off!' : HOW[e.how] || (e.close ? 'Too close!' : 'Beaten!'), e.pts); feed({ left: 'Juke', right: 'Juke', spin: 'Spin', jump: 'Hurdle', slide: 'Slide' }[e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
+    case 'evade': snd.ding(w.combo); snd.cheer(); pop(e.rear ? 'Shaken off!' : HOW[e.style || e.how] || (e.close ? 'Too close!' : 'Beaten!'), e.pts); feed({ cut: 'Juke', hop: 'Jump cut', fake: 'Fake', cross: 'Crossover', spin: 'Spin', jump: 'Hurdle', slide: 'Slide' }[e.style || e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
     case 'stiffed': snd.hit(6); snd.ding(w.combo); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.12; buzz(40); pop('Stiff arm!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 7, 3.5); view.teeth(x, y, z, 5); } feed('Stiff arm', e.pts); G.scale = 0.35; G.slow = 0.25; G.hype = 1; break;
     case 'swept': { const [x, y, z] = e.d.at(J.KNL); snd.hit(7); snd.ding(w.combo); view.pow(x, y + 0.2, z, 0.7); view.shake = 0.16; buzz(45); pop('Swept!', e.pts); feed('Slide tackle', e.pts); view.blood(x, y, z, 12, 4); view.teeth(e.d.x, 1.4, e.d.z, 4); G.scale = 0.3; G.slow = 0.35; G.hype = 1; break; }
     case 'truck': snd.hit(10); view.pow(e.d.x, 1.1, e.d.z, 1.3); view.shake = 0.3; buzz([30, 20, 50]); pop('Flattened!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 30, 6); view.teeth(x, y, z, 9); snd.squelch(); } feed('Truck', e.pts); G.scale = 0.25; G.slow = 0.35; G.hype = 1; view.burst(e.d.x, 1, e.d.z, { n: 14, v: 5, cols: [0xffd21f, 0xffffff, 0xff5a2c] }); break;
@@ -166,15 +166,15 @@ function levelGrid() {
   for (const b of $('grid').children) b.onclick = () => tapGo(() => startLevel(+b.dataset.l));
 }
 $('howBody').innerHTML = [
-  ['One thumb', 'Hold the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. Tap to spin, or flick across and curve up like a hook. The rest are buttons along the bottom.', ''],
-  ['Tilt', 'Turn it on in Settings. Tip the phone to steer and hold a thumb anywhere to sprint. Swipe left or right to juke, up to hurdle, down to slide. Swipe across and curve up, like a hook, to spin that way.', ''],
+  ['One thumb', 'Hold the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. A tap spins. The rest are buttons along the bottom.', ''],
+  ['Tilt', 'Turn it on in Settings. Tip the phone to steer and hold a thumb anywhere to sprint. Swipe left or right to juke, up to hurdle, down to slide.', ''],
   ['Two thumbs', 'Hold the phone sideways. Steer and sprint with the left, and use the buttons on the right.', 'A D steer, W sprints'],
   ['Sprint', 'The faster you go, the harder it is to change direction. Ease off before you cut.', ''],
   ['Stamina', 'Sprinting and every move but the truck use it up. Empty it and you must get your breath back before you can do either.', ''],
   ['The chase', 'Beaten defenders get up and come after you. A steady run just holds them off. Arrows point at them and grow as they close in. When one flashes, he is about to dive: juke, spin or sprint.', ''],
-  ['Turn round', 'Hold the steering hard over and he keeps turning, right round if you like. Let go and he straightens up, upfield or back. Pulling the stick down turns him too.', 'S'],
-  ['Juke', 'A hard cut to one side. Wait for the ring under a defender, then go.', 'Q or E'],
-  ['Spin', 'Slides off tacklers and tears you out of a grab. You roll the way you are heading.', 'R'],
+  ['Steering', 'A quick lean is a swerve. Hold it and he keeps turning, as far round as you like. Let go and he runs straight on, whichever way that is. The pointer at the top shows the end zone when you are facing away from it. Pull the stick down to run back toward you.', 'A D, S'],
+  ['Juke', 'Gets him to one side in a hurry. He picks the move himself: a cut, a jump cut, a shoulder fake, a crossover or a spin. They all work equally well. Wait for the ring under a defender, then go.', 'Q or E'],
+  ['Spin', 'Tears you out of a grab. Juke while someone has hold of you and this is always what you get.', 'R'],
   ['Hurdle', 'Over obstacles, and over blue-helmet divers.', 'Space'],
   ['Slide', 'Goes under high tacklers and hurdles, and takes the legs from anyone standing. Blue helmets are already down there waiting.', 'C'],
   ['Stiff arm', 'Shoves off one upright defender. Useless against divers, risky on linemen.', 'F'],
@@ -208,8 +208,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const chase = (v, dt) => {
   const w = G.world, p = w.player, s = G.snap, x = s[J.PELVIS * 3], y = s[J.PELVIS * 3 + 1], z = s[J.PELVIS * 3 + 2], ease = (r) => (G.cut ? 1 : 1 - Math.exp(-r * dt)), down = p.body.limp, still = calm.matches, P = v.portrait;
   const sp = Math.hypot(p.vx, p.vz); G.rush = lerp(G.rush || 0, down || w.state !== 'live' ? 0 : p.move === 'truck' ? 1.15 : clamp((sp - 5.4) / 4, 0, 1), ease(3.5));
-  G.wheel = lerp(G.cut ? 0 : G.wheel || 0, p.wheel ? 1 : 0, ease(p.wheel ? 9 : 3)); const want = lerp(p.base + (p.yaw - p.base) * 0.6, p.yaw + 0.25 * p.wheel, G.wheel); // looks into a turn
-  G.camYaw = G.cut ? want : lerp(G.camYaw, want, ease(p.wheel || Math.abs(want - G.camYaw) > 0.9 ? 6.5 : 3.5));
+  const swing = Math.sin(p.yaw - p.view), want = p.view + 0.55 * swing; G.camYaw = G.cut ? want : lerp(G.camYaw, want, ease(5)); // looks into a turn
   const R = G.rush, a = G.camYaw, D = P ? lerp(5.6, 4.7, R) : lerp(3.9, 2.9, R), H = P ? lerp(2.9, 2.3, R) : down ? 1.9 : lerp(2.1, 1.62, R), aim = P ? -0.5 : 1.3, fov = P ? lerp(70, 82, R) : lerp(60, still ? 66 : 80, R);
   if (w.state === 'ready' && G.intro < 1) { // fly back over the field so you can read the defence
     const u = 1 - (1 - G.intro) ** 2.2, e = u * u * (3 - 2 * u); G.sx = x; G.sz = z;
@@ -220,7 +219,7 @@ const chase = (v, dt) => {
     const beat = still || p.y > 0.02 || p.move === 'slide' || down ? 0 : Math.cos(2 * p.phase) * (0.012 + 0.03 * R); // the camera takes each footfall too
     v.camPos.set(G.sx * 0.95 - Math.sin(a) * D, lerp(v.camPos.y, H + (y - 0.95) * 0.25 - beat, ease(14)), G.sz + Math.cos(a) * D);
     v.camAt.set(G.sx + Math.sin(a) * 10, aim, G.sz - Math.cos(a) * 10); v.fov = fov;
-    v.roll = still ? 0 : lerp(v.roll || 0, (p.wheel ? -0.07 * p.wheel : -0.09 * (p.yaw - p.base)) - 0.006 * p.lat + 0.006 * R * Math.sin(p.phase), ease(7));
+    v.roll = still ? 0 : lerp(v.roll || 0, -0.075 * swing - 0.015 * p.viewV - 0.006 * p.lat + 0.006 * R * Math.sin(p.phase), ease(7));
   }
   v.rush = still || down ? 0 : R; v.seeThroughFrom = D * 0.72;
   G.cut = false;
@@ -258,7 +257,8 @@ function hud(w) {
   const y = w.state === 'td' ? 100 : Math.round(w.yards * 2) / 2; set('y', y, (v) => { $('prog').style.width = $('runner').style.left = v + '%'; $('where').textContent = v >= 100 ? 'Touchdown' : `${Math.ceil(100 - v)} to go`; });
   set('st', Math.round(p.stamina * 50), (v) => ($('stam').style.width = v * 2 + '%')); set('g', !!p.gassed, (v) => { $('stam').parentElement.classList.toggle('gas', v); $('pad').classList.toggle('tired', v); });
   set('pw', Math.round(w.power * 50), (v) => { $('pow').style.width = v * 2 + '%'; }); set('tk', w.power >= 1, (v) => (document.querySelector('.tk').hidden = !v));
-  set('bk', p.face < 0 && w.state === 'live', (v) => { const b = $('back'); b.hidden = !v; b.textContent = touchy() ? 'Running back' : 'Running back. Press S to turn upfield'; });
+  // facing away from the end zone, a pointer to it
+  const lost = w.state === 'live' && !p.body.limp && Math.cos(G.camYaw) < (S.bk ? 0.72 : 0.6); set('bk', lost, (v) => ($('back').hidden = !v)); if (lost) set('bt', Math.round(-G.camYaw * 180 / Math.PI), (v) => ($('back').firstElementChild.style.transform = `rotate(${v}deg)`));
   arrows(w);
   for (const k in w.injuries) set(k, grade(w.injuries[k]), (v) => $('b-' + k).setAttribute('class', 'g' + v));
   set('arm', w.canStiff(-1) || w.canStiff(1), (v) => document.querySelector('.md').classList.toggle('no', !v));

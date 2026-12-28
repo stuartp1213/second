@@ -13,7 +13,7 @@ export const B = { HEAD: 0, CHEST: 1, HIPS: 2, UAL: 3, UAR: 4, FAL: 5, FAR: 6, T
 export const BONES = 13;
 // Which way limbs hang in the rest pose, for the right-hand side.
 const ARM = 35 * PI / 180, LEG = 6 * PI / 180;
-export const REST = { arm: [sin(ARM), -cos(ARM)], leg: [sin(LEG), -cos(LEG)], chest: [0, 0.42, 0], head: [0, 0.71, 0], shoulder: [0.21, 0.42], hip: [0.1, -0.04], uarm: 0.29, farm: 0.27, thigh: 0.44, shin: 0.42, ankle: 0.09 };
+export const REST = { arm: [sin(ARM), -cos(ARM)], leg: [sin(LEG), -cos(LEG)], chest: [0, 0.48, 0], head: [0, 0.71, 0], shoulder: [0.215, 0.48], hip: [0.1, -0.04], uarm: 0.32, farm: 0.285, thigh: 0.44, shin: 0.42, ankle: 0.09 };
 const S = REST.shoulder, H = REST.hip, aD = REST.arm, lD = REST.leg;
 const arm = (t, z = 0, o = 0) => [S[0] + aD[0] * t - aD[1] * o, S[1] + aD[1] * t + aD[0] * o, z]; // t along, o outward
 const leg = (t, z = 0, o = 0) => [H[0] + lD[0] * t - lD[1] * o, H[1] + lD[1] * t + lD[0] * o, z];
@@ -28,56 +28,64 @@ const brick = (x, y, z, c, hx, hy, hz, r) => { const qx = abs(x - c[0]) - hx + r
 
 // Along-the-limb distances, and how thick things are there.
 const armT = (x, y) => (x - S[0]) * aD[0] + (y - S[1]) * aD[1], legT = (x, y) => (x - H[0]) * lD[0] + (y - H[1]) * lD[1];
-export const SLEEVE = 0.165, KNEE = 0.5, WRIST = 0.5; // where the sleeve, the pants and the bare forearm end
+export const SLEEVE = 0.15, KNEE = 0.5, WRIST = 0.545; // where the sleeve, the pants and the bare forearm end
 
-const A = { d1: arm(0.045, 0.004), u0: arm(0.03), u1: arm(0.27), bi: arm(0.17, -0.02), tr: arm(0.15, 0.024), e: arm(0.29), f0: arm(0.3), f1: arm(0.53), fb: arm(0.37, -0.004, 0.008), s0: arm(-0.02), s1: arm(SLEEVE) };
-const L = { t0: leg(0.03), t1: leg(0.42), q: leg(0.19, -0.036, 0.008), v: leg(0.33, -0.03, -0.016), hs: leg(0.2, 0.034), pad: leg(0.2, -0.072, 0.006), k: leg(0.44, -0.006), kp: leg(0.44, -0.034), c: leg(0.565, 0.027, 0.004), s0: leg(0.45), s1: leg(0.83, 0.006), cu: leg(KNEE) };
+const A = { d1: arm(0.045, 0.004), u0: arm(0.03), u1: arm(0.3), bi: arm(0.205, -0.026), tr: arm(0.18, 0.028, 0.006), e: arm(0.32), f0: arm(0.33), f1: arm(0.575), fb: arm(0.39, -0.006, 0.012), fx: arm(0.385, 0.016, -0.012), s0: arm(-0.02), s1: arm(SLEEVE) };
+const L = { t0: leg(0.03), t1: leg(0.42), q: leg(0.18, -0.04, 0.0), vo: leg(0.24, -0.016, 0.034), v: leg(0.335, -0.034, -0.026), hs: leg(0.2, 0.044, 0.016), hi: leg(0.22, 0.04, -0.024), pad: leg(0.19, -0.082, 0.004), k: leg(0.44, -0.006), kp: leg(0.44, -0.034), c: leg(0.555, 0.034, 0.02), ci: leg(0.575, 0.03, -0.018), sh: leg(0.6, -0.018, 0), s0: leg(0.45), s1: leg(0.83, 0.006), cu: leg(KNEE) };
 
 function armSolid(x, y, z, t) {
   let d = cone(x, y, z, A.u0, A.u1, 0.062, 0.046);
   d = smin(d, egg(x, y, z, A.d1, 0.08, 0.086, 0.078), 0.05);
-  d = smin(d, egg(x, y, z, A.bi, 0.044, 0.078, 0.042), 0.03);
-  d = smin(d, egg(x, y, z, A.tr, 0.042, 0.082, 0.042), 0.03);
-  d = smin(d, cone(x, y, z, A.f0, A.f1, 0.05, 0.031), 0.03);
-  d = smin(d, egg(x, y, z, A.fb, 0.05, 0.085, 0.05), 0.03);
+  d = smin(d, egg(x, y, z, A.bi, 0.047, 0.08, 0.047), 0.022);
+  d = smin(d, egg(x, y, z, A.tr, 0.046, 0.092, 0.044), 0.022);
+  d = smin(d, cone(x, y, z, A.f0, A.f1, 0.05, 0.033), 0.025);
+  d = smin(d, egg(x, y, z, A.fb, 0.046, 0.085, 0.046), 0.025);
+  d = smin(d, egg(x, y, z, A.fx, 0.04, 0.09, 0.04), 0.02);
   // a cut-off sleeve, stretched over the arm
-  let s = cone(x, y, z, A.s0, A.s1, 0.098, 0.079) + 0.0028 * sin(t * 120 + z * 46); s = smax(s, t - SLEEVE, 0.008);
+  let s = cone(x, y, z, A.s0, A.s1, 0.086, 0.07) + 0.002 * sin(t * 120 + z * 46); s = smax(s, t - SLEEVE, 0.008);
   return min(d, s);
 }
 function legSolid(x, y, z, t) {
-  let d = cone(x, y, z, L.t0, L.t1, 0.104, 0.06);
-  d = smin(d, egg(x, y, z, L.q, 0.078, 0.17, 0.07), 0.04);
-  d = smin(d, egg(x, y, z, L.v, 0.042, 0.075, 0.042), 0.03);
-  d = smin(d, egg(x, y, z, L.hs, 0.074, 0.16, 0.066), 0.04);
+  let d = cone(x, y, z, L.t0, L.t1, 0.094, 0.056);
+  d = smin(d, egg(x, y, z, L.q, 0.062, 0.18, 0.062), 0.03);
+  d = smin(d, egg(x, y, z, L.vo, 0.05, 0.16, 0.06), 0.022);
+  d = smin(d, egg(x, y, z, L.v, 0.04, 0.07, 0.042), 0.02);
+  d = smin(d, egg(x, y, z, L.hs, 0.05, 0.165, 0.055), 0.022);
+  d = smin(d, egg(x, y, z, L.hi, 0.048, 0.16, 0.056), 0.022);
   d = smin(d, egg(x, y, z, L.pad, 0.052, 0.09, 0.018), 0.012); // thigh pad under the pants
   d = smin(d, egg(x, y, z, L.k, 0.06, 0.068, 0.06), 0.03);
   d = smin(d, egg(x, y, z, L.kp, 0.043, 0.055, 0.032), 0.014);
   d = min(d, smax(cone(x, y, z, L.k, L.cu, 0.066, 0.061), t - KNEE, 0.006)); // hem
-  let s = cone(x, y, z, L.s0, L.s1, 0.056, 0.036);
-  s = smin(s, egg(x, y, z, L.c, 0.052, 0.105, 0.052), 0.035);
+  let s = cone(x, y, z, L.s0, L.s1, 0.057, 0.039);
+  s = smin(s, egg(x, y, z, L.c, 0.05, 0.11, 0.054), 0.026);
+  s = smin(s, egg(x, y, z, L.ci, 0.048, 0.105, 0.052), 0.022);
+  s = smin(s, egg(x, y, z, L.sh, 0.036, 0.13, 0.034), 0.02);
   return smin(d, s, 0.012);
 }
 function torso(x, y, z) {
   // hips and backside
-  let d = egg(x, y, z, [0, -0.005, 0.004], 0.158, 0.115, 0.118);
-  d = smin(d, egg(x, y, z, [0.078, -0.05, 0.06], 0.082, 0.092, 0.078), 0.045);
+  let d = egg(x, y, z, [0, 0.0, 0.0], 0.152, 0.12, 0.112);
+  d = smin(d, egg(x, y, z, [0.07, -0.05, 0.058], 0.079, 0.094, 0.082), 0.03);
   // jersey: tucked in, a little loose at the waist
-  const loose = 0.0045 * sin(y * 74 + 3 * sin(x * 17 + z * 11)) * smooth(0.27, 0.12, y) * smooth(0.03, 0.09, y);
-  d = smin(d, egg(x, y, z, [0, 0.13, 0.004], 0.152, 0.15, 0.113), 0.06) + loose;
-  d = smin(d, egg(x, y, z, [0, 0.27, 0], 0.176, 0.165, 0.128), 0.07);
-  // shoulder pads: breast and back plates, the yoke, and a cap over each shoulder
-  d = smin(d, egg(x, y, z, [0.075, 0.365, -0.07], 0.115, 0.112, 0.074), 0.04);
-  d = smin(d, egg(x, y, z, [0.08, 0.375, 0.064], 0.125, 0.12, 0.074), 0.04);
-  d = smin(d, cone(x, y, z, [0, 0.445, 0.004], [0.2, 0.43, 0.004], 0.092, 0.086), 0.04);
-  d = smin(d, egg(x, y, z, [0.243, 0.425, 0.002], 0.108, 0.082, 0.113), 0.028);
+  const loose = 0.0045 * sin(y * 74 + 3 * sin(x * 17 + z * 11)) * smooth(0.3, 0.13, y) * smooth(0.03, 0.09, y);
+  d = smin(d, egg(x, y, z, [0, 0.14, 0], 0.168, 0.17, 0.121), 0.05) + loose;
+  d = smin(d, egg(x, y, z, [0, 0.31, 0], 0.18, 0.18, 0.132), 0.07);
+  d = smin(d, egg(x, y, z, [0.125, 0.29, 0.04], 0.062, 0.15, 0.076), 0.05);              // the big muscles down the sides of the back
+  // shoulder pads: breast and back plates, the yoke sloping off the neck, and a wide cap over each shoulder
+  d = smin(d, egg(x, y, z, [0.078, 0.43, -0.075], 0.125, 0.122, 0.078), 0.035);
+  d = smin(d, egg(x, y, z, [0.085, 0.44, 0.066], 0.135, 0.132, 0.08), 0.035);
+  d = smin(d, cone(x, y, z, [0, 0.528, 0.006], [0.215, 0.492, 0.004], 0.094, 0.092), 0.035);
+  let cap = egg(x, y, z, [0.262, 0.478, 0.002], 0.132, 0.104, 0.132); cap = smax(cap, 0.432 + 0.3 * max(0, 0.3 - x) - y, 0.016); // cut off flat underneath, standing proud of the arm
+  d = smin(d, cap, 0.022);
   // open collar
-  return smax(d, 0.078 - hypot(x, z * 0.95 + 0.012) - max(0, 0.47 - y) * 2.2, 0.018);
+  return smax(d, 0.082 - hypot(x, z * 0.95 + 0.012) - max(0, 0.54 - y) * 2.2, 0.018);
 }
-const neck = (x, y, z) => min(cone(x, y, z, [0, 0.4, 0.014], [0, 0.7, 0], 0.077, 0.069), cone(x, y, z, [0, 0.53, 0.03], [0.12, 0.44, 0.03], 0.04, 0.03));
+const neck = (x, y, z) => min(cone(x, y, z, [0, 0.46, 0.014], [0, 0.7, 0], 0.08, 0.072), cone(x, y, z, [0, 0.59, 0.03], [0.12, 0.5, 0.03], 0.042, 0.03));
 const bodySolid = (x, y, z) => { x = abs(x); const ta = armT(x, y), tl = legT(x, y); let d = smin(torso(x, y, z), legSolid(x, y, z, tl), 0.035); d = smin(d, armSolid(x, y, z, ta), 0.022); return min(d, neck(x, y, z)); };
 
-const PALM = arm(0.575, -0.004), GRIP = arm(0.628, -0.026), KNUCK = arm(0.61, 0.002), CUFF0 = arm(WRIST - 0.005), CUFF1 = arm(0.545);
-const handSolid = (x, y, z) => { x = abs(x);
+const PALM = arm(0.575, -0.004), GRIP = arm(0.628, -0.026), KNUCK = arm(0.61, 0.002), CUFF0 = arm(0.495), CUFF1 = arm(0.545);
+const REACH = 0.045; // the hand was drawn on a shorter arm
+const handSolid = (x, y, z) => { x = abs(x) - aD[0] * REACH; y -= aD[1] * REACH;
   let d = smin(egg(x, y, z, PALM, 0.026, 0.05, 0.043), cone(x, y, z, CUFF0, CUFF1, 0.041, 0.034), 0.02);
   for (let i = 0; i < 4; i++) { const w = (i - 1.5) * 0.0205; d = smin(d, cone(x, y, z, arm(0.607, w - 0.002, 0.004), arm(0.648 - abs(i - 1.3) * 0.006, w - 0.004, -0.008), 0.0125, 0.0115), 0.007); d = smin(d, cone(x, y, z, arm(0.648 - abs(i - 1.3) * 0.006, w - 0.004, -0.008), arm(0.655 - abs(i - 1.3) * 0.006, w - 0.004, -0.034), 0.0115, 0.0105), 0.005); } // fingers half curled
   d = smin(d, cone(x, y, z, arm(0.565, -0.036, -0.006), arm(0.607, -0.062, -0.022), 0.0145, 0.0125), 0.012);
@@ -85,7 +93,7 @@ const handSolid = (x, y, z) => { x = abs(x);
 
 const FOOT = leg(REST.thigh + REST.shin), F = (dx, dy, dz) => [FOOT[0] + dx, FOOT[1] + dy, dz], SOLE = FOOT[1] - REST.ankle;
 const shoeSolid = (x, y, z) => { x = abs(x);
-  let d = cone(x, y, z, F(0, -0.004, 0.006), F(0, 0.05, 0.006), 0.049, 0.044);                       // ankle collar
+  let d = cone(x, y, z, F(0, -0.004, 0.006), F(0, 0.03, 0.006), 0.046, 0.043);                       // ankle collar
   d = smin(d, egg(x, y, z, F(0, -0.04, 0.03), 0.042, 0.052, 0.052), 0.03);
   d = smin(d, cone(x, y, z, F(0, -0.022, -0.02), F(0.004, -0.056, -0.13), 0.044, 0.036), 0.03);
   d = smin(d, egg(x, y, z, F(0.004, -0.058, -0.135), 0.05, 0.034, 0.062), 0.03);
@@ -154,10 +162,10 @@ export const PART = { BODY: 0, GLOVE: 1, SHOE: 2, FACE: 3, HELMET: 4, MASK: 5, E
 function weigh(x, y, z) {
   const R = x > 0 ? 1 : 0, ax = abs(x), ta = armT(ax, y), tl = legT(ax, y), w = {};
   const dt = min(torso(ax, y, z), neck(ax, y, z)), da = armSolid(ax, y, z, ta), dl = legSolid(ax, y, z, tl);
-  let onArm = smooth(-0.045, 0.045, dt - da) * smooth(-0.01, 0.1, ta), onLeg = smooth(-0.07, 0.05, dt - dl) * smooth(-0.03, 0.12, tl) * (y < 0.05 ? 1 : 0); if (ta > 0.2 && ax > 0.24) onArm = 1; if (tl > 0.17) onLeg = 1;
+  let onArm = smooth(-0.045, 0.045, dt - da) * smooth(-0.01, 0.1, ta), onLeg = smooth(-0.07, 0.05, dt - dl) * smooth(-0.03, 0.12, tl) * (y < 0.05 ? 1 : 0); if (ta > 0.2 && ax > 0.24) onArm = 1; if (tl > 0.17) onLeg = 1; if (da < dl - 0.05) onLeg = 0; if (dl < da - 0.05) onArm = 0;
   if (onArm > 0) { const f = smooth(REST.uarm - 0.055, REST.uarm + 0.055, ta); w[B.UAL + R] = onArm * (1 - f); w[B.FAL + R] = onArm * f; }
   if (onLeg > 0) { const s = smooth(REST.thigh - 0.075, REST.thigh + 0.065, tl); w[B.THL + R] = onLeg * (1 - s); w[B.SHL + R] = onLeg * s; }
-  const rest = max(0, 1 - onArm - onLeg), up = smooth(0.02, 0.27, y), top = smooth(0.5, 0.63, y);
+  const rest = max(0, 1 - onArm - onLeg), up = smooth(0.02, 0.31, y), top = smooth(0.56, 0.66, y);
   w[B.HEAD] = rest * top; w[B.CHEST] = rest * (1 - top) * up; w[B.HIPS] = rest * (1 - top) * (1 - up);
   return Object.entries(w).filter((q) => q[1] > 0.01).map(([b, v]) => [+b, v]).sort((p, q) => q[1] - p[1]).slice(0, 3);
 }
@@ -177,7 +185,7 @@ function dress(g, part, bones) {
 // `h` is the finest detail kept on the body, in metres.
 export function sculptPlayer(h = 0.018) {
   const side = (x) => (x > 0 ? 1 : 0), V = (x, y, z) => new Vector3(x, y, z), fine = h < 0.024;
-  const body = mesh(bodySolid, [-0.62, -0.93, -0.2], [0.62, 0.63, 0.2], h), hands = mesh(handSolid, [-0.66, -0.2, -0.1], [0.66, 0.05, 0.07], fine ? h * 0.5 : h * 0.75), shoes = mesh(shoeSolid, [-0.27, -1.01, -0.23], [0.27, -0.83, 0.1], fine ? h * 0.62 : h * 0.8);
+  const body = mesh(bodySolid, [-0.64, -0.93, -0.22], [0.64, 0.66, 0.22], h), hands = mesh(handSolid, [-0.7, -0.19, -0.1], [0.7, 0.08, 0.07], fine ? h * 0.5 : h * 0.75), shoes = mesh(shoeSolid, [-0.27, -1.01, -0.23], [0.27, -0.83, 0.1], fine ? h * 0.62 : h * 0.8);
   const list = [dress(body, PART.BODY, weigh), dress(hands, PART.GLOVE, (x) => [[B.FAL + side(x), 1]]), dress(shoes, PART.SHOE, (x, y) => { const s = smooth(FOOT[1] - 0.01, FOOT[1] + 0.05, y); return [[B.FTL + side(x), 1 - s + 0.001], [B.SHL + side(x), s + 0.001]]; })];
   const hh = fine ? h * 0.58 : h * 0.72;
   list.push(dress(mesh(helmet, [-0.17, 0.6, -0.18], [0.17, 0.92, 0.21], hh), PART.HELMET, B.HEAD));

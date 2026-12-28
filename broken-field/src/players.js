@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { J, N } from './body.js';
-import { sculptPlayer, BIND, BONES, REST, PART } from './sculpt.js';
+import { sculptPlayer, BIND, BONES, REST, PART, SLEEVE } from './sculpt.js';
 import { lit, weave, sheer, canvas, AIR } from './materials.js';
 import { HERO, KITS, TELLS, SKINS, HAIR } from './looks.js';
 
@@ -13,6 +13,7 @@ export const NEAR = { value: 0 }; // anyone closer to the camera than this disso
 const RIM = { value: new T.Vector3() };
 
 const f = (v) => v.toFixed(5), aD = `vec2(${f(REST.arm[0])}, ${f(REST.arm[1])})`, lD = `vec2(${f(REST.leg[0])}, ${f(REST.leg[1])})`;
+const SH = `vec2(${f(REST.shoulder[0])}, ${f(REST.shoulder[1])})`;
 const VS = `attribute float who; attribute vec4 bone, weight; attribute vec3 info; uniform highp sampler2D uBones, uKit;
 varying vec3 vRest; flat varying float vWho, vPart;
 vec4 b0, b1, b2;
@@ -33,26 +34,26 @@ vec3 dressed() {
   vec3 p = vRest; float ax = abs(p.x); int part = int(vPart + .5); vec4 grit = texture2D(uNoise, p.xy * 2.1 + p.z * 1.7);
   vec3 trim = kit(1).rgb, c = vec3(1.); vec4 hurt = kit(10), more = kit(11);
   if (part == ${PART.BODY}) {
-    float ta = dot(vec2(ax, p.y) - vec2(.21, .42), ${aD}), tl = dot(vec2(ax, p.y) - vec2(.1, -.04), ${lD}), out_ = dot(vec2(ax, p.y) - vec2(.1, -.04), vec2(-${lD}.y, ${lD}.x));
-    float ring = length(vec2(p.x, p.z * .95 + .012)); bool isArm = ta > .1625 && abs(dot(vec2(ax, p.y) - vec2(.21, .42), vec2(-${aD}.y, ${aD}.x))) < .11;
-    if (isArm) { c = flesh(); float w = band(.425, .468, ta); c = mix(c, trim, w); gRough = mix(gRough, .8, w); gBump = .0012 * grit.r;
-      float g = p.x > 0. ? hurt.y : hurt.x; if (g > 0.) { float d = abs(ta - .39) + .07 * abs(p.z) + .09 * (grit.r - .5); c = mix(c, vec3(.27, .05, .3), .8 * smoothstep(.13, .03, d)); c = mix(c, vec3(.55, .1, .22), .5 * smoothstep(.05, .0, abs(d - .1))); if (g > 1.5) { float r = smoothstep(.02, -.02, abs(ta - .43) - .05 - .12 * grit.g * grit.g); c = mix(c, vec3(.42, 0., .015), r); gRough = mix(gRough, .15, r); } } }
-    else if (p.y > .462 && ring < .0785) { c = flesh(); }
+    float ta = dot(vec2(ax, p.y) - ${SH}, ${aD}), tl = dot(vec2(ax, p.y) - vec2(.1, -.04), ${lD}), out_ = dot(vec2(ax, p.y) - vec2(.1, -.04), vec2(-${lD}.y, ${lD}.x));
+    float ring = length(vec2(p.x, p.z * .95 + .012)); bool isArm = ta > ${f(SLEEVE - 0.0025)} && abs(dot(vec2(ax, p.y) - ${SH}, vec2(-${aD}.y, ${aD}.x))) < .11;
+    if (isArm) { c = flesh(); float w = max(band(.255, .285, ta), band(.47, .515, ta)); c = mix(c, trim, w); gRough = mix(gRough, .8, w); gBump = .0012 * grit.r;
+      float g = p.x > 0. ? hurt.y : hurt.x; if (g > 0.) { float d = abs(ta - .43) + .07 * abs(p.z) + .09 * (grit.r - .5); c = mix(c, vec3(.27, .05, .3), .8 * smoothstep(.13, .03, d)); c = mix(c, vec3(.55, .1, .22), .5 * smoothstep(.05, .0, abs(d - .1))); if (g > 1.5) { float r = smoothstep(.02, -.02, abs(ta - .47) - .05 - .12 * grit.g * grit.g); c = mix(c, vec3(.42, 0., .015), r); gRough = mix(gRough, .15, r); } } }
+    else if (p.y > .53 && ring < .0825) { c = flesh(); }
     else if (p.y > .036) { // jersey over pads
-      vec3 j = kit(0).rgb; c = j; gRough = .72; float side = band(.128, 1., ax) * band(-.055, .05, p.z) * (1. - past(.3, p.y)); c = mix(c, j * .45, side);
-      float loop = (band(.142, .158, ax) + band(.172, .188, ax)) * past(.34, p.y) * (1. - past(.1, ta)); c = mix(c, trim, clamp(loop, 0., 1.));
-      c = mix(c, trim, band(.098, .114, ta) * step(.24, ax)); c = mix(c, trim, past(.14, ta) * step(.24, ax)); c = mix(c, trim, (1. - past(.1, ring)) * past(.448, p.y));
+      vec3 j = kit(0).rgb; c = j; gRough = .72; float side = band(.128, 1., ax) * band(-.055, .05, p.z) * (1. - past(.36, p.y)); c = mix(c, j * .45, side);
+      float loop = (band(.15, .167, ax) + band(.182, .199, ax)) * past(.4, p.y) * (1. - past(.1, ta)); c = mix(c, trim, clamp(loop, 0., 1.));
+      c = mix(c, trim, band(.085, .1, ta) * step(.24, ax)); c = mix(c, trim, past(.126, ta) * step(.24, ax) * step(abs(dot(vec2(ax, p.y) - ${SH}, vec2(-${aD}.y, ${aD}.x))), .078)); c = mix(c, trim, (1. - past(.104, ring)) * past(.515, p.y));
       float holes = clamp(1.4 - fwidth(p.y) * 420., 0., 1.); c *= 1. - .3 * holes * smoothstep(.34, .2, length(fract(p.xy * 130.) - .5));
-      if (p.z < -.02) c = number(c, trim, vec2(.5 - p.x / .23, (p.y - .185) / .2)); else if (p.z > .02) c = number(c, trim, vec2(.5 + p.x / .3, (p.y - .1) / .28));
+      if (p.z < -.02) c = number(c, trim, vec2(.5 - p.x / .23, (p.y - .225) / .2)); else if (p.z > .02) c = number(c, trim, vec2(.5 + p.x / .3, (p.y - .135) / .28));
       gBump = .005 * texture2D(uNoise, p.xy * vec2(1.1, 2.2) + p.z).r;
-      if (more.x > 0.) { float r = smoothstep(.03, -.03, length((p.xy - vec2(.09, .2)) * vec2(1., .8)) - .07 * more.x - .1 * grit.g * grit.g); c = mix(c, vec3(.36, 0., .012), r * .95); gRough = mix(gRough, .22, r); }
+      if (more.x > 0.) { float r = smoothstep(.03, -.03, length((p.xy - vec2(.09, .24)) * vec2(1., .8)) - .07 * more.x - .1 * grit.g * grit.g); c = mix(c, vec3(.36, 0., .012), r * .95); gRough = mix(gRough, .22, r); }
     }
     else if (p.y > .012 && tl < .1) { c = trim * .25; gRough = .35; if (ax < .024 && p.z < 0.) { c = vec3(.9, .85, .7); gMetal = 1.; gRough = .25; } }
     else if (tl < .5) { vec3 q = kit(4).rgb; c = q; gRough = .5; float st = past(.03, out_) * step(.04, tl); c = mix(c, kit(3).rgb, st * band(-.026, .02, p.z)); c = mix(c, trim, st * band(-.009, .003, p.z)); c *= .93 + .07 * grit.r; gBump = .003 * texture2D(uNoise, p.xy * vec2(2., .8) + p.z).g; }
     else if (tl < .532) c = flesh();
-    else { c = kit(5).rgb; gRough = .85; c = mix(c, trim, band(.56, .578, tl) + band(.594, .612, tl)); gBump = .0006 * sin(ax * 900.); c *= .94 + .06 * sin(p.z * 700.) * clamp(1. - fwidth(p.z) * 300., 0., 1.); }
+    else { c = kit(5).rgb; gRough = .85; c = mix(c, trim, band(.56, .578, tl) + band(.594, .612, tl)); gBump = .0002 * sin(ax * 900.); c *= .94 + .06 * sin(p.z * 700.) * clamp(1. - fwidth(p.z) * 300., 0., 1.); }
     if (p.y < -.12) { float g = p.x > 0. ? hurt.w : hurt.z; if (g > 0.) { float d = abs(tl - .6) + .09 * (grit.r - .5); c = mix(c, vec3(.25, .04, .26), .72 * smoothstep(.15, .02, d)); if (g > 1.5) { float r = smoothstep(.02, -.02, abs(tl - .65) - .08 - .16 * grit.g * grit.g); c = mix(c, vec3(.42, 0., .015), r); gRough = mix(gRough, .15, r); } } }
-  } else if (part == ${PART.GLOVE}) { c = kit(6).rgb; gRough = .55; vec2 q = vec2(ax, p.y) - vec2(.21, .42); float ta = dot(q, ${aD}), o = dot(q, vec2(-${aD}.y, ${aD}.x)); c = mix(c, c * .3, 1. - past(-.006, o)); c = mix(c, trim, 1. - past(.522, ta)); gBump = .001 * grit.b; }
+  } else if (part == ${PART.GLOVE}) { c = kit(6).rgb; gRough = .55; vec2 q = vec2(ax, p.y) - ${SH}; float ta = dot(q, ${aD}), o = dot(q, vec2(-${aD}.y, ${aD}.x)); c = mix(c, c * .3, 1. - past(-.006, o)); c = mix(c, trim, 1. - past(.567, ta)); gBump = .001 * grit.b; }
   else if (part == ${PART.SHOE}) { float y = p.y + ${f(REST.hip[1] * -1 + (REST.thigh + REST.shin) * -REST.leg[1] + REST.ankle)}; c = kit(7).rgb; gRough = .38; c = mix(c, trim, band(-.075, -.045, p.z + (y - .05) * .7) * past(.03, y)); c = mix(vec3(.9), c, past(.021, y)); if (y < -.002) { c = vec3(.55); gMetal = .8; gRough = .3; } }
   else if (part == ${PART.FACE}) { c = flesh(); gBump = .0008 * grit.r; float cheek = smoothstep(.03, .008, length(vec2(ax - .05, p.y - .69))); c = mix(c, c * vec3(1.12, .8, .74), .35 * cheek);
     if (more.w > .5) c = mix(c, vec3(.02), .9 * band(.7, .713, p.y - .1 * abs(ax - .042)) * band(.026, .062, ax) * step(p.z, -.05));
@@ -60,7 +61,7 @@ vec3 dressed() {
   else if (part == ${PART.HELMET}) { bool shell = length((p - vec3(0., .738, .016)) / vec3(.113, .122, .138)) > 1.07 || p.y < .64;
     if (!shell) { c = vec3(.035); gRough = .9; } else { c = kit(2).rgb; gRough = .16; gMetal = kit(2).a; vec3 st = kit(3).rgb; float top = step(.74, p.y); c = mix(c, st, top * (1. - past(.019, ax))); c = mix(c, trim, top * band(.0235, .0275, ax)); vec2 w = vec2(-p.z + .035, p.y - .772); float wing = step(.07, ax) * past(-.075, w.x) * (1. - past(.1, w.x + abs(w.y) * 1.2)) * (1. - past(.012 + .2 * max(0., w.x + .075), abs(w.y - .02 * sin(w.x * 40.)))); c = mix(c, st, wing); } }
   else if (part == ${PART.MASK}) { c = mix(trim, vec3(.6), .25); gRough = .3; gMetal = .35; }
-  else if (part == ${PART.EYE}) { c = vec3(.86); gRough = .08; float lid = past(.7338 - .1 * abs(ax - .034), p.y); if (lid > 0.) { c = mix(c, flesh() * .7, lid); gRough = mix(.08, .5, lid); } }
+  else if (part == ${PART.EYE}) { c = vec3(.86); gRough = .08; float lid = max(past(.7331 - .1 * abs(ax - .034), p.y), 1. - past(.7212 + .06 * abs(ax - .034), p.y)); c *= .86; if (lid > 0.) { c = mix(c, flesh() * .7, lid); gRough = mix(.08, .5, lid); } }
   else if (part == ${PART.IRIS}) { float r = length(vec2(ax - .0335, p.y - .7275)); c = mix(vec3(.004), vec3(.13, .06, .025) + .1 * grit.a, past(.0048, r)); gRough = .05; }
   else if (part == ${PART.CROSS}) { c = vec3(.012); gRough = .4; }
   else if (part == ${PART.BROW}) { c = kit(9).rgb; gRough = .9; }
@@ -134,7 +135,7 @@ export class Players {
       dir(J.SHR, J.SHL, sh); dir(J.HPR, J.HPL, hp); dir(J.CHEST, J.PELVIS, sp); dir(J.HEAD, J.CHEST, hd);
       const up = Math.max(0, Math.min(1, (sp[1] - 0.5) / 0.35)) * 0.6; // on his feet he keeps his eyes level
       at(J.HEAD, o); for (let c = 0; c < 3; c++) o[c] += (snap[b + J.CHEST * 3 + c] - o[c]) * 0.17; // chin over the collar
-      this.bone(i, 0, o, hd[0] * (1 - up), hd[1] * (1 - up) + up, hd[2] * (1 - up), ...sh, s * 1.04, 1); this.bone(i, 1, at(J.CHEST, o), ...sp, ...sh, s, w); this.bone(i, 2, at(J.PELVIS, o), ...sp, ...hp, s, w);
+      this.bone(i, 0, o, hd[0] * (1 - up), hd[1] * (1 - up) + up, hd[2] * (1 - up), ...sh, s * 0.92, 1); this.bone(i, 1, at(J.CHEST, o), ...sp, ...sh, s, w); this.bone(i, 2, at(J.PELVIS, o), ...sp, ...hp, s, w);
       for (let k = 0; k < 2; k++) { // k: 0 left, 1 right. Limbs roll so that elbows and knees bend the way they are built to
         const m = k ? 1 : -1; let r = sh; dir(J.SHL + k, J.ELL + k, u); dir(J.ELL + k, J.HAL + k, v); h[0] = u[1] * v[2] - u[2] * v[1] + r[0] * 0.3; h[1] = u[2] * v[0] - u[0] * v[2] + r[1] * 0.3; h[2] = u[0] * v[1] - u[1] * v[0] + r[2] * 0.3;
         this.bone(i, 3 + k, at(J.SHL + k, o), ...u, ...h, s, w, m * sA, cA); this.bone(i, 5 + k, at(J.ELL + k, o), ...v, ...h, s, w, m * sA, cA);

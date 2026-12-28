@@ -25,7 +25,7 @@ export function botInput(w, mem, reaction = 0.12) {
     const fx = p.x + Math.sin(yaw) * 8; if (Math.abs(fx) > HALF_W - 1.5) c += 6 * (Math.abs(fx) - HALF_W + 1.5);
     if (c < bestC) { bestC = c; bestS = s; }
   }
-  out.steer = Math.max(-1, Math.min(1, bestS + mem.noise));
+  out.steer = Math.max(-1.3, Math.min(1.3, Math.max(-1, Math.min(1, bestS + mem.noise)) - Math.atan2(Math.sin(p.view), Math.cos(p.view)))); // he steers off what he sees, as you do
   if (p.move || p.cool > 0) return out;
   for (const o of w.props) {
     if (o.awake && o.p[1] < 0.2) continue;

@@ -13,8 +13,8 @@ export const RADIUS = [0.17, 0.23, 0.2, 0.14, 0.14, 0.08, 0.08, 0.08, 0.08, 0.14
 // How much a knock on each joint matters to balance.
 export const VITAL = [1, 1, 1, 0.75, 0.75, 0.3, 0.3, 0.2, 0.2, 0.95, 0.95, 0.85, 0.85, 0.8, 0.8];
 
-const SPINE = 0.42, NECK = 0.29, SHW = 0.21, HIPW = 0.1;
-const UARM = 0.29, FARM = 0.27, THIGH = 0.44, SHIN = 0.42, ANKLE = 0.09;
+const SPINE = 0.48, NECK = 0.23, SHW = 0.215, HIPW = 0.1;
+const UARM = 0.32, FARM = 0.285, THIGH = 0.44, SHIN = 0.42, ANKLE = 0.09;
 const G = 9.81;
 
 // Pose parameters (radians). Limb angles are measured from straight down,
@@ -35,11 +35,11 @@ const RIGID = [
 ];
 // Joint limits expressed as minimum separations.
 const MIN = [
-  [0, 2, 0.58], [0, 3, 0.25], [0, 4, 0.25], [1, 9, 0.33], [1, 10, 0.33],
-  [3, 9, 0.33], [4, 10, 0.33], [3, 7, 0.2], [4, 8, 0.2], [9, 13, 0.3], [10, 14, 0.3],
+  [0, 2, 0.58], [0, 3, 0.23], [0, 4, 0.23], [1, 9, 0.38], [1, 10, 0.38],
+  [3, 9, 0.38], [4, 10, 0.38], [3, 7, 0.2], [4, 8, 0.2], [9, 13, 0.3], [10, 14, 0.3],
   [11, 12, 0.17], [13, 14, 0.16], [5, 2, 0.24], [6, 2, 0.24], [7, 1, 0.24], [8, 1, 0.24],
 ];
-const MAX = [[3, 9, 0.56], [4, 10, 0.56], [1, 9, 0.5], [1, 10, 0.5]];
+const MAX = [[3, 9, 0.62], [4, 10, 0.62], [1, 9, 0.56], [1, 10, 0.56]];
 
 export class Body {
   constructor(scale = 1, massMul = 1) {
@@ -131,6 +131,10 @@ export class Body {
       }
     }
   }
+
+  // Knocks. Mid-step, velocity is whatever carried a joint from where it was, so that is what has to change.
+  knockOn(i, vx, vy, vz, dt = 1 / 120) { const a = i * 3, p = this.prev; p[a] -= vx * dt; p[a + 1] -= vy * dt; p[a + 2] -= vz * dt; }
+  push(i, vx, vy, vz, k, dt = 1 / 120) { const a = i * 3, p = this.prev, x = this.x; p[a] += (x[a] - vx * dt - p[a]) * k; p[a + 1] += (x[a + 1] - vy * dt - p[a + 1]) * k; p[a + 2] += (x[a + 2] - vz * dt - p[a + 2]) * k; }
 
   _pull(i, j, rest, mode) {
     const x = this.x, a = i * 3, b = j * 3;

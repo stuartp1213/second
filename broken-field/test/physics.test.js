@@ -17,7 +17,7 @@ test('clipping a hurdle trips you; jumping clears it', () => {
   const b = new World({ items }); run(b, 6, (w) => ({ steer: 0, act: !w.jumped && w.player.z < w.props[0].p[2] + 2.1 ? (w.jumped = true, 'jump') : null })); assert.equal(b.props[0].touched, false);
 });
 test('walls stop you', () => { const w = new World({ items: [{ k: 'wall', x: 0, y: 20 }] }); run(w, 6); assert.notEqual(w.state, 'td'); assert.equal(w.props[0].p[0], 0); });
-test('out of bounds ends the play', () => { const w = new World({ items: [] }); run(w, 6, () => ({ steer: 1 })); assert.equal(w.state, 'oob'); assert.ok(Math.abs(w.player.x) > HALF_W - 1); });
+test('out of bounds ends the play', () => { const w = new World({ items: [] }); run(w, 6, (w) => ({ steer: 1.2 - w.player.view })); assert.equal(w.state, 'oob'); assert.ok(Math.abs(w.player.x) > HALF_W - 1); });
 
 const stiffRun = (injuries, kind = 'backer') => { const w = new World({ items: [{ k: kind, x: 1.2, y: 20 }], injuries }); const ev = run(w, 3, (w) => ({ steer: 0, act: !w.used && Math.hypot(w.defenders[0].x - w.player.x, w.defenders[0].z - w.player.z) < 3.2 ? (w.used = true, 'stiff') : null })); return { w, ev }; };
 test('a timed stiff arm puts an upright defender down', () => { let ok = 0; for (let i = 0; i < 6; i++) { const { w, ev } = stiffRun(); if (ev.some((e) => e.type === 'stiffed') && w.state === 'live') ok++; } assert.ok(ok >= 4, `${ok}/6`); });
@@ -48,7 +48,6 @@ test('reaching the goal line on the way down is a touchdown', () => {
   assert.ok(td > 10 && down > 10, `${td} scored, ${down} stopped`); assert.ok(wrong <= 2, `${wrong} of ${down} were called down but lay over the line`);
 });
 test('a tackle well short of the line is still a tackle', () => { for (let i = 0; i < 6; i++) assert.notEqual(hitAt(9).end, 'td'); });
-test('a spin overrules the juke its curve was mistaken for', () => { for (const late of [6, 20, 40]) { const w = new World({ items: [] }); run(w, 1); w.step({ go: true, steer: 0, act: 'right' }); for (let i = 0; i < late; i++) w.step(go); assert.equal(w.player.move, late < 38 ? 'right' : null); w.step({ go: true, steer: 0, act: 'spin', dir: 1 }); assert.equal(w.player.move, 'spin', `${late} steps in`); assert.equal(w.player.spinDir, 1); } });
 test('a blue-helmet diver takes down anyone who ignores him, and a hurdle clears him', () => {
   const meet = (act) => { let safe = 0; for (let i = 0; i < 12; i++) { const w = new World({ items: [{ k: 'diver', x: (Math.random() - 0.5) * 1.6, y: 12 + i }] }), p = w.player, d = w.defenders[0]; let t = null; while (w.t < 9 && !p.body.limp && w.ahead(d) > -3) { if (t === null && d.st === 'commit') t = w.t; const now = act && t !== null && w.t - t > 0.12; w.step({ ...go, act: now ? act : null }); if (now) act = null; } if (!p.body.limp) safe++; act = meet.act; } return safe; };
   meet.act = null; assert.ok(meet(null) <= 2, 'ignored'); meet.act = 'jump'; const n = meet('jump'); assert.ok(n >= 10, `hurdled ${n}/12`);

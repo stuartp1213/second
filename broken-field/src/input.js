@@ -2,20 +2,22 @@
 import { Swipe, GAP } from './gesture.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const KEYS = { KeyJ: 'left', KeyQ: 'left', KeyL: 'right', KeyE: 'right', Space: 'jump', KeyI: 'jump', KeyK: 'spin', KeyR: 'spin', KeyC: 'slide', KeyX: 'slide', KeyF: 'stiff', KeyU: 'stiff', KeyT: 'truck', KeyO: 'truck' };
-const REACH = 74, FULL = 54, OVER = 60; // stick travel; where it is hard over; past here he keeps turning
-const PULL = 38;                       // how far down the stick goes to run back the other way
-const TILT = { full: 20, over: 22, max: 28 }; // the same three, in degrees
+const REACH = 74, UNDER = 46; // stick travel sideways; how far below the thumb's resting point the stick is hinged
+const TILT = 32;              // degrees of tip that send him square across the way you are looking
 const HOLD = 90;                       // ms before a touch counts as holding to sprint
 
-// Travel to steering: up to 1 leans him off the straight, up to 1.3 turns him right round.
-const steering = (v, full, over, max) => { const a = Math.abs(v); return Math.sign(v) * (Math.min(1, Math.max(0, a / full - 0.08) * 1.09) + 0.3 * clamp((a - over) / (max - over), 0, 1)); };
+// Everything below comes down to one angle: which way to head, off the way you are looking.
+const soft = (v, dead) => Math.sign(v) * Math.max(0, Math.abs(v) - dead) / (1 - dead);
+// The stick points where he goes: a little to the side is a little off straight, down is back toward you, and it is one sweep all the way round.
+export const pointing = (dx, dy) => Math.atan2(Math.sign(dx) * Math.max(0, Math.abs(dx) - 3), UNDER - Math.max(0, dy));
+export const tipping = (deg) => soft(clamp(deg / TILT, -1, 1), 0.04) * Math.PI / 2;
 
 export class Input {
   constructor(ui) {
-    this.ui = ui; this.keys = new Set(); this.act = null; this.dir = 0; this.stick = null; this.show = null; this.touches = new Map();
-    this.tilt = { on: false, zero: null, v: 0, seen: false }; this.onGo = () => {}; this.enabled = false; this.live = false; // live: the ball has been hiked
+    this.ui = ui; this.keys = new Set(); this.act = null; this.stick = null; this.show = null; this.touches = new Map();
+    this.tilt = { on: false, zero: null, v: 0, seen: false }; this.onGo = () => {}; this.enabled = false; this.live = false; this.lean = 0; // live: the ball has been hiked
     const touched = (e) => { if (e.pointerType === 'touch') document.body.classList.add('touch'); };
-    addEventListener('keydown', (e) => { if (e.repeat || !this.enabled) return; if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return; this.keys.add(e.code); document.body.classList.remove('touch'); if (KEYS[e.code]) { this.act = KEYS[e.code]; this.dir = 0; e.preventDefault(); } if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyW' || e.code === 'ArrowUp') this.onGo(); });
+    addEventListener('keydown', (e) => { if (e.repeat || !this.enabled) return; if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return; this.keys.add(e.code); document.body.classList.remove('touch'); if (KEYS[e.code]) { this.act = KEYS[e.code]; e.preventDefault(); } if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyW' || e.code === 'ArrowUp') this.onGo(); });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
     const zone = ui.view;
     zone.addEventListener('pointerdown', (e) => {
@@ -32,23 +34,22 @@ export class Input {
       if (!s || s.id !== e.pointerId) return; const x = e.clientX, y = e.clientY;
       if (this.one) {
         s.far = Math.max(s.far, Math.hypot(x - s.x, y - s.y));
-        if (this.flick(s.swipe, e) || s.swipe.called || e.timeStamp < s.swipe.quiet) { s.x = x; s.y = y; s.dx = s.dy = 0; s.pulled = 0; this.draw(); return; } // start steering afresh from where it ends
+        if (this.flick(s.swipe, e) || s.swipe.called || e.timeStamp < s.swipe.quiet) { s.x = x; s.y = y; s.dx = s.dy = 0; this.draw(); return; } // start steering afresh from where it ends
         if (s.swipe.armed) return; // a flick in progress steers nothing
       }
       s.dx = x - s.x; s.dy = y - s.y;
       if (Math.abs(s.dx) > REACH) s.x = x - Math.sign(s.dx) * REACH; s.dx = clamp(s.dx, -REACH, REACH); if (Math.abs(s.dy) > 62) s.y = y - Math.sign(s.dy) * 62; s.dy = clamp(s.dy, -62, 62);
-      if (s.dy < PULL) s.pulled = 0; else s.pulled ||= performance.now();
       this.draw();
     });
     const end = (e) => {
       const t = this.touches.get(e.pointerId), up = e.type === 'pointerup';
       if (t) { if (up) this.take(t.swipe.end()); this.touches.delete(e.pointerId); return; }
       const s = this.stick; if (s?.id !== e.pointerId) return;
-      if (this.one && up) { if (s.swipe.busy || e.timeStamp < s.swipe.quiet) this.take(s.swipe.end()); else if (this.live && s.far < 12 && e.timeStamp - s.t0 < 220) this.take({ act: 'spin', dir: 0 }); }
+      if (this.one && up) { if (s.swipe.busy || e.timeStamp < s.swipe.quiet) this.take(s.swipe.end()); else if (this.live && s.far < 12 && e.timeStamp - s.t0 < 220) this.take({ act: 'spin' }); }
       this.stick = null; this.draw();
     };
     zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
-    for (const b of ui.pad.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this.enabled) return; touched(e); if (b.dataset.a === 'showboat') { this.show = e.pointerId; b.classList.add('held'); } else this.take({ act: b.dataset.a, dir: 0 }); this.onGo(); });
+    for (const b of ui.pad.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this.enabled) return; touched(e); if (b.dataset.a === 'showboat') { this.show = e.pointerId; b.classList.add('held'); } else this.take({ act: b.dataset.a }); this.onGo(); });
     const drop = (e) => { if (this.show === e.pointerId) { this.show = null; ui.pad.querySelector('.held')?.classList.remove('held'); } };
     addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
     addEventListener('deviceorientation', (e) => { if (e.beta != null && e.gamma != null) this.tip(e.beta, e.gamma, screen.orientation?.angle ?? window.orientation ?? 0); });
@@ -57,12 +58,12 @@ export class Input {
   tip(beta, gamma, a) {
     const r = Math.PI / 180, ux = -Math.cos(beta * r) * Math.sin(gamma * r), uy = Math.sin(beta * r), T = this.tilt;
     const side = a === 90 ? -uy : a === 270 || a === -90 ? uy : a === 180 ? -ux : ux;
-    T.raw = Math.asin(clamp(-side, -1, 1)) / r; T.zero ??= T.raw; T.v = steering(T.raw - T.zero, TILT.full, TILT.over, TILT.max);
+    T.raw = Math.asin(clamp(-side, -1, 1)) / r; T.zero ??= T.raw; T.v = tipping(T.raw - T.zero);
     if (!T.seen) { T.seen = true; this.dress(); }
   }
-  take(r) { if (!r) return false; this.act = r.act; this.dir = r.dir || 0; return true; }
+  take(r) { if (!r) return false; this.act = r.act; return true; }
   flick(swipe, e) { let hit = false; swipe.seen = performance.now(); for (const c of e.getCoalescedEvents?.() || []) hit = this.take(swipe.add(c.timeStamp, c.clientX, c.clientY)) || hit; return this.take(swipe.add(e.timeStamp, e.clientX, e.clientY)) || hit; }
-  // Upright phone, one thumb: drag to steer, flick for moves, curve or tap to spin.
+  // Upright phone, one thumb: drag to steer, flick for moves, tap to spin.
   get one() { return innerHeight > innerWidth; }
   // The phone is the steering wheel: hold anywhere to sprint, swipe for moves, no stick.
   get tilting() { return this.tilt.on && this.tilt.seen; }
@@ -70,16 +71,18 @@ export class Input {
   dress() { document.body.classList.toggle('tilting', this.tilting); }
   // Hold the phone however is comfortable: that becomes straight ahead.
   recentre() { this.tilt.zero = this.tilt.raw ?? null; this.tilt.v = 0; }
-  reset() { this.act = null; this.dir = 0; this.stick = null; this.show = null; this.touches.clear(); this.ui.pad.querySelector('.held')?.classList.remove('held'); this.keys.clear(); this.dress(); this.draw(); }
-  draw() { const s = this.stick, el = this.ui.stick; el.style.display = s ? 'block' : 'none'; if (!s) return; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; el.firstElementChild.style.transform = `translate(${s.dx}px,${clamp(s.dy, -50, 50)}px)`; el.classList.toggle('sp', s.dy < -26); el.classList.toggle('tn', s.dy > PULL || Math.abs(s.dx) > OVER + 4); }
+  reset() { this.act = null; this.stick = null; this.show = null; this.touches.clear(); this.ui.pad.querySelector('.held')?.classList.remove('held'); this.keys.clear(); this.dress(); this.draw(); }
+  draw() { const s = this.stick, el = this.ui.stick; el.style.display = s ? 'block' : 'none'; if (!s) return; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; el.firstElementChild.style.transform = `translate(${s.dx}px,${clamp(s.dy, -50, 50)}px)`; el.classList.toggle('sp', s.dy < -26); }
   read() {
     const k = (...c) => c.some((x) => this.keys.has(x)), s = this.stick, now = performance.now();
-    let steer = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0), hold = false;
+    const side = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0), down = k('KeyS', 'ArrowDown');
+    this.lean += clamp(side - this.lean, -1, 1) * Math.min(1, (now - (this.readAt || now)) / 70); this.readAt = now; // a tap of a key is a touch of steering
+    let steer = down ? Math.atan2(side, -1) : this.lean * 1.15, hold = false;
     // a flick that ends with the thumb resting on the glass
     for (const w of [this.one && s?.swipe, ...[...this.touches.values()].map((t) => t.swipe)]) if (w && w.armed && !w.called && now - w.seen > GAP) this.take(w.settle());
-    if (s) steer = steering(s.dx, FULL, OVER, REACH);
-    if (this.tilting) { if (!steer) steer = this.tilt.v; for (const t of this.touches.values()) hold ||= now - t.since > HOLD; }
-    const out = { steer: clamp(steer, -1.3, 1.3), back: k('KeyS', 'ArrowDown') || !!(s?.pulled && now - s.pulled > (this.one ? 110 : 40)), sprint: hold || k('KeyW', 'ArrowUp', 'ShiftLeft', 'ShiftRight') || !!(s && s.dy < -26), showboat: k('KeyV', 'KeyZ') || this.show !== null, act: this.act, dir: this.dir };
-    this.act = null; this.dir = 0; return out;
+    if (s) steer = pointing(s.dx, s.dy);
+    if (this.tilting) { if (!side && !down) steer = this.tilt.v; for (const t of this.touches.values()) hold ||= now - t.since > HOLD; }
+    const out = { steer, sprint: hold || k('KeyW', 'ArrowUp', 'ShiftLeft', 'ShiftRight') || !!(s && s.dy < -26), showboat: k('KeyV', 'KeyZ') || this.show !== null, act: this.act };
+    this.act = null; return out;
   }
 }
