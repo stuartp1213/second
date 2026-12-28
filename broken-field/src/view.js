@@ -45,12 +45,17 @@ export class View {
     this.sun = new T.DirectionalLight(0xffffff, 2); this.sun.castShadow = true; const s = this.sun.shadow; s.camera.left = -15; s.camera.right = 15; s.camera.top = 20; s.camera.bottom = -14; s.camera.near = 1; s.camera.far = 90; s.bias = -0.0006; s.normalBias = 0.02;
     this.back = new T.DirectionalLight(0xffffff, 1); this.hemi = new T.HemisphereLight(0xffffff, 0x88cc88, 0.4); for (const l of [this.sun, this.back, this.hemi]) l.layers.enable(1); this.scene.add(this.sun, this.sun.target, this.back, this.back.target, this.hemi);
     this.uHype = HYPE; this.focus = 0; this.gore = true; this.calm = false; this.time = 0; this.set = new T.Group(); this.scene.add(this.set); this.wasAt = new T.Vector3(); this.feet = new Float32Array(MAX * 2);
-    this.sky = new Sky(r); this.sky.dome.layers.enable(1); this.scene.add(this.sky.dome); this.post = new Post(r); this.players = new Players(this.scene); this.buildProps(); this.buildFx(); this.quality = quality;
+    this.sky = new Sky(r); this.sky.dome.layers.enable(1); this.scene.add(this.sky.dome); this.post = new Post(r); this.players = new Players(this.scene); this.buildProps(); this.buildFx(); this.scene.add(this.post.tail); this.quality = quality;
   }
   // Changing it rebuilds the ground on the next setScene.
-  set quality(k) { this.grade = QUALITY[k] ? k : 'high'; const q = this.q = { ...QUALITY[this.grade] }; this.ratio = Math.min(devicePixelRatio || 1, q.ratio); this.post.samples = q.samples; this.post.levels = q.levels; this.post.main?.dispose(); this.post.main = null; const sh = this.sun.shadow; if (sh.mapSize.x !== q.shadow) { sh.mapSize.set(q.shadow, q.shadow); sh.map?.dispose(); sh.map = null; } this.lookName = null; this.resize(); }
+  set quality(k) { this.grade = QUALITY[k] ? k : 'high'; const q = this.q = { ...QUALITY[this.grade] }; this.ratio = Math.min(devicePixelRatio || 1, q.ratio); this.post.samples = q.samples; this.post.plain = false; this.post.levels = q.levels; this.post.main?.dispose(); this.post.main = null; const sh = this.sun.shadow; if (sh.mapSize.x !== q.shadow) { sh.mapSize.set(q.shadow, q.shadow); sh.map?.dispose(); sh.map = null; } this.lookName = null; this.resize(); }
   // Struggling to keep up: give a little away, least noticeable first. Returns false when there is nothing left to give.
   ease() { const q = this.q; if (this.ratio > 1.3) this.ratio *= 0.85; else if (q.mirror > 0.26) q.mirror = 0.25; else if (this.ratio > 1) this.ratio = Math.max(1, this.ratio * 0.85); else if (this.stad?.grass?.visible) this.stad.grass.visible = false; else if (q.mirror) q.mirror = 0; else if (this.post.samples) this.post.samples = 0; else if (this.ratio > 0.75) this.ratio *= 0.85; else return false; this.resize(); return true; }
+  // For finding out what each thing costs: the picture without it.
+  without(what) {
+    const q = this.q, sh = this.sun.shadow; if (what === 'reflections') q.mirror = 0; if (what === 'smooth edges') this.post.samples = 0; if (what === 'grass blades' && this.stad?.grass) this.stad.grass.visible = false; if (what === 'glow and blur') this.post.plain = true;
+    if (what === 'fine shadows') { sh.mapSize.set(1024, 1024); sh.map?.dispose(); sh.map = null; } if (what === 'fine resolution') this.ratio = Math.min(this.ratio, 1.5); this.resize();
+  }
   resize() {
     const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.post.size(w * this.ratio, h * this.ratio);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.portrait = h > w; this.cut = true;
@@ -166,8 +171,9 @@ export class View {
     const d = L.dir, l = 44 / Math.hypot(...d), sx = px + this.dirX * 7, sz = pz + this.dirZ * 7; this.sun.position.set(sx + d[0] * l, d[1] * l, sz + d[2] * l); this.sun.target.position.set(sx, 0, sz); this.back.position.set(px - d[0], 14, pz - Math.max(8, Math.abs(d[2]))); this.back.target.position.set(px, 0, pz); this.hemi.intensity = 0.5 + 3 * AIR.uFlash.value;
     this.stepCrowd(dt); this.kicks(snap, n, dt); this.stepWind(dt); this.stepFx(dt); this.wx.step(dt, c.position, this.dirX, this.dirZ, vx, vz); follow(this.stad, c.position.x, c.position.z, this.dirX, this.dirZ);
 
-    this.r.info.reset(); this.mirror(L); this.r.shadowMap.needsUpdate = true;
-    this.post.blurOn = !this.calm && this.blur !== false; this.post.render(this.scene, c, { grade: L.grade, sun: L.rays ? this.sky.sunV ||= new T.Vector3() : null, sunCol: AIR.uAirSun.value, rays: L.rays, dt: meta.real ?? dt, cut, rush: this.rush || 0, focus: this.focus || 0, wet: L.wet && !this.calm ? 1 : 0, frost: L.weather === 'snow' ? 0.35 : 0, time: this.time });
+    if (this.scene.children[this.scene.children.length - 1] !== this.post.tail) this.scene.add(this.post.tail); // it has to be the last thing drawn
+    this.r.info.reset(); this.shoot = () => { this.mirror(L); this.r.shadowMap.needsUpdate = true; this.post.render(this.scene, c, shot); };
+    this.post.blurOn = !this.calm && this.blur !== false; const shot = { grade: L.grade, sun: L.rays ? this.sky.sunV ||= new T.Vector3() : null, sunCol: AIR.uAirSun.value, rays: L.rays, dt: meta.real ?? dt, cut, rush: this.rush || 0, focus: this.focus || 0, wet: L.wet && !this.calm ? 1 : 0, frost: L.weather === 'snow' ? 0.35 : 0, time: this.time }; this.shoot();
   }
   // The world upside down, for wet turf to reflect.
   mirror(L) {

@@ -12,7 +12,7 @@ import * as Locker from './locker.js';
 import { PARTY } from './poses.js';
 import { landed } from './gait.js';
 import { Haptics } from './haptics.js';
-import { Perf, LEGS, LEG, pilot } from './perf.js';
+import { Perf, LEGS, pilot } from './perf.js';
 
 const $ = (id) => document.getElementById(id), css = (h) => '#' + h.toString(16).padStart(6, '0');
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -228,16 +228,16 @@ const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['sides', 'Tap side
 async function exportReport() { const t = perf.text(), P = window.Phone; return P?.report ? (P.report(perf.name, t) ? 'Saved in Downloads, in the GridBlocked folder.' : 'It could not be saved.') : (await Reel.download(new Blob([t], { type: 'text/plain' }), perf.name)) || 'Look in your downloads.'; }
 function runTest() { G.runs = (G.runs || 0) + 1; G.bench = { i: -1, t: 0 }; G.bot = pilot; leg(); }
 function leg() {
-  const B = G.bench; if (++B.i >= LEGS.length) return endTest(); const [q, li] = LEGS[B.i]; B.t = 0; view.quality = q; startLevel(li); G.intro = 1; // no flight over the field
+  const B = G.bench; if (++B.i >= LEGS.length) return endTest(); const { q, li, without } = LEGS[B.i]; B.t = 0; B.without = without; view.quality = q; startLevel(li); if (without) view.without(without); G.intro = 1; // no flight over the field
 }
 function endTest(early) {
   const n = G.runs; G.bench = null; G.bot = null; view.quality = save.gfx; input.reset(); $('hud').classList.remove('test'); if (early) return toTitle();
-  const T = perf.bench = perf.table().filter((q) => q.scene.startsWith(`Test ${n}:`)), slow = T.filter((q) => q.fps < 57); perf.stash(); titleScene(); $('hud').hidden = true;
+  const T = perf.bench = perf.table().filter((q) => q.scene.startsWith(`Test ${n}:`)); perf.cost = perf.costs(n); const slow = T.filter((q) => q.fps < 57); perf.stash(); titleScene(); $('hud').hidden = true;
   $('result').innerHTML = `<h2>Speed test</h2><table><tr><th></th><th>Frames a second</th><th>Slowest 1 in 100</th></tr>${T.map((q) => `<tr><td>${q.scene.replace(/^.*: L(\d+)/, 'Level $1,')}</td><td>${q.fps}</td><td>${q.low1}</td></tr>`).join('')}</table><p>${slow.length ? 'Sixty is the aim. Anything well under it will look less smooth.' : 'Smooth all the way through.'}</p><p id="perfNote"></p><div class="row"><button class="go" id="again">Export report</button><button id="menuBtn">Menu</button></div>`;
   $('again').onclick = async () => { snd.tap(); $('perfNote').textContent = await exportReport(); }; $('menuBtn').onclick = () => tapGo(toTitle); show('result');
 }
 function settings(note) {
-  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + `<button data-k="gfx">Graphics<i>${GFX[save.gfx]}</i></button>` + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p><p>With tilt off, tap or hold a side of the screen to steer, hold the middle to sprint, and swipe up or down to hurdle or slide. Turn off Tap sides to steer to drag your thumb instead.</p>' + `<h3>Performance</h3><button data-k="meter" aria-pressed="${save.meter}">Show frame rate<i>${save.meter ? 'On' : 'Off'}</i></button><button data-x="test">Speed test<i>1 minute</i></button><button data-x="export">Export report<i>${perf.empty ? 'Play first' : 'Ready'}</i></button><p id="perfNote">${note || 'While you play, the game records its speed, processor and graphics load, heat, battery and memory. Nothing leaves your phone unless you export it and send it to somebody.'}</p>`;
+  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + `<button data-k="gfx">Graphics<i>${GFX[save.gfx]}</i></button>` + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p><p>With tilt off, tap or hold a side of the screen to steer, hold the middle to sprint, and swipe up or down to hurdle or slide. Turn off Tap sides to steer to drag your thumb instead.</p>' + `<h3>Performance</h3><button data-k="meter" aria-pressed="${save.meter}">Show frame rate<i>${save.meter ? 'On' : 'Off'}</i></button><button data-x="test">Speed test<i>2 minutes</i></button><button data-x="export">Export report<i>${perf.empty ? 'Play first' : 'Ready'}</i></button><p id="perfNote">${note || 'While you play, the game records its speed, processor and graphics load, heat, battery and memory. Nothing leaves your phone unless you export it and send it to somebody.'}</p>`;
   for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; if (b.dataset.x) { snd.tap(); if (b.dataset.x === 'test') return tapGo(runTest); return settings(perf.empty ? 'Nothing to export yet. Play a drive or run the speed test first.' : await exportReport()); } if (k === 'gfx') { const q = Object.keys(GFX); view.quality = save.gfx = q[(q.indexOf(save.gfx) + 1) % q.length]; titleScene(); } else save[k] = !save[k]; if (k === 'blur') view.blur = save.blur; if (k === 'buzz') { hap.on = save.buzz; feel('slam', 1); } if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'sides') input.taps = save.sides; if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); tell(); snd.tap(); settings(); };
 }
 // ---- the locker room: tap to wear it, tap a locked one to try it on
@@ -262,14 +262,14 @@ $('pick').onclick = () => { snd.unlock(); snd.tap(); levelGrid(); show('levels')
 $('help').onclick = () => { snd.unlock(); snd.tap(); show('how'); };
 $('opts').onclick = () => { snd.unlock(); snd.tap(); settings(); show('settings'); };
 for (const b of document.querySelectorAll('.back')) b.onclick = () => { snd.tap(); G.screen === 'locker' ? leaveLocker() : show('title'); };
-function pause() { if (G.bench) return endTest(true); if (G.mode !== 'play' && G.mode !== 'replay') return; perf.stash(); if (G.clip) { const c = G.clip; G.clip = null; c.stop(); $('hud').classList.remove('rec'); $('skipNote').textContent = 'tap to skip'; } /* a recording cannot be paused */ G.from = G.mode; G.mode = 'paused'; hap.stop(); input.enabled = false; input.reset(); show('paused'); snd.suspend(true); }
+function pause() { if (G.bench) return endTest(true); if (G.mode !== 'play' && G.mode !== 'replay') return; perf.stash(); if (G.clip) { const c = G.clip; G.clip = null; c.stop(); $('hud').classList.remove('rec'); $('skipNote').textContent = 'tap to skip'; } /* a recording cannot be paused */ G.from = G.mode; G.mode = 'paused'; G.still = 0; hap.stop(); input.enabled = false; input.reset(); show('paused'); snd.suspend(true); }
 function resume() { if (G.mode !== 'paused') return; G.mode = G.from; input.enabled = true; show(null); snd.suspend(false); last = performance.now(); }
 $('pauseBtn').onclick = pause; $('resume').onclick = resume; $('restart').onclick = () => { snd.suspend(false); tapGo(() => startLevel(G.li)); }; $('quit').onclick = () => { snd.suspend(false); tapGo(toTitle); };
 addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyP') G.mode === 'paused' ? resume() : pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); perf.stash(); snd.suspend(true); } else if (G.mode !== 'paused') snd.suspend(false); });
 // Android back button: returns true when the game used it.
 window.onAndroidBack = () => { if (G.mode === 'play' || G.mode === 'replay') { pause(); return true; } if (G.mode === 'paused') { resume(); return true; } if (G.screen === 'clip') { closeClip(); return true; } if (G.screen === 'locker') { leaveLocker(); return true; } if (G.screen && G.screen !== 'title') { G.screen === 'result' ? tapGo(toTitle) : show('title'); return true; } return false; };
-addEventListener('resize', () => { view.resize(); G.cut = true; });
+addEventListener('resize', () => { view.resize(); G.cut = true; G.still = 0; });
 
 // --------------------------------------------------------------- cameras
 // Low and close behind the runner. The faster he goes the lower, closer and wider it gets.
@@ -342,23 +342,26 @@ function hud(w) {
 }
 
 // ------------------------------------------------------------------ loop
-let last = performance.now(), slowFrames = 0, seen = last, gap = 16, odd = 0;
-const NOTED = new Set(['tackled', 'td', 'truck', 'stiffed', 'swept', 'shovedOff', 'grab', 'nick', 'injury', 'snap', 'call']); // worth having beside a slow moment
+let last = performance.now();
+const COVERS = new Set(['levels', 'how', 'settings']), pace = { n: 0, late: 0 };
+const NOTED = new Set(['tackled', 'td', 'truck', 'stiffed', 'swept', 'shove', 'shovedOff', 'breakFree', 'grab', 'nick', 'injury', 'snap', 'call']); // worth having beside a slow moment
 const stat = { mode: 'menu', calls: 0, tris: 0, scale: 1, men: 0 };
 function where() { // which stretch of the report this frame belongs to
-  const B = G.bench, li = G.li + 1; if (B) return B.t < 1 ? 'Test warm-up' : `Test ${G.runs}: L${li} ${view.grade}`;
+  const B = G.bench, li = G.li + 1; if (B) return B.t < 1 ? 'Test warm-up' : B.without ? `Cost ${G.runs}: ${B.without}` : `Test ${G.runs}: L${li} ${view.grade}`;
   return G.mode === 'play' ? `L${li} ${view.grade}` : G.mode === 'replay' ? `L${li} ${view.grade} replay` : 'Menus';
 }
 function frame(now) {
   requestAnimationFrame(frame); perf.beat(now);
-  gap += (Math.min(50, now - seen) - gap) * 0.05; seen = now; if (gap < 10.5 && (odd ^= 1)) return; // on a fast screen a steady 60 looks better than an uneven 100
+  // On a fast screen a steady 60 looks better than an uneven 100. Judged by the time since the last picture and nothing else, so a missed beat cannot upset it.
+  const busy = G.mode === 'play' || G.mode === 'replay' || G.mode === 'wait', beat = G.bench?.without ? 0 : busy ? 10.4 : 20; if (now - last < beat) return;
+  if (COVERS.has(G.screen) || (G.mode === 'paused' && (G.still = (G.still || 0) + 1) > 4)) { last = now; return perf.skip(); } // nothing to see, or nothing moving: let the phone cool
   const dt = now - last, real = Math.min(0.05, dt / 1000); last = now; if (document.hidden || G.manual) return perf.skip();
   const t = performance.now(); tick(real);
   const I = view.r.info.render, w = G.world; stat.mode = G.mode === 'play' || G.mode === 'replay' ? G.mode : 'menu'; stat.calls = I.calls; stat.tris = I.triangles; stat.scale = view.ratio; stat.men = 0; for (const d of w.defenders) if (!d.body.limp) stat.men++;
   perf.scene(where()); perf.frame(dt, performance.now() - t, G.simMs, stat); if (perf.line !== G.line) $('perf').textContent = save.meter ? G.line = perf.line : ''; $('perf').hidden = !save.meter || stat.mode === 'menu';
-  if (G.bench && G.mode === 'play' && (G.bench.t += Math.min(1, dt / 1000)) > LEG + 1) return leg(); // real seconds, however slow the phone
-  // drop resolution a notch if the device can't keep up
-  if (real > 0.0195 && G.mode === 'play' && !G.bench) { if (++slowFrames > 70) { if (view.ease()) perf.mark('graphics eased', Math.round(view.ratio * 100) / 100); slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 0.5);
+  if (G.bench && G.mode === 'play' && (G.bench.t += Math.min(1, dt / 1000)) > LEGS[G.bench.i].secs + 1) return leg(); // real seconds, however slow the phone
+  // Too many late pictures in the last few seconds: give a little sharpness away, sooner if the phone says it is hot.
+  if (G.mode === 'play' && !G.bench && w.state === 'live') { pace.n++; if (dt > 20) pace.late++; if (pace.n >= 200) { if (pace.late > pace.n * (perf.hot > 1 ? 0.06 : 0.1) && view.ease()) perf.mark('graphics eased', Math.round(view.ratio * 100) / 100); pace.n = pace.late = 0; } }
 }
 function tick(real) {
   const w = G.world; let meta = { real, n: 1 + w.defenders.length, kinds: G.kinds, held: w.ball.held, hand: w.player.hand, power: w.player.move === 'truck' ? 1 : w.power >= 1 ? 0.45 : 0, injuries: Object.fromEntries(Object.keys(w.injuries).map((k) => [k, grade(w.injuries[k])])) }, cam = chase, fx = real;
@@ -395,7 +398,7 @@ function tick(real) {
   view.focus = Math.max(0, (view.focus || 0) - real * (G.slow > 0 ? 0.5 : 3));
   G.hype = Math.max(0, (G.hype || 0) - real * 0.5); const base = G.mode === 'title' ? 0.12 : w.state === 'td' ? 1 : 0.15 + 0.35 * w.yards / 100 + 0.35 * G.hype; view.uHype.value = lerp(view.uHype.value, base, Math.min(1, real * 4)); snd.hype(base); snd.rain(view.look?.weather === 'rain' && G.mode !== 'paused' ? 1 : 0); snd.wind(G.mode === 'play' && w.state === 'live' && !w.player.body.limp ? clamp((Math.hypot(w.player.vx, w.player.vz) - 4) / 6, 0, 1) : 0);
   if (G.blind) { G.cut = true; return; }
-  perf.gpuBegin(); view.frame(G.snap, meta, G.mode === 'paused' ? 0 : Math.max(fx, 0.0001), cam); perf.gpuEnd();
+  perf.gpuBegin(); view.frame(G.snap, meta, G.mode === 'paused' ? 0 : Math.max(fx, 0.0001), cam); if (G.bench?.without) view.shoot(); perf.gpuEnd();
   if (G.clip && G.mode === 'replay') G.clip.frame();
 }
 // Test hooks: `manual` stops the clock, `blind` skips drawing, `cam` replaces the camera. See tools/play.cjs.

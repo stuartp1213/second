@@ -40,30 +40,37 @@ const FINAL = `uniform sampler2D t, bloom, shaft; uniform mat4 back; uniform vec
 
 export class Post {
   constructor(r) {
-    this.r = r; const gl = r.getContext(); this.half = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); gl.getExtension('OES_texture_half_float_linear');
+    this.r = r; const gl = this.gl = r.getContext(); this.half = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); gl.getExtension('OES_texture_half_float_linear');
     const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.quad = new T.Mesh(tri); this.quad.frustumCulled = false; this.scene = new T.Scene(); this.scene.add(this.quad); this.cam = new T.Camera();
     const U = (o) => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }]));
     this.down = pass(DOWN, U({ t: null, px: new T.Vector2(), knee: 0 })); this.up = pass(UP, U({ t: null, px: new T.Vector2(), k: 1 }), { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor });
     this.shaft = pass(SHAFT, U({ t: null, at: new T.Vector2(), aspect: 1 }));
     this.final = pass(FINAL, U({ t: null, bloom: null, shaft: null, back: new T.Matrix4(), lens: new T.Vector4(), lo: new T.Vector3(), hi: new T.Vector3(), sunCol: new T.Vector3(), tone: new T.Vector4(1, 1, 1, 0), smear: 0, glow: 0.6, rays: 0, time: 0, wet: 0, vig: 0.3, rush: 0, frost: 0, aspect: 1, focus: 0 }));
-    this.was = new T.Matrix4(); this.vp = new T.Matrix4(); this.V = new T.Vector3(); this.levels = 5; this.samples = 4; this.blurOn = true;
+    this.was = new T.Matrix4(); this.vp = new T.Matrix4(); this.V = new T.Vector3(); this.levels = 5; this.samples = 4; this.blurOn = true; this.plain = false;
+    // Phones draw in small tiles and are short of memory speed above all: anything not needed again must be thrown away before it is written out.
+    // This draws nothing, last of all in every pass, just to say that the depth picture is finished with.
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); const m = new T.MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: false, depthTest: false });
+    this.tail = new T.Mesh(g, m); this.tail.frustumCulled = false; this.tail.castShadow = true; this.tail.renderOrder = 1e6; this.tail.layers.enable(1); this.tail.onAfterRender = this.tail.onAfterShadow = () => this.gl.invalidateFramebuffer(this.gl.FRAMEBUFFER, [this.gl.DEPTH_ATTACHMENT]);
   }
+  // The runs of samples behind the smoothed edges are finished with as soon as they have been averaged.
+  spent() { const r = this.r, gl = this.gl, f = this.samples && r.properties.get(this.main).__webglMultisampledFramebuffer; if (!f) return; r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); }
   size(w, h) {
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); if (this.main && this.w === w && this.h === h && this.main.samples === this.samples) return; this.w = w; this.h = h;
     for (const t of [this.main, this.beam, ...(this.mips || [])]) t?.dispose();
-    const o = { type: this.half ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }; this.main = new T.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: this.samples });
+    const o = { type: this.half ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }; this.main = new T.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, resolveDepthBuffer: false, samples: this.samples });
     this.mips = Array.from({ length: this.levels }, (_, i) => new T.WebGLRenderTarget(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1)), o)); this.beam = new T.WebGLRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), { ...o, type: T.UnsignedByteType });
   }
-  draw(mat, to, clear = true) { this.quad.material = mat; const r = this.r, a = r.autoClear; r.autoClear = false; r.setRenderTarget(to); r.render(this.scene, this.cam); r.autoClear = a; }
+  // over: this adds to what is there. Otherwise every pixel is about to be replaced, so do not fetch the old ones.
+  draw(mat, to, over = false) { this.quad.material = mat; const r = this.r, a = r.autoClear; r.autoClear = false; r.setRenderTarget(to); if (to && !over) this.gl.invalidateFramebuffer(this.gl.FRAMEBUFFER, [this.gl.COLOR_ATTACHMENT0]); r.render(this.scene, this.cam); r.autoClear = a; }
   // o: { grade, sun: direction or null, sunCol, rays, dt, cut, rush, wet, frost, time }
   render(scene, cam, o) {
-    const r = this.r, F = this.final.uniforms, D = this.down.uniforms, B = this.up.uniforms; r.setRenderTarget(this.main); r.render(scene, cam);
-    let src = this.main; this.mips.forEach((m, i) => { D.t.value = src.texture; D.px.value.set(0.5 / m.width, 0.5 / m.height); D.knee.value = i ? 0 : 1.7; this.draw(this.down, m); src = m; });
-    for (let i = this.levels - 1; i > 0; i--) { const s = this.mips[i], to = this.mips[i - 1]; B.t.value = s.texture; B.px.value.set(0.5 / s.width, 0.5 / s.height); B.k.value = 0.85; this.draw(this.up, to); }
-    F.rays.value = 0; if (o.rays && o.sun) { const p = this.V.copy(cam.position).addScaledVector(o.sun, 100).project(cam), front = o.sun.dot(cam.getWorldDirection(this.f ||= new T.Vector3())); if (front > 0.15 && Math.abs(p.x) < 1.7 && Math.abs(p.y) < 1.7) { const S = this.shaft.uniforms; S.t.value = this.main.texture; S.at.value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5); S.aspect.value = cam.aspect; this.draw(this.shaft, this.beam); F.rays.value = o.rays * Math.min(1, (front - 0.15) * 3) * Math.max(0, 1 - Math.max(0, Math.abs(p.x) - 1) / 0.7); F.sunCol.value.copy(o.sunCol); } }
+    const r = this.r, F = this.final.uniforms, D = this.down.uniforms, B = this.up.uniforms; r.setRenderTarget(this.main); r.render(scene, cam); this.spent();
+    let src = this.main; if (!this.plain) this.mips.forEach((m, i) => { D.t.value = src.texture; D.px.value.set(0.5 / m.width, 0.5 / m.height); D.knee.value = i ? 0 : 1.7; this.draw(this.down, m); src = m; });
+    if (!this.plain) for (let i = this.levels - 1; i > 0; i--) { const s = this.mips[i], to = this.mips[i - 1]; B.t.value = s.texture; B.px.value.set(0.5 / s.width, 0.5 / s.height); B.k.value = 0.85; this.draw(this.up, to, true); }
+    F.rays.value = 0; if (o.rays && o.sun && !this.plain) { const p = this.V.copy(cam.position).addScaledVector(o.sun, 100).project(cam), front = o.sun.dot(cam.getWorldDirection(this.f ||= new T.Vector3())); if (front > 0.15 && Math.abs(p.x) < 1.7 && Math.abs(p.y) < 1.7) { const S = this.shaft.uniforms; S.t.value = this.main.texture; S.at.value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5); S.aspect.value = cam.aspect; this.draw(this.shaft, this.beam); F.rays.value = o.rays * Math.min(1, (front - 0.15) * 3) * Math.max(0, 1 - Math.max(0, Math.abs(p.x) - 1) / 0.7); F.sunCol.value.copy(o.sunCol); } }
     const t = Math.tan(cam.fov * Math.PI / 360); this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); F.back.value.multiplyMatrices(this.was, cam.matrixWorld); F.lens.value.set(t * cam.aspect, t, 0, 0);
-    F.smear.value = this.blurOn && !o.cut && o.dt > 0.002 ? Math.min(1.6, 0.0125 / o.dt) : 0; this.was.copy(this.vp);
-    const g = o.grade; F.t.value = this.main.texture; F.bloom.value = this.mips[0].texture; F.shaft.value = this.beam.texture; F.tone.value.set(g.exp, g.sat, g.con, 0); F.lo.value.fromArray(g.lo); F.hi.value.fromArray(g.hi); F.glow.value = g.glow; F.vig.value = g.vig; F.rush.value = o.rush || 0; F.focus.value = o.focus || 0; F.wet.value = o.wet || 0; F.frost.value = o.frost || 0; F.time.value = o.time % 600; F.aspect.value = cam.aspect;
+    F.smear.value = this.blurOn && !this.plain && !o.cut && o.dt > 0.002 ? Math.min(1.6, 0.0125 / o.dt) : 0; this.was.copy(this.vp);
+    const g = o.grade; F.t.value = this.main.texture; F.bloom.value = this.mips[0].texture; F.shaft.value = this.beam.texture; F.tone.value.set(g.exp, g.sat, g.con, 0); F.lo.value.fromArray(g.lo); F.hi.value.fromArray(g.hi); F.glow.value = this.plain ? 0 : g.glow; F.vig.value = g.vig; F.rush.value = o.rush || 0; F.focus.value = o.focus || 0; F.wet.value = o.wet || 0; F.frost.value = o.frost || 0; F.time.value = o.time % 600; F.aspect.value = cam.aspect;
     this.draw(this.final, null);
   }
 }

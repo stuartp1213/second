@@ -24,4 +24,9 @@ test('a report can be written, read back, and names nobody', () => {
   for (let i = 0; i < 200; i++) p.frame(i % 50 ? 16.7 : 60, 4, 0.3, info); p.second(1000, info); p.mark('tackled'); p.frame(80, 5, 0.3, info); assert.ok(!p.empty); const t = p.text(), r = JSON.parse(t.split('\nDATA\n')[1]); assert.equal(r.cols.length, r.rows[0].length); assert.deepEqual(r.cols, COLS); assert.equal(r.table[0].scene, 'L1 high'); assert.ok(r.table[0].long >= 4); assert.match(r.worst[0].after, /tackled/); assert.match(t, /54>54|50>50%/);
   p.stash(); assert.ok(JSON.parse(box['gridblocked-perf']).rows.length); assert.match(new Perf({ phone, store }).before, /L1 high/);
 });
+test('the speed test works out what each thing costs', () => {
+  const p = new Perf({ store: null, phone: null }), info = { mode: 'play', calls: 1, tris: 1, scale: 2, men: 1 };
+  for (const [n, ms] of [['nothing', 26], ['reflections', 22], ['nothing, again', 28]]) { p.scene('Cost 1: ' + n); for (let i = 0; i < 60; i++) p.frame(ms, 4, 0.3, info); }
+  assert.deepEqual(p.costs(1), [{ without: 'nothing', ms: 13, saves: null }, { without: 'reflections', ms: 11, saves: 2.5 }, { without: 'nothing, again', ms: 14, saves: null }]); p.cost = p.costs(1); assert.match(p.text(), /without reflections +11 +saves 2\.5/);
+});
 test('the version is the same everywhere', () => { const at = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.equal(JSON.parse(at('package.json')).version, VERSION); assert.ok(at('android/app/build.gradle').includes(`versionName '${VERSION}'`)); });
