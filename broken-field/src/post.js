@@ -12,7 +12,7 @@ const UP = `uniform sampler2D t; uniform vec2 px; uniform float k; vec3 g(float 
 // Sky that is not hidden, smeared away from the sun.
 const SHAFT = `uniform sampler2D t; uniform vec2 at; uniform float aspect;
   void main() { vec2 d = (at - vUv) / 22. * .92, p = vUv + d * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); float s = 0., w = 1.; for (int i = 0; i < 22; i++) { vec2 q = (p - at) * vec2(aspect, 1.); s += w * step(.97, texture2D(t, clamp(p, 0., 1.)).a) * smoothstep(.55, .0, length(q)); p += d; w *= .955; } gl_FragColor = vec4(vec3(s / 14.), 1.); }`;
-const FINAL = `uniform sampler2D t, bloom, shaft; uniform mat4 back; uniform vec4 lens; uniform vec3 lo, hi, sunCol; uniform vec4 tone; uniform float smear, glow, rays, time, wet, vig, rush, frost, aspect;
+const FINAL = `uniform sampler2D t, bloom, shaft; uniform mat4 back; uniform vec4 lens; uniform vec3 lo, hi, sunCol; uniform vec4 tone; uniform float smear, glow, rays, time, wet, vig, rush, frost, aspect, focus;
   float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + 1.), f.x), f.y); }
   vec2 drops(vec2 uv, float n, float s) { // beads that land, cling and slide off
@@ -28,9 +28,11 @@ const FINAL = `uniform sampler2D t, bloom, shaft; uniform mat4 back; uniform vec
       if (l > .0012) { float j = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) - .5, w = 1.; for (int i = 0; i < 9; i++) { vec4 q = texture2D(t, uv - v * ((float(i) + j) / 8. - .5)); float k = smoothstep(.02, .06, q.a); c += min(q.rgb, vec3(20.)) * k; w += k; } c /= w; }
     }
     c += texture2D(bloom, uv).rgb * glow; if (rays > 0.) c += sunCol * texture2D(shaft, uv).r * rays;
+    if (focus > 0.) { vec2 d = (uv - vec2(.5, .47)) * focus * smoothstep(.12, .6, edge) * .05; vec3 e = vec3(0.); float j = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); for (int i = 0; i < 10; i++) e += min(texture2D(t, uv - d * (float(i) + j) * .32).rgb, vec3(8.)); c = mix(c, e * .1, smoothstep(.15, .5, edge) * focus); }
     c *= tone.x; float y = dot(c, vec3(.2126, .7152, .0722)); c = max(vec3(0.), mix(vec3(y), c, tone.y));
     vec3 a = film(c); float yf = film(vec3(y)).r; a = mix(a, clamp(c * yf / max(y, 1e-4), 0., 1.), .3);  // mostly film, partly true to hue
     a = pow(a, vec3(.4545)); a = mix(vec3(.5), a, tone.z); y = dot(a, vec3(.3, .6, .1)); a = clamp(a + lo * (1. - y) * (1. - y) + hi * y * y, 0., 1.);
+    if (focus > 0.) { float k = focus * smoothstep(.1, .52, edge); a = mix(a, vec3(y) * vec3(.62, .82, 1.12), k * .8); a += vec3(.06, .1, .12) * focus * smoothstep(.3, .0, edge); } // the edges of the world drain away
     if (frost > 0.) { vec2 q = uv * vec2(aspect, 1.) * 17.; float n = vn(q) * .6 + vn(q * 2.7) * .3 + vn(q * 6.1) * .1; a = mix(a, vec3(.92, .97, 1.), frost * smoothstep(.52, .86, edge + .3 * (n - .4))); }
     a *= 1. - vig * smoothstep(.36, .92, edge * (1. + .12 * rush));
     gl_FragColor = vec4(a + (h1(gl_FragCoord.xy + fract(time)) - .5) * .014, 1.);
@@ -43,7 +45,7 @@ export class Post {
     const U = (o) => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }]));
     this.down = pass(DOWN, U({ t: null, px: new T.Vector2(), knee: 0 })); this.up = pass(UP, U({ t: null, px: new T.Vector2(), k: 1 }), { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor });
     this.shaft = pass(SHAFT, U({ t: null, at: new T.Vector2(), aspect: 1 }));
-    this.final = pass(FINAL, U({ t: null, bloom: null, shaft: null, back: new T.Matrix4(), lens: new T.Vector4(), lo: new T.Vector3(), hi: new T.Vector3(), sunCol: new T.Vector3(), tone: new T.Vector4(1, 1, 1, 0), smear: 0, glow: 0.6, rays: 0, time: 0, wet: 0, vig: 0.3, rush: 0, frost: 0, aspect: 1 }));
+    this.final = pass(FINAL, U({ t: null, bloom: null, shaft: null, back: new T.Matrix4(), lens: new T.Vector4(), lo: new T.Vector3(), hi: new T.Vector3(), sunCol: new T.Vector3(), tone: new T.Vector4(1, 1, 1, 0), smear: 0, glow: 0.6, rays: 0, time: 0, wet: 0, vig: 0.3, rush: 0, frost: 0, aspect: 1, focus: 0 }));
     this.was = new T.Matrix4(); this.vp = new T.Matrix4(); this.V = new T.Vector3(); this.levels = 5; this.samples = 4; this.blurOn = true;
   }
   size(w, h) {
@@ -61,7 +63,7 @@ export class Post {
     F.rays.value = 0; if (o.rays && o.sun) { const p = this.V.copy(cam.position).addScaledVector(o.sun, 100).project(cam), front = o.sun.dot(cam.getWorldDirection(this.f ||= new T.Vector3())); if (front > 0.15 && Math.abs(p.x) < 1.7 && Math.abs(p.y) < 1.7) { const S = this.shaft.uniforms; S.t.value = this.main.texture; S.at.value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5); S.aspect.value = cam.aspect; this.draw(this.shaft, this.beam); F.rays.value = o.rays * Math.min(1, (front - 0.15) * 3) * Math.max(0, 1 - Math.max(0, Math.abs(p.x) - 1) / 0.7); F.sunCol.value.copy(o.sunCol); } }
     const t = Math.tan(cam.fov * Math.PI / 360); this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); F.back.value.multiplyMatrices(this.was, cam.matrixWorld); F.lens.value.set(t * cam.aspect, t, 0, 0);
     F.smear.value = this.blurOn && !o.cut && o.dt > 0.002 ? Math.min(1.6, 0.0125 / o.dt) : 0; this.was.copy(this.vp);
-    const g = o.grade; F.t.value = this.main.texture; F.bloom.value = this.mips[0].texture; F.shaft.value = this.beam.texture; F.tone.value.set(g.exp, g.sat, g.con, 0); F.lo.value.fromArray(g.lo); F.hi.value.fromArray(g.hi); F.glow.value = g.glow; F.vig.value = g.vig; F.rush.value = o.rush || 0; F.wet.value = o.wet || 0; F.frost.value = o.frost || 0; F.time.value = o.time % 600; F.aspect.value = cam.aspect;
+    const g = o.grade; F.t.value = this.main.texture; F.bloom.value = this.mips[0].texture; F.shaft.value = this.beam.texture; F.tone.value.set(g.exp, g.sat, g.con, 0); F.lo.value.fromArray(g.lo); F.hi.value.fromArray(g.hi); F.glow.value = g.glow; F.vig.value = g.vig; F.rush.value = o.rush || 0; F.focus.value = o.focus || 0; F.wet.value = o.wet || 0; F.frost.value = o.frost || 0; F.time.value = o.time % 600; F.aspect.value = cam.aspect;
     this.draw(this.final, null);
   }
 }

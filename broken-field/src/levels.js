@@ -44,25 +44,25 @@ export const PATTERNS = {
 
 // Ten levels, three waves each. New ideas arrive one at a time, then combine.
 export const LEVELS = [
-  { name: 'First steps', blurb: 'Slow defenders and a dry field. Learn to juke.', look: 'day', foe: 'violet', skill: 0.6,
+  { name: 'First steps', blurb: 'Slow defenders and a dry field. Learn to juke.', look: 'day', foe: 'violet', skill: 0.6, team: 0, venue: 'town',
     waves: ['solo solo', 'solo cones solo', 'pair cones solo'], tips: ['juke', 'sprint', 'showboat'] },
-  { name: 'Leap day', blurb: 'Hurdles, and defenders who dive at your ankles.', look: 'day', foe: 'teal', skill: 0.66,
+  { name: 'Leap day', blurb: 'Hurdles, and defenders who dive at your ankles.', look: 'day', foe: 'teal', skill: 0.66, team: 0, venue: 'town',
     waves: ['hurdles solo diver', 'fence solo diver', 'zone fence diver solo'], tips: ['jump', 'dive', 'zone'] },
-  { name: 'Heavyweights', blurb: 'Linemen who are too big to run through. Usually.', look: 'dusk', foe: 'blue', skill: 0.72,
+  { name: 'Heavyweights', blurb: 'Linemen who are too big to run through. Usually.', look: 'dusk', foe: 'blue', skill: 0.72, team: 0, venue: 'town',
     waves: ['big solo', 'big hurdles bigs', 'solo bigs coolers diver'], tips: ['spin', 'slide', 'truck'] },
-  { name: 'Bumper course', blurb: 'Walls, benches and tackle dummies in the way.', look: 'day', foe: 'violet', skill: 0.78,
+  { name: 'Bumper course', blurb: 'Walls, benches and tackle dummies in the way.', look: 'day', foe: 'violet', skill: 0.78, team: 0.3, venue: 'bowl',
     waves: ['walls solo benches diver', 'dummies pair coolers solo', 'gate leap benches big'], tips: ['walls', 'turn', 'wind'] },
-  { name: 'Friday lights', blurb: 'Night game. Heat-seeking safeties join in.', look: 'night', foe: 'teal', skill: 0.84,
-    waves: ['missile pair zone solo', 'pair missile hurdles diver', 'bodyguard dummies missile divers'], tips: ['missile', null, null] },
-  { name: 'Mud bowl', blurb: 'Driving rain. Every cut slides.', look: 'rain', foe: 'blue', skill: 0.86, grip: 0.55,
+  { name: 'Friday lights', blurb: 'Night game. Heat-seeking safeties join in.', look: 'night', foe: 'teal', skill: 0.84, team: 0.45, venue: 'town',
+    waves: ['missile pair zone solo', 'pair missile hurdles diver', 'bodyguard dummies missile divers'], tips: ['missile', 'team', null] },
+  { name: 'Mud bowl', blurb: 'Driving rain. Every cut slides.', look: 'rain', foe: 'blue', skill: 0.86, team: 0.5, venue: 'bowl', grip: 0.55,
     waves: ['mud solo diver pair', 'mud bigs hurdles missile', 'pair mud leap bodyguard'], tips: ['mud', null, null] },
-  { name: 'Demolition', blurb: 'More obstacles than grass.', look: 'dusk', foe: 'violet', skill: 0.88,
+  { name: 'Demolition', blurb: 'More obstacles than grass.', look: 'dusk', foe: 'violet', skill: 0.88, team: 0.6, venue: 'bowl',
     waves: ['sleds pair fence missile', 'gate dummies divers leap', 'sleds bodyguard fence divers dummies pair'], tips: [] },
-  { name: 'Whiteout', blurb: 'Snow, poor footing and fresh legs.', look: 'snow', foe: 'blue', skill: 0.96, grip: 0.68,
+  { name: 'Whiteout', blurb: 'Snow, poor footing and fresh legs.', look: 'snow', foe: 'blue', skill: 0.96, team: 0.65, venue: 'bowl', grip: 0.68,
     waves: ['pair missile divers zone bigs', 'line divers coolers bodyguard pair', 'trio hurdles blitz diver'], tips: [] },
-  { name: 'Rivalry week', blurb: 'They have watched the film. They know you.', look: 'night', foe: 'teal', skill: 1.05,
+  { name: 'Rivalry week', blurb: 'They have watched the film. They know you.', look: 'dome', foe: 'teal', skill: 0.95, team: 0.7, venue: 'dome',
     waves: ['line missile divers sleds trio', 'trio blitz divers bigs', 'gate blitz leap trio'], tips: [] },
-  { name: 'The championship', blurb: 'Everything they have, all at once.', look: 'final', foe: 'gold', skill: 1.2,
+  { name: 'The championship', blurb: 'Everything they have, all at once.', look: 'final', foe: 'gold', skill: 1.02, team: 0.78, venue: 'arena',
     waves: ['line divers blitz fence trio', 'pair blitz divers trio bigs', 'blitz trio line leap bodyguard divers'], tips: [] },
 ];
 export const WAVES = 3;
@@ -75,7 +75,7 @@ export function layout(names, seed) {
 
 export function waveSetup(li, wi) {
   const s = LEVELS[li];
-  return { items: layout(s.waves[wi].split(' '), 1000 * (li + 1) + 37 * wi), skill: s.skill + wi * 0.02, grip: s.grip ?? 1, look: s.look, foe: s.foe, tip: s.tips[wi] || null };
+  return { items: layout(s.waves[wi].split(' '), 1000 * (li + 1) + 37 * wi), skill: s.skill + wi * 0.02, grip: s.grip ?? 1, look: s.look, venue: s.venue, team: s.team, foe: s.foe, tip: s.tips[wi] || null };
 }
 // Medal score targets scale with how much there is to beat.
 export function medals(li) {

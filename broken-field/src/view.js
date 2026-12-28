@@ -6,20 +6,21 @@ import * as T from '../vendor/three.module.min.js';
 import { J, N } from './body.js';
 import { PROPS } from './props.js';
 import { HALF_W } from './world.js';
-import { LOOKS } from './looks.js';
+import { LOOKS, HERO, KITS } from './looks.js';
 import { AIR, lit, flat, sheer, canvas, noise } from './materials.js';
 import { Sky } from './sky.js';
 import { Post } from './post.js';
 import { Weather } from './weather.js';
-import { Players, NEAR, MAX } from './players.js';
-import { buildStadium, follow, MIRROR, HYPE, FEET, merge, tint, box, cyl, cap } from './stadium.js';
+import { Players, NEAR, MAX, SNOW } from './players.js';
+import { HYPE, WAVE, HOME, AWAY } from './crowd.js';
+import { buildStadium, follow, MIRROR, FEET, merge, tint, box, cyl, cap } from './stadium.js';
 
 // Three grades of picture. ratio: most screen pixels per CSS pixel; mirror: size of the wet-turf reflection.
 const DROP = { at: new T.Vector3(), dir: new T.Vector3(), up: new T.Vector3(0, 1, 0), size: new T.Vector3(), q: new T.Quaternion() };
 export const QUALITY = {
-  high: { ratio: 2, samples: 4, shadow: 2048, mirror: 0.4, grass: 15000, rain: 1, big: true, levels: 5, empty: 0 },
-  medium: { ratio: 1.5, samples: 4, shadow: 1024, mirror: 0.25, grass: 6000, rain: 0.6, big: false, levels: 5, empty: 2 },
-  low: { ratio: 1, samples: 0, shadow: 1024, mirror: 0, grass: 0, rain: 0.4, big: false, levels: 4, empty: 4 },
+  high: { ratio: 2, samples: 4, shadow: 2048, mirror: 0.4, grass: 15000, rain: 1, big: true, levels: 5, space: 0.94, upper: 0.97, near: 26, flags: 34 },
+  medium: { ratio: 1.5, samples: 4, shadow: 1024, mirror: 0.25, grass: 6000, rain: 0.6, big: false, levels: 5, space: 1.1, upper: 0.7, near: 16, flags: 50 },
+  low: { ratio: 1, samples: 0, shadow: 1024, mirror: 0, grass: 0, rain: 0.4, big: false, levels: 4, space: 1.4, upper: 0.45, near: 0, flags: 90 },
 };
 const pads = (l) => l.map(([g, c]) => tint(g, c)), NAVY = 0x23203c;
 const PROP_GEO = {
@@ -35,7 +36,7 @@ const PROP_GEO = {
 const X = new T.Vector3(), Y = new T.Vector3(), M = new T.Matrix4(), V = new T.Vector3(), HIDE = new T.Matrix4().makeScale(0, 0, 0), C = new T.Color();
 
 export class View {
-  set seeThroughFrom(m) { NEAR.value = m; } // reset to 0 before each camera runs
+  set seeThroughFrom(m) { NEAR.value = m; } // reset to 0 before each camera runs; below 0 it goes for the runner as well
   constructor(el, quality = 'high') {
     const r = this.r = new T.WebGLRenderer({ canvas: el, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.toneMapping = T.NoToneMapping; noise();
@@ -43,7 +44,7 @@ export class View {
     this.camPos = new T.Vector3(0, 3, 8); this.camAt = new T.Vector3(0, 1, -5); this.shake = 0; this.fov = 60; this.dirX = 0; this.dirZ = -1;
     this.sun = new T.DirectionalLight(0xffffff, 2); this.sun.castShadow = true; const s = this.sun.shadow; s.camera.left = -15; s.camera.right = 15; s.camera.top = 20; s.camera.bottom = -14; s.camera.near = 1; s.camera.far = 90; s.bias = -0.0006; s.normalBias = 0.02;
     this.back = new T.DirectionalLight(0xffffff, 1); this.hemi = new T.HemisphereLight(0xffffff, 0x88cc88, 0.4); for (const l of [this.sun, this.back, this.hemi]) l.layers.enable(1); this.scene.add(this.sun, this.sun.target, this.back, this.back.target, this.hemi);
-    this.uHype = HYPE; this.gore = true; this.calm = false; this.time = 0; this.set = new T.Group(); this.scene.add(this.set); this.wasAt = new T.Vector3(); this.feet = new Float32Array(MAX * 2);
+    this.uHype = HYPE; this.focus = 0; this.gore = true; this.calm = false; this.time = 0; this.set = new T.Group(); this.scene.add(this.set); this.wasAt = new T.Vector3(); this.feet = new Float32Array(MAX * 2);
     this.sky = new Sky(r); this.sky.dome.layers.enable(1); this.scene.add(this.sky.dome); this.post = new Post(r); this.players = new Players(this.scene); this.buildProps(); this.buildFx(); this.quality = quality;
   }
   // Changing it rebuilds the ground on the next setScene.
@@ -60,7 +61,7 @@ export class View {
     Y.set(ux, uy, uz).normalize(); X.set(rx, ry, rz); X.addScaledVector(Y, -X.dot(Y)); if (X.lengthSq() < 1e-6) X.set(1, 0, 0).addScaledVector(Y, -Y.x);
     X.normalize(); V.crossVectors(X, Y); M.makeBasis(X.multiplyScalar(s), Y.multiplyScalar(s), V.multiplyScalar(s)); M.setPosition(ox, oy, oz); return M;
   }
-  paint(world, foe) { this.players.paint(world, foe); this.feet.fill(1); }
+  paint(world, foe, hero) { this.players.paint(world, foe, hero); this.feet.fill(1); }
 
   // ----------------------------------------------------------------- props
   buildProps() {
@@ -74,13 +75,14 @@ export class View {
   }
 
   // --------------------------------------------------------------- setting
-  setScene(lookName, world) {
-    const L = LOOKS[lookName], q = this.q; this.look = L;
-    if (this.lookName !== lookName) {
-      this.lookName = lookName; if (this.stad) { this.set.remove(this.stad.g); this.stad.g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } o.dispose?.(); }); }
-      AIR.uWet.value = L.wet || 0; this.scene.environment = this.sky.set(L, L.lamp > 3 ? L.lamp * 1.5 : 0); this.scene.environmentIntensity = L.env;
+  // colours: what the home and away fans wear.
+  setScene(lookName, world, venue = 'bowl', colours = {}) {
+    const L = LOOKS[lookName], q = this.q, key = [lookName, venue, colours.home, colours.away].join(); this.look = L;
+    if (this.lookName !== key) {
+      this.lookName = key; this.crowdUp = 0.2; this.crowdDown = 0; if (this.stad) { this.set.remove(this.stad.g); this.stad.g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } o.dispose?.(); }); }
+      AIR.uWet.value = L.wet || 0; SNOW.value = L.weather === 'snow' ? 1 : 0; L.weather === 'snow' ? this.uSoil.value.set(0.16, 0.26, 0.2) : this.uSoil.value.set(0.13, 0.075, 0.035); this.scene.environment = this.sky.set(L, L.lamp > 3 ? L.lamp * 1.5 : 0); this.scene.environmentIntensity = L.env;
       this.sun.color.setHex(L.sun); this.sun.intensity = L.sunI; this.hemi.color.setHex(L.top).lerp(C.setHex(0xffffff), 0.5); this.hemi.groundColor.setHex(L.ground); this.hemi.intensity = 0.5; this.back.color.setHex(L.back[0]); this.back.intensity = L.back[1]; this.players.rim(L.rim);
-      this.stad = buildStadium(L, q); this.set.add(this.stad.g); this.wx = new Weather(L, this.stad.g, q.rain, this.calm); this.wx.onThunder = (s) => this.onThunder?.(s);
+      this.stad = buildStadium(L, q, venue, colours); this.set.add(this.stad.g); this.wx = new Weather(L, this.stad.g, q.rain, this.calm); this.wx.onThunder = (s) => this.onThunder?.(s);
     }
     if (this.extra) { this.set.remove(this.extra); this.extra.traverse((o) => o.geometry?.dispose()); }
     const g = this.extra = new T.Group(); this.set.add(g); this.mudM ||= [[0x2e1c0e, 0.6], [0x3d2614, 0.22], [0x4a3019, 0.1]].map(([color, roughness]) => lit({ color, roughness }, { key: 'mud', f: [['normal_fragment_maps', '{ vec2 q = (texture2D(uNoise, vAir.xz * 1.4).rg - .5) * .8 * roughness; normal = normalize((viewMatrix * vec4(normalize(vec3(q.x, 1., q.y)), 0.)).xyz); }']] }));
@@ -88,6 +90,13 @@ export class View {
       const s = new T.ShapeGeometry(new T.Shape(pts)).rotateX(-Math.PI / 2); [[1.08, 0.012], [1, 0.018], [0.62, 0.022]].forEach(([k, y], i) => { const p = new T.Mesh(s, this.mudM[i]); p.scale.set(k, 1, k); p.position.set(m.x, y, m.z); p.receiveShadow = true; p.renderOrder = 3; g.add(p); }); }
     this.zones = world.zones.map((z) => { const f = new T.Mesh(new T.PlaneGeometry(z.w * 2, z.l * 2).rotateX(-Math.PI / 2), sheer({ map: this.chevrons() }, { key: 'glow' }, true)); f.position.set(z.x, 0.03, z.z); f.renderOrder = 8; f.userData = { z }; g.add(f); return f; });
     this.fxClear(); this.cut = true;
+  }
+  // What just happened, as far as the crowd is concerned: 'up' (everyone out of their seats), 'down' (heads in hands), 'wave'.
+  react(what, secs = 2.5) { if (what === 'wave') { if (WAVE.value < 0) this.waveT = 0; } else { this.mood = what; this.moodT = secs; } }
+  stepCrowd(dt) {
+    this.moodT = Math.max(0, (this.moodT || 0) - dt); const h = HYPE.value, on = this.moodT > 0, up = on && this.mood === 'up' ? 1 : on ? 0.12 : 0.1 + 0.75 * h, down = on && this.mood === 'down' ? 1 : 0, k = Math.min(1, dt * 5);
+    HOME.uUp.value += (up - HOME.uUp.value) * k; HOME.uDown.value += (down - HOME.uDown.value) * k; AWAY.uUp.value += ((down ? 1 : on ? 0.05 : 0.1 + 0.3 * h) - AWAY.uUp.value) * k; AWAY.uDown.value += ((on && this.mood === 'up' ? 1 : 0) - AWAY.uDown.value) * k; // one end's joy is the other's misery
+    if (this.waveT != null) { this.waveT += dt / 9; WAVE.value = this.waveT; if (this.waveT > 1.4) { this.waveT = null; WAVE.value = -1; } else WAVE.value = this.waveT % 1; } else WAVE.value = -1;
   }
   screen(a, b) { this.stad?.screen(a, b); }
   chevrons() { return this._ch ||= canvas(128, 256, (c, w, h) => { c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 22; for (let y = -20; y < h + 60; y += 64) { c.beginPath(); c.moveTo(8, y + 44); c.lineTo(w / 2, y); c.lineTo(w - 8, y + 44); c.stroke(); } c.lineWidth = 8; c.strokeRect(0, 0, w, h); }); }
@@ -104,14 +113,22 @@ export class View {
     this.fxP = Array.from({ length: n }, () => ({ l: 0 })); this.fxI = 0; this.scene.add(this.fx);
     const sp = []; for (let k = 0; k < 9; k++) { const a = k * 2.4, r = k ? 0.75 + 0.4 * (k % 3) : 0; sp.push(new T.CircleGeometry(k ? 0.12 + 0.09 * (k % 4) : 0.85, 16).translate(Math.cos(a) * r, Math.sin(a) * r, 0)); }
     this.splN = 220; this.splI = 0; this.spl = new T.InstancedMesh(merge(sp).rotateX(-Math.PI / 2), lit({ color: 0x8a0010, roughness: 0.12, polygonOffset: true, polygonOffsetFactor: -2 }, { key: 'splat' }), this.splN); this.spl.count = 0; this.spl.frustumCulled = false; this.spl.receiveShadow = true; this.scene.add(this.spl);
+    // torn turf: soil shows through, ragged at the edges, with a lip of thrown-up grass
+    this.mkN = 180; this.mkI = 0; const mg = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); mg.setAttribute('which', new T.InstancedBufferAttribute(new Float32Array(this.mkN * 2), 2)); this.uSoil = { value: new T.Vector3() };
+    const mm = lit({ transparent: true, depthWrite: false, roughness: 0.95 }, { key: 'mark', end: 'clear', uniforms: { uSoil: this.uSoil }, vs: 'attribute vec2 which; varying vec4 vMk;', fs: 'uniform vec3 uSoil; varying vec4 vMk; float mkH = 0.;', v: [['begin_vertex', 'vec3 transformed = position; vMk = vec4(position.xz, which);']], f: [['color_fragment', `vec2 q = vMk.xy; float n = texture2D(uNoise, vAir.xz * 1.6 + vMk.w).r, n2 = texture2D(uNoise, vAir.xz * 5.7).g, a; if (vMk.z > .5) { float gouge = max(1. - abs(q.x - .38) / .24, 1. - abs(q.x + .34) / .2); a = gouge * smoothstep(1., .25, abs(q.y)) * (.5 + 1.1 * n) - .28; } else a = 1. - length(q) * (1.05 + .5 * n2) - .35 * (1. - n); mkH = smoothstep(.0, .3, a); float edge = smoothstep(.0, .1, a) * smoothstep(.3, .1, a); diffuseColor.rgb = mix(uSoil * (.55 + .8 * n2), vec3(.1, .17, .03) * (.6 + n), edge * .55 * step(uSoil.g, uSoil.r)); diffuseColor.a = smoothstep(.0, .14, a) * .92;`], ['roughnessmap_fragment', 'float roughnessFactor = mix(.95, .35, uWet);'], ['normal_fragment_maps', '{ vec2 q = (texture2D(uNoise, vAir.xz * 2.6).rg - .5) * 1.5; normal = normalize((viewMatrix * vec4(normalize(vec3(q.x, 1., q.y)), 0.)).xyz); }']] });
+    mm.blending = T.CustomBlending; mm.blendSrc = T.SrcAlphaFactor; mm.blendDst = T.OneMinusSrcAlphaFactor; mm.blendSrcAlpha = T.ZeroFactor; mm.blendDstAlpha = T.OneFactor; this.mk = new T.InstancedMesh(mg, mm, this.mkN); this.mk.count = 0; this.mk.frustumCulled = false; this.mk.receiveShadow = true; this.mk.renderOrder = 5; this.scene.add(this.mk);
     const spikes = canvas(256, 256, (c) => { c.translate(128, 128); for (let i = 0; i < 26; i++) { const a = i * 2.4, l = 56 + (i * 37 % 70), w = 3 + (i * 13 % 6); c.save(); c.rotate(a); const r = c.createLinearGradient(24, 0, l, 0); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.35, 'rgba(255,255,255,.95)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.beginPath(); c.moveTo(24, -1); c.lineTo(l * 0.5, -w); c.lineTo(l, 0); c.lineTo(l * 0.5, w); c.lineTo(24, 1); c.fill(); c.restore(); } });
     this.star = new T.Mesh(new T.PlaneGeometry(3, 3), sheer({ map: spikes, depthTest: false }, { key: 'pow', end: 'raw' }, true)); this.star.material.color.setRGB(3.2, 2.3, 0.9); this.star.visible = false; this.star.renderOrder = 30; this.scene.add(this.star); this.starT = 1;
     const ring = canvas(128, 128, (c) => { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 16; c.beginPath(); c.arc(64, 64, 50, 0, 7); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.arc(64, 64, 50, 0, 7); c.stroke(); }, false);
     this.rings = new T.InstancedMesh(new T.PlaneGeometry(2.2, 2.2).rotateX(-Math.PI / 2), sheer({ map: ring }, { key: 'glow' }, true), MAX); this.rings.instanceColor = new T.InstancedBufferAttribute(new Float32Array(MAX * 3), 3); this.rings.frustumCulled = false; this.rings.renderOrder = 9; this.scene.add(this.rings);
     const wn = 56, wm = new T.InstancedMesh(box(0.01, 0.01, 1), sheer({ opacity: 0 }, { key: 'wind' }, true), wn); wm.frustumCulled = false; wm.renderOrder = 21; this.scene.add(wm); this.wind = { m: wm, z: 0, p: Array.from({ length: wn }, () => { const a = Math.random() * Math.PI * 2, r = 2.1 + Math.random() * 4.2; return [Math.cos(a) * r, Math.abs(Math.sin(a)) * r * 0.8 + 0.15, Math.random() * 26, 0.6 + Math.random()]; }) };
   }
+  // Marks that stay: 'skid' where he cut, 'divot' where somebody landed. size in metres, yaw along the way he was going.
+  mark(kind, x, z, size, yaw = Math.random() * 6.3) {
+    const i = this.mkI++ % this.mkN, skid = kind === 'skid', s = size * (0.85 + Math.random() * 0.4); M.makeRotationY(-yaw).scale(V.set(skid ? s * 0.55 : s, 1, skid ? s * 1.7 : s)).setPosition(x, 0.0145 + (i % 24) * 0.00035, z); this.mk.setMatrixAt(i, M); this.mk.geometry.attributes.which.setXY(i, skid ? 1 : 0, Math.random()); this.mk.count = Math.min(this.mkN, this.mkI); this.mk.instanceMatrix.needsUpdate = this.mk.geometry.attributes.which.needsUpdate = true;
+  }
   splat(x, z, r) { if (!this.gore) return; const i = this.splI++ % this.splN; M.makeRotationY(Math.random() * 6.3).scale(V.set(r, 1, r)); M.setPosition(x, 0.024 + (i % 20) * 0.0004, z); this.spl.setMatrixAt(i, M); this.spl.count = Math.min(this.splN, this.splI); this.spl.instanceMatrix.needsUpdate = true; }
-  hose() { this.spl.count = 0; this.splI = 0; } // wash the pitch between levels
+  hose() { this.spl.count = this.mk.count = 0; this.splI = this.mkI = 0; } // wash the pitch between levels
   blood(x, y, z, n, v) { if (this.gore) this.burst(x, y, z, { n: Math.ceil(n * 1.7), v, r: 0.03, cols: [0xa80014, 0xc8102a, 0x80000c], life: 2.5, g: 11, up: 1.3, wet: 1 }); }
   teeth(x, y, z, n) { if (this.gore) this.burst(x, y, z, { n, v: 4.5, r: 0.032, cols: [0xffffff, 0xfff0d0], life: 1.6, g: 10, up: 1.5 }); }
   fxClear() { for (const p of this.fxP) p.l = 0; this.starT = 1; }
@@ -147,10 +164,10 @@ export class View {
     if (this.zones) for (const z of this.zones) { z.visible = !z.userData.z.hit; const k = 1.1 + 0.5 * Math.sin(this.time * 6); z.material.color.setRGB(k * 1.2, k * 0.85, k * 0.12); }
     if (this.stad.blimp) this.stad.blimp.position.x = -40 + Math.sin(this.time * 0.05) * 30;
     const d = L.dir, l = 44 / Math.hypot(...d), sx = px + this.dirX * 7, sz = pz + this.dirZ * 7; this.sun.position.set(sx + d[0] * l, d[1] * l, sz + d[2] * l); this.sun.target.position.set(sx, 0, sz); this.back.position.set(px - d[0], 14, pz - Math.max(8, Math.abs(d[2]))); this.back.target.position.set(px, 0, pz); this.hemi.intensity = 0.5 + 3 * AIR.uFlash.value;
-    this.kicks(snap, n, dt); this.stepWind(dt); this.stepFx(dt); this.wx.step(dt, c.position, this.dirX, this.dirZ, vx, vz); follow(this.stad, c.position.x, c.position.z, this.dirX, this.dirZ);
+    this.stepCrowd(dt); this.kicks(snap, n, dt); this.stepWind(dt); this.stepFx(dt); this.wx.step(dt, c.position, this.dirX, this.dirZ, vx, vz); follow(this.stad, c.position.x, c.position.z, this.dirX, this.dirZ);
 
     this.r.info.reset(); this.mirror(L); this.r.shadowMap.needsUpdate = true;
-    this.post.blurOn = !this.calm && this.blur !== false; this.post.render(this.scene, c, { grade: L.grade, sun: L.rays ? this.sky.sunV ||= new T.Vector3() : null, sunCol: AIR.uAirSun.value, rays: L.rays, dt: meta.real ?? dt, cut, rush: this.rush || 0, wet: L.wet && !this.calm ? 1 : 0, frost: L.weather === 'snow' ? 0.35 : 0, time: this.time });
+    this.post.blurOn = !this.calm && this.blur !== false; this.post.render(this.scene, c, { grade: L.grade, sun: L.rays ? this.sky.sunV ||= new T.Vector3() : null, sunCol: AIR.uAirSun.value, rays: L.rays, dt: meta.real ?? dt, cut, rush: this.rush || 0, focus: this.focus || 0, wet: L.wet && !this.calm ? 1 : 0, frost: L.weather === 'snow' ? 0.35 : 0, time: this.time });
   }
   // The world upside down, for wet turf to reflect.
   mirror(L) {

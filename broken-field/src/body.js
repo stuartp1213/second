@@ -93,7 +93,7 @@ export class Body {
       set(13 + k, kx + SHIN * m * Math.sin(sp), ky - SHIN * Math.cos(sh) * Math.cos(sp), kz + SHIN * Math.sin(sh) * Math.cos(sp));
     }
     const low = Math.min(L[40], L[43], L[34], L[37]);
-    const base = (ANKLE - low + q[16]) * s + py;
+    const base = this.hang != null ? this.hang * s + py : (ANKLE - low + q[16]) * s + py; // hang: held in the air by the hips
     const c = Math.cos(yaw), sn = Math.sin(yaw), T = this.target;
     for (let i = 0; i < N; i++) {
       const lx = L[i * 3] * s, lz = L[i * 3 + 2] * s;

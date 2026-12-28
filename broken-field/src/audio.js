@@ -9,7 +9,7 @@ export class Sound {
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
     try {
       const c = this.c = new A(); this.out = c.createGain(); this.out.gain.value = this.on ? 0.8 : 0;
-      const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
+      const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination); this.mix = comp;
       const b = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; const bp = c.createBiquadFilter(); bp.type = type; bp.frequency.value = f; bp.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(bp).connect(g).connect(this.out); s.start(); return { g, bp }; };
       this.air = loop('bandpass', 260, 0.6); this.wet = loop('bandpass', 3600, 0.4);
@@ -24,6 +24,8 @@ export class Sound {
     const bed = (k) => { const g = c.createGain(); g.gain.value = 0; g.connect(this.stand); if (this.say[k]) for (const [rate, at, vol] of [[1, Math.random(), 1], [0.93, Math.random(), 0.35]]) { const s = c.createBufferSource(), q = c.createGain(); q.gain.value = vol; s.buffer = this.say[k]; s.loop = true; s.loopStart = 0.15; s.loopEnd = 0.15 + LOOP; s.playbackRate.value = rate; s.connect(q).connect(g); s.start(0, 0.15 + at * LOOP); } return g; };
     this.talk = bed('murmur'); this.yell = bed('cheer'); this.swell = 0.5; this.swellTo = 0.5; this.swellAt = 0;
   }
+  // The same mix, for a recording.
+  feed() { if (!this.c) return null; this.tape ||= (() => { const d = this.c.createMediaStreamDestination(); this.mix.connect(d); return d; })(); return this.tape.stream; }
   // One noise from the whole ground.
   all(k, vol, rate = 1, at = 0) { const c = this.c, b = this.say?.[k]; if (!b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate * (0.97 + Math.random() * 0.06); g.gain.value = vol; s.connect(g).connect(this.out); s.start(c.currentTime + at); }
   // They catch their breath as the hit lands, and then you hear them.
@@ -45,6 +47,10 @@ export class Sound {
   splash() { this.n(0.16, 1800, 400, 0.14, 'bandpass'); }
   whoosh() { this.n(0.24, 500, 2600, 0.22, 'bandpass', 1.5); }
   slide() { this.n(0.6, 1400, 350, 0.3, 'bandpass', 0.8); }
+  // time standing still: one slow heartbeat under everything
+  still() { this.o(0.5, 78, 38, 0.8); this.o(0.4, 70, 36, 0.55, 'sine', 0.2); this.n(0.5, 2600, 200, 0.16, 'bandpass', 0.8); this.gasp(1); }
+  // a defender barking the call
+  shout() { for (const [at, f] of [[0, 190], [0.17, 230]]) { this.o(0.12, f, f * 0.8, 0.09, 'sawtooth', at); this.n(0.1, 1100, 700, 0.16, 'bandpass', 3, at); } }
   hit(v) { const k = Math.min(1, v / 9); this.o(0.22 + k * 0.2, 150, 38, 0.4 + 0.6 * k); this.n(0.12 + 0.12 * k, 3200, 300, 0.25 + 0.5 * k); if (k > 0.5) this.n(0.07, 5200, 2200, 0.35 * k, 'bandpass', 3); }
   clunk(kind) { if (kind === 'cone') return this.o(0.08, 420, 260, 0.2, 'triangle'); this.o(0.16, kind === 'wall' || kind === 'dummy' ? 130 : 300, 70, 0.4, 'triangle'); this.n(0.1, 1800, 300, 0.25); }
   squelch() { this.n(0.22, 900, 180, 0.5, 'bandpass', 4); this.n(0.16, 1600, 300, 0.3, 'bandpass', 5, 0.05); }

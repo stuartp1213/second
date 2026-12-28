@@ -1,7 +1,7 @@
 // Flat copies of everything that moves, and a ring buffer of them for replays.
 import { N } from './body.js';
 
-export const sizeOf = (w) => (1 + w.defenders.length) * N * 3 + w.props.length * 7 + 3 + 1 + w.defenders.length;
+export const sizeOf = (w) => (1 + w.defenders.length) * N * 3 + w.props.length * 7 + 3 + 2 * (1 + w.defenders.length);
 
 // Write world state into out, `back` seconds before the latest step (for smooth slow motion).
 export function capture(w, out, back = 0) {
@@ -9,6 +9,7 @@ export function capture(w, out, back = 0) {
   for (const a of [w.player, ...w.defenders]) { const { x, v } = a.body; for (let i = 0; i < N * 3; i++) out[o++] = x[i] - v[i] * back; }
   for (const p of w.props) { for (let i = 0; i < 3; i++) out[o++] = p.p[i]; for (let i = 0; i < 4; i++) out[o++] = p.q[i]; }
   for (let i = 0; i < 3; i++) out[o++] = w.ball.x[i];
+  for (const a of [w.player, ...w.defenders]) out[o++] = a.gaze;
   for (const a of [w.player, ...w.defenders]) out[o++] = a.body.limp && a.limpT < 2.2 ? 1 : 0; // knocked out?
   return out;
 }

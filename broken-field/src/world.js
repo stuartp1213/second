@@ -5,6 +5,7 @@ import { Prop, collideProp } from './props.js';
 import * as Pose from './poses.js';
 import { cadence, landed } from './gait.js';
 import { fall, goDown } from './react.js';
+import { huddle, station } from './huddle.js';
 
 // How hard each kind drives through a tackle: his legs are still pushing when he hits.
 const DRIVE = { backer: 2.9, missile: 2.5, big: 3.4, diver: 1.6 };
@@ -24,7 +25,13 @@ export const JUKES = {
   fake:  { T: 0.4, pose: Pose.fake, turn: (u) => 0.5 * Math.sin(Math.PI * Math.min(1, u / 0.5)) },
   cross: { T: 0.4, pose: Pose.cross, turn: (u) => -0.85 * Math.sin(Math.PI * u) },
   spin:  { T: 0.48, pose: (d, u) => Pose.spin(u), turn: (u) => Math.PI * 2 * u * u * (3 - 2 * u) },
+  // earned with medals (see locker.js)
+  stutter: { T: 0.44, pose: Pose.stutter, turn: () => 0 },
+  swim:  { T: 0.42, pose: Pose.swim, turn: (u) => -0.45 * Math.sin(Math.PI * Math.min(1, u / 0.7)) },
+  whirl: { T: 0.48, pose: Pose.whirl, turn: (u) => Math.PI * 2 * u * u * (3 - 2 * u) },
 };
+export const STARTERS = ['cut', 'hop', 'fake', 'cross', 'spin'];
+const FINE = 0.25; // seconds from contact: leave a move this late and time stands still
 const SIDESTEP = 0.32;
 export const COST = { left: 0.13, right: 0.13, spin: 0.2, jump: 0.14, slide: 0.17, stiff: 0.16, truck: 0 };
 const SWING = 3.8;      // radians a second the view comes round at most
@@ -62,7 +69,8 @@ class Actor {
     this.yaw = yaw; this.speed = 0;
     this.vx = 0; this.vz = 0; this.px = 0; this.pz = 0; // px,pz: velocity from shoves
     this.phase = Math.random() * 6; this.t = 0;
-    this.balance = 1; this.touching = new Map();
+    this.balance = 1; this.touching = new Map(); this.gaze = 0; // which way he is looking, off the way he faces
+    this.grime = new Float32Array(6); // front, back, legs, shins, helmet, arms: how filthy, 0 to 1
     this.cur = Float64Array.from({ length: NP }, (_, i) => Pose.idle(0, false)[i] || 0); this.off = new Float64Array(NP); this.rate = 16; this.spinYaw = 0;
   }
   // `kind` names the pose. Within one kind the body tracks it exactly, so a
@@ -105,6 +113,8 @@ export class World {
     this.t = 0; this.state = 'ready'; this.stateT = 0;
     this.events = [];
     this.reactions = level.reactions !== false; // off: they fall like sacks
+    this.team = level.team ?? 0; this.play = null; this.huddleT = 0.5; // how often defenders work together
+    this.jukes = level.jukes || STARTERS; this.party = Pose.PARTY[level.party] || Pose.PARTY.arms; this.wet = level.look === 'rain'; this.nickT = -9;
     this.hitV = 0; this.clash = 0; this.brittle = Math.random() < 0.2;
     this.score = 0; this.combo = 1; this.comboT = 0; this.power = level.power ?? 0;
     this.stats = { evades: 0, trucks: 0, clean: true };
@@ -114,6 +124,7 @@ export class World {
     const p = this.player = new Actor(0, 1.5, 0, 1, 1);
     Object.assign(p, { isPlayer: true, move: null, moveT: 0, cool: 0, lat: 0, last: null, lastT: 9, stamina: 1, buffer: null, bufT: 0, hand: 1, stiffSide: -1, view: 0, viewV: 0, course: 0, about: 0 }); // view: the way you are looking; course: the way he has been going lately; about: which way he is turning right round
     this.injuries = { ...noInjuries(), ...level.injuries }; this.applyInjuries();
+    if (level.grime) p.grime.set(level.grime);
     p.settle(Pose.idle(0, true));
     this.ball = { x: [0, 0, 0], v: [0, 0, 0], held: true };
     for (const it of level.items || []) this.add(it);
@@ -124,7 +135,8 @@ export class World {
     const x = it.x, z = -it.y * YD;
     if (it.k in TYPES) {
       const T = TYPES[it.k], d = new Actor(x, z, Math.PI, T.scale, T.mass);
-      Object.assign(d, { T, kind: it.k, st: 'wait', wake: it.wake ?? 21, estX: 0, estZ: 0, near: 9, touched: false, judged: false, commitT: 0 });
+      d.grime.forEach((_, i) => (d.grime[i] = (this.level.worn || 0) * Math.random()));
+      Object.assign(d, { T, kind: it.k, st: 'wait', role: null, lane: 0, pointT: 0, wake: it.wake ?? 21, estX: 0, estZ: 0, near: 9, touched: false, judged: false, commitT: 0 });
       d.settle(Pose.ready(d.phase));
       this.defenders.push(d);
     } else if (it.k === 'mud') this.mud.push({ x, z, rx: it.rx ?? 3, rz: it.rz ?? 3.2 });
@@ -169,6 +181,34 @@ export class World {
 
   emit(type, data = {}) { this.events.push({ type, ...data }); }
   setState(s) { this.state = s; this.stateT = 0; }
+  // The same man, going low.
+  low(d) { const { scale, mass, speed, accel, react, hunt, power } = TYPES[d.kind]; return { ...TYPES.diver, scale, mass, speed, accel, react, hunt, power }; }
+
+  // Heads turn to whatever matters: the runner to the nearest trouble, with a glance over his shoulder
+  // now and then when he is being hunted; everybody else to the runner.
+  eyes(dt) {
+    const p = this.player, k = 1 - Math.exp(-9 * dt), to = (a, x, z) => wrapPi(Math.atan2(x - a.x, -(z - a.z)) - a.yaw);
+    let want = 0;
+    if (!p.body.limp && this.state === 'live' && !p.move) {
+      let best = 11, hunted = null; want = clamp((p.swerve || 0) * 0.8, -0.8, 0.8);
+      for (const d of this.defenders) { if (d.body.limp || d.judged) continue; const r = Math.hypot(d.x - p.x, d.z - p.z) - (d.st === 'commit' || d.st === 'dive' ? 3 : 0), a = to(p, d.x, d.z); if (Math.abs(a) < 1.7) { if (r < best && d.st !== 'wait') { best = r; want = a; } } else if (d.hunting && r < 6 && (!hunted || r < hunted.r)) hunted = { r, a }; }
+      if (hunted && best > 6 && this.t % 1.8 < 0.6) want = Math.sign(hunted.a) * 1.35;
+    } else if (!p.body.limp && !this.ball.held && this.state === 'live') want = to(p, this.ball.x[0], this.ball.x[2]);
+    p.gaze += (clamp(want, -1.35, 1.35) - p.gaze) * k;
+    for (const d of this.defenders) d.gaze += ((d.body.limp || d.st === 'dive' ? 0 : clamp(to(d, p.x, p.z), -1.2, 1.2)) - d.gaze) * k;
+  }
+  // Whatever part of him is dragged along the ground picks some of it up.
+  soil(dt) {
+    for (const a of [this.player, ...this.defenders]) {
+      const g = a.grime, x = a.body.x, v = a.body.v; if (!a.body.limp && a.move !== 'slide' && a.st !== 'dive' && !a.trip) continue;
+      const s = Math.hypot(v[6], v[8]), wet = (this.wet ? 1.8 : 1) * (this.mud.some((m) => ((a.x - m.x) / m.rx) ** 2 + ((a.z - m.z) / m.rz) ** 2 < 1) ? 4 : 1), k = Math.min(1, s / 4) * wet * dt * 0.75; if (k <= 0) continue;
+      const add = (i, n) => (g[i] = Math.min(1, g[i] + n));
+      if (Math.min(x[4], x[7]) < 0.3) { // which side of him is down? forward is up the spine crossed with the shoulders
+        const ux = x[3] - x[6], uz = x[5] - x[8], rx = x[12] - x[9], rz = x[14] - x[11], fy = (uz * rx - ux * rz) / 0.2; add(0, k * clamp(0.5 - fy, 0, 1)); add(1, k * clamp(0.5 + fy, 0, 1));
+      }
+      if (Math.min(x[J.KNL * 3 + 1], x[J.KNR * 3 + 1]) < 0.24) add(2, k); if (Math.min(x[J.FTL * 3 + 1], x[J.FTR * 3 + 1]) < 0.16) add(3, k); if (x[1] < 0.26) add(4, k); if (Math.min(x[J.HAL * 3 + 1], x[J.HAR * 3 + 1], x[J.ELL * 3 + 1], x[J.ELR * 3 + 1]) < 0.16) add(5, k * 0.8);
+    }
+  }
   get yards() { return clamp(-this.player.z / YD, 0, 100); }
 
   points(n) { const v = Math.round(n * this.combo); this.score += v; this.tally.tricks += v; return v; }
@@ -184,9 +224,12 @@ export class World {
     const p = this.player;
     if (this.state === 'ready' && input.go) { this.setState('live'); this.emit('snap'); }
     this.stepPlayer(input, dt);
+    huddle(this, dt);
     for (const d of this.defenders) this.stepDefender(d, dt);
+    this.eyes(dt);
     this.physics(dt);
     this.wear();
+    this.soil(dt);
     this.stepBall(dt);
     this.judge(dt);
     if (this.combo > 1 && this.state === 'live') { this.comboT -= dt; if (this.comboT <= 0) { this.combo = 1; this.emit('comboEnd'); } }
@@ -219,7 +262,7 @@ export class World {
     const sprint = live && inp.sprint && p.stamina > 0 && !inp.showboat && !p.gassed;
     p.showing = live && !!inp.showboat && !p.move && p.balance > 0.6 && Math.cos(p.yaw) > 0.2; // nobody cheers a man going the wrong way
     if (live) want = p.showing ? 5.7 : sprint ? 9.4 : 7.4;
-    if (this.state === 'td') want = Math.max(0, 5.5 - this.stateT * 4);
+    if (this.state === 'td') want = Math.max(0, this.party.slide && this.stateT > 0.7 ? this.party.slide * (1 - (this.stateT - 0.7) / 1.1) : 5.5 - this.stateT * 4);
     if (this.state === 'oob') want = Math.max(0, 5 - this.stateT * 5);
     p.stamina = clamp(p.stamina + dt * (sprint ? -0.2 * (1 + this.sev('ribs')) : 0.13 * (1 - 0.4 * this.sev('ribs'))), 0, 1);
     if (p.stamina <= 0) p.gassed = true; else if (p.stamina > 0.3) p.gassed = false;
@@ -229,6 +272,7 @@ export class World {
     if (muddy) want *= 0.68;
     want *= Math.max(0.45, 1 - 0.2 * held) * (0.55 + 0.45 * p.balance);
     if (p.move === 'truck') want = Math.max(want, 9.6);
+    if (p.trip) want *= 0.7;
     if (!p.move) want *= 1 - 0.15 * Math.min(1, Math.abs(p.viewV) / 2.4 + Math.max(0, Math.abs(p.swerve || 0) - 0.9)); // nobody corners flat out
     if (p.move === 'slide') want = p.slideV * (1 - 0.35 * p.moveT / p.slideT);
     const grip = this.grip * (muddy ? 0.6 : 1);
@@ -242,7 +286,7 @@ export class World {
     p.course += (p.yaw - p.course) * (1 - Math.exp(-4 * dt));
 
     // moves
-    p.lat = 0; p.spinYaw = 0;
+    p.lat = 0; p.spinYaw = 0; b.hang = null;
     if (p.move) {
       p.moveT += dt;
       const t = p.moveT;
@@ -274,10 +318,24 @@ export class World {
     const before = p.phase, sp = Math.hypot(p.vx, p.vz);
     const limpBeat = this.sev('legR') - this.sev('legL');
     p.phase += dt * cadence(sp) * (1 + 0.4 * limpBeat * Math.cos(p.phase)); // hurry off the bad leg
-    if (sp > 2 && p.y <= 0 && p.move !== 'slide' && landed(before, p.phase)) this.emit('step', { x: p.x, z: p.z, hard: p.sprinting, muddy });
+    if (sp > 2 && p.y <= 0 && p.move !== 'slide' && landed(before, p.phase)) { if (muddy || this.wet) p.grime[3] = Math.min(1, p.grime[3] + (muddy ? 0.09 : 0.012)); this.emit('step', { x: p.x, z: p.z, hard: p.sprinting, muddy }); }
 
     let g, kind = p.move || 'run'; const m = p.hand < 0; // poses are drawn ball-in-right-hand
-    if (this.state === 'td' && this.stateT > 0.7) { g = Pose.celebrate(p.t); kind = 'td'; }
+    if (p.trip) { // a hand down, and he is away again
+      const T = p.trip, was = T.t; T.t += dt; if (was < 0.17 && T.t >= 0.17) { const h = (m ? J.HAR : J.HAL) * 3; p.grime[5] = Math.min(1, p.grime[5] + 0.12); this.emit('handDown', { x: b.x[h], z: b.x[h + 2] }); }
+      if (p.move || !live || T.t > 0.62) { p.trip = null; if (live && T.t > 0.62) this.emit('saved', { pts: this.points(100) }); }
+    }
+    if (this.demo?.move && this.demo.t > 0) { // trying a juke on in the locker room: there and back
+      const S = JUKES[this.demo.move], c = this.demo.t / 1.5, w = c % 1, d = Math.floor(c) % 2 ? 1 : -1, u = Math.min(1, w * 1.5 / S.T); p.x = d * (-0.55 + 1.1 * u * u * (3 - 2 * u)); p.spinYaw = -d * S.turn(u);
+      g = w * 1.5 < S.T ? S.pose(d * (m ? -1 : 1), u) : Pose.idle(p.t, true); kind = 'demo';
+    }
+    const jig = this.demo?.move ? -1 : this.demo ? this.demo.t : this.state === 'td' ? this.stateT - 0.7 : -1; // showing off
+    if (jig > 0) {
+      const F = this.party; g = F.pose(jig); kind = 'td'; if (F.turn) p.spinYaw = F.turn(jig);
+      if (F.hop) { const [h, a] = F.hop(jig); if (a > 0 && a < Math.PI * 2) { b.hang = 0.72 + h; g = [...g]; g[0] -= a; for (const i of [3, 4, 9, 10]) g[i] += a; g[15] = 0; } }
+      if (F.drop && jig > F.drop && this.ball.held && !this.demo) { this.ball.held = false; this.ball.v = [Math.sin(p.yaw) * 1.5, -12, -Math.cos(p.yaw) * 1.5]; this.emit('spiked'); }
+    }
+    else if (g) { /* already posed */ }
     else if (this.state === 'oob' && this.stateT > 0.8) { g = Pose.catchBreath(p.t); kind = 'puffed'; }
     else {
       const ph = m ? p.phase + Math.PI : p.phase;
@@ -288,6 +346,7 @@ export class World {
       else if (p.move === 'slide') g = Pose.slide();
       else if (p.move === 'truck') g = Pose.truck(ph);
       else if (p.move === 'stiff') g = Pose.stiff(ph, m ? -p.stiffSide : p.stiffSide);
+      else if (p.trip) { g = Pose.topple(ph, p.trip.t / 0.62); kind = 'topple'; }
       else if (p.balance < 0.7) { g = Pose.stumble(ph, Math.min(1, sp / 9)); kind = 'stumble'; }
       else if (p.showing) { g = Pose.showboat(ph); kind = 'showboat'; }
       else g = Pose.run(ph, clamp(sp / 9, 0.1, 1), true);
@@ -339,6 +398,7 @@ export class World {
       p.stiffSide = side; p.stiffHit = false;
       if (this.canStiff(-side)) p.hand = -side;     // tuck the ball in the other arm
     }
+    if (m !== 'stiff' && m !== 'truck') this.cutFine();
     p.stamina -= COST[m] * (1 + 0.5 * this.sev('ribs')); if (p.stamina <= 0) { p.stamina = 0; p.gassed = true; }
     p.move = m; p.moveT = 0; p.moveV = p.speed; p.buffer = null; p.last = m; p.lastT = 0;
     if (m === 'jump') { p.vy = 5.1 * (1 - 0.1 * Math.max(this.sev('legL'), this.sev('legR'))); p.y = 0.021; }
@@ -356,6 +416,20 @@ export class World {
     if (n && !this.grips.length) this.emit('breakFree');
     this.emit('move', { move: m, style: way && m !== 'spin' ? p.style : null });
   }
+  // How late did he leave it? Marks every man who was about to hit him.
+  cutFine() {
+    const p = this.player; let first = null;
+    for (const d of this.defenders) {
+      if (d.body.limp || d.judged || (d.st !== 'commit' && d.st !== 'dive' && d.st !== 'wrap')) continue; const t = this.contact(d); if (t > FINE) continue;
+      d.fine = this.t; first ||= d;
+    }
+    if (first && this.t - this.nickT > 0.9) { this.nickT = this.t; this.emit('nick', { d: first }); }
+  }
+  // Seconds until this man hits the runner if neither changes course; 9 if he is going to miss.
+  contact(d) {
+    const p = this.player, x = d.x - p.x, z = d.z - p.z, vx = d.vx - p.vx - p.px, vz = d.vz - p.vz - p.pz, v2 = vx * vx + vz * vz; if (v2 < 1) return 9;
+    const t = -(x * vx + z * vz) / v2; if (t < 0 || Math.hypot(x + vx * t, z + vz * t) > 1.15) return 9; return Math.max(0, t - 0.7 / Math.sqrt(v2));
+  }
   endMove(cool) { const p = this.player; p.move = null; p.cool = cool; p.lastT = 0; }
 
   // ------------------------------------------------------------- defenders
@@ -372,7 +446,7 @@ export class World {
       const calm = Math.hypot(b.v[i], b.v[i + 1], b.v[i + 2]) < 1.6;
       const dazed = d.trucked ? 3 : d.swept || d.stiffed ? 1.7 : 0.6; // a miss barely slows him; a proper hit does
       if (d.limpT > dazed && calm && !this.grips.some((g) => g.d === d) && !(this.state === 'down')) {
-        b.limp = false; b.muscle = 0.02; d.st = 'getup'; d.upT = 0; d.y = 0; d.speed = 0; d.vx = d.vz = d.px = d.pz = 0; d.balance = 1; d.trucked = d.swept = d.stiffed = false;
+        b.limp = false; b.muscle = 0.02; d.st = 'getup'; d.upT = 0; d.y = 0; d.speed = 0; d.vx = d.vz = d.px = d.pz = 0; d.balance = 1; d.trucked = d.swept = d.stiffed = false; d.T = TYPES[d.kind]; d.role = null; d.fine = 0;
         const s = J.SHR * 3, q = J.SHL * 3;
         d.yaw = Math.atan2(b.x[s + 2] - b.x[q + 2], b.x[s] - b.x[q]);
         d.settleOn(Pose.crouch());
@@ -421,18 +495,20 @@ export class World {
       const lead = clamp(dist / (T.speed + 5), 0, 1.1);
       tx = rx + d.estX * lead; tz = rz + d.estZ * lead;
       want = chaseOver ? 0 : T.speed * (0.85 + 0.15 * this.skill);
+      const S = !behind && !chaseOver && station(this, d, HALF_W); if (S) { tx = S.x; tz = S.z; if (S.hold) want *= clamp(Math.hypot(tx, tz) / 1.5, 0, 1.12); }
       if (behind) {
         // Beaten men keep coming. The further back, the harder they run, so the
         // pack settles a few yards behind a steady run and closes on anything slower.
         want = chaseOver || dist > 26 || (d.kind === 'big' && dist > 12) ? 0 : (T.hunt + clamp((dist - 5) * 0.3, 0, 1.9)) * (0.94 + 0.06 * this.skill) + (p.showing ? 0.9 : 0); // nobody likes a show-off
+        if (d.lane && dist > 3.4) { tx += Math.cos(p.course) * d.lane; tz += Math.sin(p.course) * d.lane; }
       }
       // from behind he gathers himself for a good half second first, so there is time to answer the arrow
-      if (!chaseOver && (behind ? dist < 3 && cl > 0.3 : tta < T.commit && dist < 8)) {
+      if (!chaseOver && (behind ? dist < 3 && cl > 0.3 : tta < T.commit && dist < 8 && !S?.hold)) {
         d.st = 'commit'; d.commitT = 0; d.rear = behind; this.emit('commit', { d });
         if (behind) { d.near = 9; d.judged = d.touched = false; }
       }
       const s = clamp(Math.hypot(d.vx, d.vz) / 9, 0.1, 1);
-      goal = want ? Pose.run(d.phase, s, false) : (this.state === 'td' ? Pose.catchBreath(d.t) : Pose.idle(d.t, false));
+      d.pointT -= dt; goal = want ? d.pointT > 0 && this.play ? Pose.point(d.phase, s, this.play.side * Math.sign(Math.cos(d.yaw))) : Pose.run(d.phase, s, false) : (this.state === 'td' ? Pose.catchBreath(d.t) : Pose.idle(d.t, false));
     } else if (d.st === 'commit') {
       d.commitT += dt;
       const lead = clamp(tta, 0, 0.7);
@@ -442,12 +518,12 @@ export class World {
       // Caught gathering himself from behind, he bites: a well-timed move makes him dive at thin air.
       const fooled = d.rear && d.commitT > 0.08 && p.moveT < 0.25 && (p.move === 'left' || p.move === 'right' || p.move === 'spin' || p.move === (T.low ? 'jump' : 'slide'));
       // a linebacker who sees you go to ground early stays up, and pays for it
-      if ((d.rear ? fooled || (d.commitT > 0.55 && dist < T.range) : tta < T.launch) && !(p.move === 'slide' && d.kind === 'backer' && !d.rear)) {
+      if ((d.rear ? fooled || (d.commitT > 0.55 && dist < T.range) : tta < T.launch) && !(p.move === 'slide' && d.kind === 'backer' && !d.rear) && !(d.mate && this.t - d.mate.leapT < 0.4)) { // never on top of his partner
         const l = Math.hypot(tx, tz) || 1, sp = d.rear ? Math.hypot(vx, vz) + T.lunge : Math.hypot(d.vx, d.vz) * 0.75 + T.burst;
         if (T.wrap) { d.st = 'wrap'; d.wrapT = 0; d.speed = sp; d.yaw = Math.atan2(tx, -tz); } else {
           d.st = 'dive'; d.diveT = 0; d.vx = tx / l * sp; d.vz = tz / l * sp; d.vy = T.vy; d.y = 0.02; d.yaw = Math.atan2(tx, -tz);
         }
-        this.emit('launch', { d });
+        d.leapT = this.t; this.emit('launch', { d });
       } else if (d.commitT > (d.rear ? 2 : 1.1) || (d.rear && dist > 3.8)) { d.st = 'chase'; }
     } else if (d.st === 'wrap') { // big men stay on their feet and grab
       d.wrapT += dt; want = T.speed * 0.6; goal = Pose.wrap();
@@ -637,7 +713,8 @@ export class World {
 
   hurt(a, dmg, v, by) {
     if (dmg <= 0.01) return;
-    a.balance -= dmg;
+    a.balance -= dmg; if (v > 5) a.grime[4] = Math.min(1, a.grime[4] + 0.05);
+    if (a === this.player && this.state === 'live' && a.balance > 0 && a.balance < 0.64 && dmg > 0.1 && !a.move && !a.trip && !this.grips.length && a.y <= 0.02 && a.speed > 4) a.trip = { t: 0 };
     a.body.muscle = Math.max(0.15, Math.min(a.body.muscle, 1 - dmg * 1.1));
     if (a.balance <= 0) {
       if (a === this.player) { if (this.state === 'live') this.tackled(v, by); } else { a.goLimp(); if (!(by === this.player)) this.emit('pileup', { d: a }); }
@@ -697,7 +774,7 @@ export class World {
     this.hitV = v; p.balance = 0; const was = [p.vx + p.px, p.vz + p.pz, p.y > 0.05]; p.goLimp(); p.move = null;
     if (by.T && !by.stiffed && !by.swept) this.wrapUp(by, was);
     if (this.showPts > 20) this.emit('showLost', { pts: Math.round(this.showPts) }); this.showPts = 0;
-    this.emit('tackled', { v, clash: this.clash || 0, by: by.kind || 'obstacle', x: p.x, z: p.z });
+    this.emit('tackled', { v, clash: this.clash || 0, by: by.kind || 'obstacle', d: by.T ? by : null, x: p.x, z: p.z });
     if (v > 7 || Math.random() < 0.25 || !this.canStiff(p.hand)) this.fumble();
   }
   fumble() {
@@ -741,15 +818,17 @@ export class World {
       if (threat) d.near = Math.min(d.near, r);
       // brushing past underneath someone is still a clean escape
       const under = !p.body.limp && !this.grips.length && (p.move === 'slide' || (p.last === 'slide' && p.lastT < 0.5)) && !d.T.low;
-      if (d.touched && !under) { d.judged = true; continue; }
+      const brushed = d.fine && this.t - d.fine < 1.6 && !p.body.limp && !this.grips.length && p.balance > 0.6; // a sleeve is not a tackle
+      if (d.touched && !under && !brushed) { d.judged = true; continue; }
       if (d.rear && !(d.body.limp && r > 1.3)) continue; // from behind, he has to dive and miss
       // beaten once the runner is past, having come close while they were lunging
       if (d.near < 2.7 && this.ahead(d) < -0.5 && r > 0.9 && !p.body.limp) {
         d.judged = true; if ((d.beaten = (d.beaten || 0) + 1) > 3) continue; // the same man only pays three times
         this.stats.evades++;
         const how = p.lastT < 0.9 && p.last !== 'truck' ? p.last : null;
-        this.bump(); this.power = Math.min(1, this.power + 0.25);
-        this.emit('evade', { d, how, style: how === 'left' || how === 'right' ? p.style : null, rear: !!d.rear, close: d.near < 1.5, pts: this.points(how ? 200 : 100) });
+        const fine = !!d.fine && this.t - d.fine < 1.6; if (fine) this.stats.fine = (this.stats.fine || 0) + 1;
+        this.bump(); this.power = Math.min(1, this.power + (fine ? 0.5 : 0.25));
+        this.emit('evade', { d, how, fine, style: how === 'left' || how === 'right' ? p.style : null, rear: !!d.rear, close: d.near < 1.5, pts: this.points(fine ? 400 : how ? 200 : 100) });
       }
     }
     for (const z of this.zones) if (!z.hit && Math.abs(p.x - z.x) < z.w && Math.abs(p.z - z.z) < z.l) { z.hit = true; this.bump(); this.emit('zone', { pts: this.points(300), z }); }

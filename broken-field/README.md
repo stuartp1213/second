@@ -1,4 +1,4 @@
-# Broken Field
+# GridBlocked
 
 A physics-driven American football running game for Android, in the spirit of
 *Backbreaker: Tackle Alley*. One runner, 100 yards, and everybody else trying to
@@ -7,7 +7,7 @@ flatten you. Ten levels of three drives each; four downs per level.
 ## Play it
 
 - **Android:** build the APK (below), or download `broken-field-apk` from the latest
-  *Broken Field* run under the repository's Actions tab, then open it on your phone.
+  *GridBlocked* run under the repository's Actions tab, then open it on your phone.
 - **Browser:** `npm start`, then open http://localhost:8080. No install step.
 
 | | Tilt (either way up) | Upright, one thumb | Sideways, two thumbs | Keys |
@@ -15,7 +15,7 @@ flatten you. Ten levels of three drives each; four downs per level.
 | Steer | tip the phone | drag anywhere | drag on the left side | A / D |
 | Turn, as far as you like | keep it tipped | keep your thumb over, or pull down to run back | keep the stick over, or pull it down to run back | hold A / D, or S to run back |
 | Sprint | hold a thumb anywhere | push up and hold | push the stick up | W |
-| Juke: one of five moves, picked at random | swipe left or right | flick left or right | arrow buttons | Q / E |
+| Juke: one of the moves you have earned, picked at random | swipe left or right | flick left or right | arrow buttons | Q / E |
 | Hurdle | swipe up | flick up | up button | Space |
 | Slide | swipe down | flick down | down button | C |
 | Spin free when grabbed | swipe left or right | flick left or right, or tap | arrow or circling-arrow buttons | Q / E / R |
@@ -29,6 +29,16 @@ in case your phone needs them turned down.
 Every move but the truck costs stamina, and steering gets heavier the faster you go.
 Beaten defenders get up and chase; a steady run just holds them off, showboating does not.
 
+- **Cut it fine.** Dodge in the last quarter of a second and time slows, the crowd gasps, and you
+  get bonus points and half a truck meter.
+- **Watch for pairs.** From level 4 on, defenders work together: one herds you at the touchline
+  where another waits, or two come in high and low. The call flashes up as they start.
+- **Locker room.** Medals (thirty in all) unlock kits, helmets, celebrations and new jukes.
+  None of them make you faster.
+- **Replays.** Tackles replay from several cameras, and *Watch it back* does the same after a
+  touchdown. *Save clip* records the replay as a video; on Android it goes to Movies/GridBlocked
+  and can be shared from there (Android 10 or later).
+
 ## How it is put together
 
 The game is plain JavaScript modules with no build step. `android/` is a thin native
@@ -39,16 +49,21 @@ wrapper that copies the game into the app and runs it full screen, offline.
   animated pose. Hits weaken the muscles; losing balance switches them off.
 - `src/gait.js` – the sprint cycle. Planted feet are solved so they do not slide.
 - `src/poses.js` – the poses the muscles aim for, including limps.
+- `src/huddle.js` – how defenders agree a plan. `src/locker.js` – everything medals unlock.
 - `src/props.js` – rigid-body obstacles. `src/levels.js` – levels as lists of named patterns.
 - `src/view.js` – the camera, and the order everything is drawn in (Three.js). It uses:
   - `src/sculpt.js` – models the player from blended solids at load; `src/players.js` dresses and moves him.
-  - `src/stadium.js` – pitch, grass, stands, lights. `src/weather.js` – rain, snow, lightning and so on.
+  - `src/stadium.js` – pitch, grass, stands, lights, and the four grounds. `src/crowd.js` – the people in them. `src/town.js` – the small-town ground.
+  - `src/replay.js` – picks the replay cameras. `src/clip.js` – records and saves them.
+  - `src/weather.js` – rain, snow, lightning and so on.
   - `src/sky.js` – scatters sunlight through the air; lights the sky, the haze and the reflections.
   - `src/materials.js` – the shared surfaces. `src/post.js` – motion blur, glow, light shafts, colour grade.
   - `src/looks.js` – every colour and lighting setting, one block per setting.
 - `src/input.js` – touch, tilt and keyboard. `src/gesture.js` – tells flicks from drags. `src/main.js` – menus, HUD, camera, replays.
 
 To change a level, edit its pattern lists in `src/levels.js`, then run `npm run balance`.
+
+What might come next is in [ROADMAP.md](ROADMAP.md).
 
 ## Tools
 

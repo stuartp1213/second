@@ -2,17 +2,23 @@ package com.brokenfield.game;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -24,6 +30,7 @@ import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Collections;
 import java.util.Map;
 
@@ -71,10 +78,73 @@ public class MainActivity extends Activity {
                     v.setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, r - l, b - t))));
         }
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
+        web.addJavascriptInterface(new Phone(), "Phone");
         web.setWebViewClient(new Client());
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
         hideBars();
+    }
+
+    /**
+     * What the game may ask of the phone: put a replay clip in the gallery, and offer it to other apps.
+     * Only the game's own files ever run in this WebView, so nobody else can call it.
+     */
+    private class Phone {
+        private Uri clip;
+        private String type;
+        private OutputStream out;
+        private boolean saved;
+
+        // From Android 10 an app can add its own videos to the gallery without asking for any permission.
+        @JavascriptInterface public boolean clips() { return Build.VERSION.SDK_INT >= 29; }
+
+        @JavascriptInterface public synchronized boolean begin(String mime) {
+            if (!clips()) return false;
+            drop();
+            saved = false;
+            type = "video/mp4".equals(mime) ? "video/mp4" : "video/webm";
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Video.Media.DISPLAY_NAME, "GridBlocked " + System.currentTimeMillis() + (type.endsWith("mp4") ? ".mp4" : ".webm"));
+            v.put(MediaStore.Video.Media.MIME_TYPE, type);
+            v.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/GridBlocked");
+            v.put(MediaStore.Video.Media.IS_PENDING, 1);
+            try {
+                clip = getContentResolver().insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+                out = clip == null ? null : getContentResolver().openOutputStream(clip);
+            } catch (IOException | RuntimeException e) { drop(); }
+            return out != null;
+        }
+
+        @JavascriptInterface public synchronized void add(String part) {
+            if (out == null) return;
+            try { out.write(Base64.decode(part, Base64.NO_WRAP)); } catch (IOException | RuntimeException e) { drop(); }
+        }
+
+        @JavascriptInterface public synchronized boolean save() {
+            if (out == null) return false;
+            try {
+                out.close();
+                out = null;
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Video.Media.IS_PENDING, 0);
+                getContentResolver().update(clip, v, null, null);
+                return saved = true;
+            } catch (IOException | RuntimeException e) { drop(); return false; }
+        }
+
+        @JavascriptInterface public synchronized void share() {
+            if (clip == null || !saved) return;
+            Intent i = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, clip).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            runOnUiThread(() -> startActivity(Intent.createChooser(i, getString(R.string.share_clip))));
+        }
+
+        // Something went wrong part way: leave nothing half-written behind.
+        private void drop() {
+            try { if (out != null) out.close(); } catch (IOException ignored) { /* nothing more to do */ }
+            out = null;
+            if (clip != null && !saved) try { getContentResolver().delete(clip, null, null); } catch (RuntimeException ignored) { /* nothing more to do */ }
+            clip = null;
+        }
     }
 
     private class Client extends WebViewClient {

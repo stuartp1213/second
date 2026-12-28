@@ -10,7 +10,7 @@ import { HERO, KITS, TELLS, SKINS, HAIR } from './looks.js';
 export const MAX = 32; const NEAREST = 6, FAR = 10.5; // how many get the detailed body, and out to what distance
 const KW = 16, BW = BONES * 3, FONT = '"Lilita One", "Arial Black", Impact, sans-serif';
 export const NEAR = { value: 0 }; // anyone closer to the camera than this dissolves; 0 is off
-const RIM = { value: new T.Vector3() };
+const RIM = { value: new T.Vector3() }; export const SNOW = { value: 0 };
 
 const f = (v) => v.toFixed(5), aD = `vec2(${f(REST.arm[0])}, ${f(REST.arm[1])})`, lD = `vec2(${f(REST.leg[0])}, ${f(REST.leg[1])})`;
 const SH = `vec2(${f(REST.shoulder[0])}, ${f(REST.shoulder[1])})`;
@@ -18,12 +18,16 @@ const VS = `attribute float who; attribute vec4 bone, weight; attribute vec3 inf
 varying vec3 vRest; flat varying float vWho, vPart;
 vec4 b0, b1, b2;
 void pose() { int r = int(who + .5); b0 = b1 = b2 = vec4(0.); for (int k = 0; k < 3; k++) { float w = weight[k]; if (w <= 0.) continue; int b = int(bone[k] + .5) * 3; b0 += w * texelFetch(uBones, ivec2(b, r), 0); b1 += w * texelFetch(uBones, ivec2(b + 1, r), 0); b2 += w * texelFetch(uBones, ivec2(b + 2, r), 0); } }
-vec3 posed(vec3 p) { float ko = texelFetch(uKit, ivec2(11, int(who + .5)), 0).y; int k = int(info.x + .5); if (ko > .5 ? k == ${PART.EYE} || k == ${PART.IRIS} : k == ${PART.CROSS}) return vec3(0., -9., 0.); vec4 q = vec4(p, 1.); return vec3(dot(b0, q), dot(b1, q), dot(b2, q)); }
+// Loose cloth lifts off him when he moves: a little across the back and belly, more at the sleeves.
+uniform float uTime;
+vec3 flap(vec3 p) { float go = texelFetch(uKit, ivec2(14, int(who + .5)), 0).z; if (go < .02 || int(info.x + .5) != ${PART.BODY} || p.y < .05 || p.y > .5) return p; float ax = abs(p.x), ta = dot(vec2(ax, p.y) - ${SH}, ${aD}), sleeve = smoothstep(.05, .12, ta) * (1. - step(${f(SLEEVE)}, ta)), t = uTime * (9. + 9. * go) + who * 2.1;
+  float body = smoothstep(.05, .13, p.y) * smoothstep(.36, .26, p.y) * (.55 + .45 * step(0., p.z)); return p + normal * (go * (.0085 * body * (sin(p.y * 34. + p.x * 11. + t) + .6 * sin(p.y * 61. - p.x * 23. + t * 1.7)) + .009 * sleeve * sin(ta * 60. + p.z * 30. + t * 1.3))); }
+vec3 posed(vec3 p) { p = flap(p); float ko = texelFetch(uKit, ivec2(11, int(who + .5)), 0).y; int k = int(info.x + .5); if (ko > .5 ? k == ${PART.EYE} || k == ${PART.IRIS} : k == ${PART.CROSS}) return vec3(0., -9., 0.); vec4 q = vec4(p, 1.); return vec3(dot(b0, q), dot(b1, q), dot(b2, q)); }
 `;
 const BEGIN = 'vec3 transformed = posed(position); vRest = position; vWho = who; vPart = info.x;';
 
 // Kit, skin, paint and damage, all placed by where a point sits on the standing figure.
-const FS = `varying vec3 vRest; flat varying float vWho, vPart; uniform highp sampler2D uKit; uniform sampler2D uNums; uniform float uNear; uniform vec3 uRim;
+const FS = `varying vec3 vRest; flat varying float vWho, vPart; uniform highp sampler2D uKit; uniform sampler2D uNums; uniform float uNear, uSnow; uniform vec3 uRim;
 float gRough = .7, gMetal = 0., gBump = 0., gWetness = .5; vec3 gGlow = vec3(0.);
 vec4 kit(int i) { return texelFetch(uKit, ivec2(i, int(vWho + .5)), 0); }
 float band(float a, float b, float v) { float e = fwidth(v) * .8 + 1e-5; return smoothstep(a - e, a + e, v) - smoothstep(b - e, b + e, v); }
@@ -45,7 +49,8 @@ vec3 dressed() {
       c = mix(c, trim, band(.085, .1, ta) * step(.24, ax)); c = mix(c, trim, past(.126, ta) * step(.24, ax) * step(abs(dot(vec2(ax, p.y) - ${SH}, vec2(-${aD}.y, ${aD}.x))), .078)); c = mix(c, trim, (1. - past(.104, ring)) * past(.515, p.y));
       float holes = clamp(1.4 - fwidth(p.y) * 420., 0., 1.); c *= 1. - .3 * holes * smoothstep(.34, .2, length(fract(p.xy * 130.) - .5));
       if (p.z < -.02) c = number(c, trim, vec2(.5 - p.x / .23, (p.y - .225) / .2)); else if (p.z > .02) c = number(c, trim, vec2(.5 + p.x / .3, (p.y - .135) / .28));
-      gBump = .005 * texture2D(uNoise, p.xy * vec2(1.1, 2.2) + p.z).r;
+      { float go = kit(14).z, t_ = uTime * (1.2 + 1.6 * go) + vWho; vec2 q = p.xy * vec2(1.3, 1.9) + p.z; // still, it hangs in creases; at speed the wind runs through it
+        gBump = .005 * texture2D(uNoise, p.xy * vec2(1.1, 2.2) + p.z).r + .0085 * go * texture2D(uNoise, q + vec2(.12 * sin(t_), -t_ * .32)).r + .004 * go * texture2D(uNoise, q * 2.3 + vec2(0., -t_ * .7)).g; }
       if (more.x > 0.) { float r = smoothstep(.03, -.03, length((p.xy - vec2(.09, .24)) * vec2(1., .8)) - .07 * more.x - .1 * grit.g * grit.g); c = mix(c, vec3(.36, 0., .012), r * .95); gRough = mix(gRough, .22, r); }
     }
     else if (p.y > .012 && tl < .1) { c = trim * .25; gRough = .35; if (ax < .024 && p.z < 0.) { c = vec3(.9, .85, .7); gMetal = 1.; gRough = .25; } }
@@ -59,20 +64,32 @@ vec3 dressed() {
     if (more.w > .5) c = mix(c, vec3(.02), .9 * band(.7, .713, p.y - .1 * abs(ax - .042)) * band(.026, .062, ax) * step(p.z, -.05));
     float jaw = smoothstep(.7, .66, p.y) * step(p.z, -.02); c = mix(c, kit(9).rgb, .22 * jaw * (.5 + grit.a)); c = mix(c, c * vec3(.95, .55, .55), .7 * band(.647, .6765, p.y) * step(ax, .026) * step(p.z, -.088)); c *= 1. - .85 * band(.6605, .6645, p.y - .05 * ax) * step(ax, .025) * step(p.z, -.085); if (more.y > .5) c = mix(c, vec3(.35, .06, .3), .55 * smoothstep(.03, .012, length(vec2(ax - .035, p.y - .728)))); }
   else if (part == ${PART.HELMET}) { bool shell = length((p - vec3(0., .738, .016)) / vec3(.113, .122, .138)) > 1.07 || p.y < .64;
-    if (!shell) { c = vec3(.035); gRough = .9; } else { c = kit(2).rgb; gRough = .16; gMetal = kit(2).a; vec3 st = kit(3).rgb; float top = step(.74, p.y); c = mix(c, st, top * (1. - past(.019, ax))); c = mix(c, trim, top * band(.0235, .0275, ax)); vec2 w = vec2(-p.z + .035, p.y - .772); float wing = step(.07, ax) * past(-.075, w.x) * (1. - past(.1, w.x + abs(w.y) * 1.2)) * (1. - past(.012 + .2 * max(0., w.x + .075), abs(w.y - .02 * sin(w.x * 40.)))); c = mix(c, st, wing); } }
+    if (!shell) { c = vec3(.035); gRough = .9; } else { c = kit(2).rgb; gRough = .16; gMetal = kit(2).a; vec3 st = kit(3).rgb; float top = step(.74, p.y); c = mix(c, st, top * (1. - past(.019, ax))); c = mix(c, trim, top * band(.0235, .0275, ax)); vec2 w = vec2(-p.z + .035, p.y - .772); float sideOn = step(.07, ax), ink = 0.; int design = int(kit(3).a + .5);
+      if (design == 0) ink = sideOn * past(-.075, w.x) * (1. - past(.1, w.x + abs(w.y) * 1.2)) * (1. - past(.012 + .2 * max(0., w.x + .075), abs(w.y - .02 * sin(w.x * 40.))));
+      else if (design == 1) { vec2 q = (w + vec2(.004, -.004)) / .062; float z = q.x + .35 * q.y; ink = sideOn * max(band(-.05, 1.05, q.y) * band(-.32 - .1 * q.y, .3 - .28 * q.y, z), band(-1.1, .12, q.y) * band(-.3 - .28 * q.y, .3 + .1 * q.y, z + .22)); } // a bolt
+      else if (design == 2) ink = top * (band(.034, .046, ax)) + sideOn * band(-.03, -.018, w.y) * past(-.09, w.x);
+      else if (design == 3) { float jaw = (w.y + .035) / (.35 + .65 * smoothstep(-.03, .05, w.x)), saw_ = abs(fract(w.x * 26.) - .5) * 2.; ink = sideOn * past(-.02, w.x) * band(-.034 * saw_, .034 * (1. - saw_) + .004, jaw); ink = max(ink, sideOn * (1. - past(.012, length((w - vec2(.045, .025)) * vec2(1., 1.5))))); c = mix(c, vec3(.75, .02, .04), sideOn * past(-.02, w.x) * band(-.04, .04, jaw) * (1. - ink)); c = mix(c, vec3(.97), ink); ink = 0.; } // jaws
+      else { float r = length(w), a = mod(atan(w.x, w.y) + .6283, 1.2566) - .6283; vec2 q = r * vec2(cos(a), abs(sin(a))); ink = sideOn * past(0., -(.945 * q.y + .3286 * (q.x - .05))); ink = max(ink, sideOn * band(.056, .063, r)); }
+      c = mix(c, st, clamp(ink, 0., 1.)); } }
   else if (part == ${PART.MASK}) { c = mix(trim, vec3(.6), .25); gRough = .3; gMetal = .35; }
   else if (part == ${PART.EYE}) { c = vec3(.86); gRough = .08; float lid = max(past(.7331 - .1 * abs(ax - .034), p.y), 1. - past(.7212 + .06 * abs(ax - .034), p.y)); c *= .86; if (lid > 0.) { c = mix(c, flesh() * .7, lid); gRough = mix(.08, .5, lid); } }
   else if (part == ${PART.IRIS}) { float r = length(vec2(ax - .0335, p.y - .7275)); c = mix(vec3(.004), vec3(.13, .06, .025) + .1 * grit.a, past(.0048, r)); gRough = .05; }
   else if (part == ${PART.CROSS}) { c = vec3(.012); gRough = .4; }
   else if (part == ${PART.BROW}) { c = kit(9).rgb; gRough = .9; }
   else { c = trim * .9; gRough = .6; }
+  { // what the game has rubbed into him so far
+    vec4 dA = kit(13), dB = kit(14); float n1 = texture2D(uNoise, p.xy * 1.9 + p.z * 1.3 + vWho * .37).g, n2 = texture2D(uNoise, p.yx * 6.1 + p.z * 4. + vWho * .71).r, amt = 0.;
+    if (part == ${PART.BODY}) { vec2 q = vec2(ax, p.y) - ${SH}; float ta = dot(q, ${aD}), tl = dot(vec2(ax, p.y) - vec2(.1, -.04), ${lD}); if (ta > .14 && abs(dot(q, vec2(-${aD}.y, ${aD}.x))) < .11) amt = dB.y; else if (p.y > -.03) amt = mix(dA.x, dA.y, smoothstep(-.05, .05, p.z)) * (.75 + .35 * smoothstep(.1, .3, abs(p.y - .25))); else amt = max(dA.z * (.62 + .5 * smoothstep(.22, .4, tl) * smoothstep(.62, .5, tl)), dA.w * smoothstep(.45, .8, tl)); }
+    else if (part == ${PART.GLOVE}) amt = dB.y; else if (part == ${PART.SHOE}) amt = dA.w; else if (part == ${PART.HELMET} || part == ${PART.MASK}) amt = dB.x * .8; else if (part == ${PART.FACE}) amt = dB.x * .5;
+    if (amt > .01) { float m = smoothstep(1. - amt * .82, 1.12 - amt * .55, n1 * .72 + n2 * .4), g = smoothstep(.35, .7, texture2D(uNoise, p.xy * .9 + vWho * .13 + 4.).r) * (1. - uSnow); vec3 soil = mix(mix(vec3(.105, .058, .026), vec3(.075, .115, .022), g), vec3(.8, .88, .96), uSnow); if (part == ${PART.HELMET}) { float s_ = smoothstep(.62, .75, texture2D(uNoise, vec2(p.y * 9. + p.z, p.z * 1.2 + ax)).r + .3 * amt); c = mix(c, c * .55 + .1, s_ * amt * .8); gRough = mix(gRough, .55, s_ * amt); } c = mix(c, soil * (.7 + .6 * n2), m * .88); gRough = mix(gRough, .9, m); gMetal *= 1. - m; gBump += .0016 * m * n2; }
+  }
   float w = uWet * step(gRough, 1.); if (w > 0.) { if (gRough > .6) c *= 1. - .3 * w; gRough = mix(gRough, gRough * gWetness, w); }
   return c;
 }
 vec3 bump(vec3 n, vec3 v, float h) { vec3 x = dFdx(v), y = dFdy(v), r1 = cross(y, n), r2 = cross(n, x); float d = dot(x, r1); return normalize(abs(d) * n - sign(d) * (dFdx(h) * r1 + dFdy(h) * r2)); }
 `;
 const FRAG = [
-  ['clipping_planes_fragment', 'if (vWho > .5 && uNear > 0.) { float d = 1. / gl_FragCoord.w; if (d < uNear && fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .005837)))) > smoothstep(uNear * .5, uNear, d)) discard; }'],
+  ['clipping_planes_fragment', 'if (uNear < 0. || (vWho > .5 && uNear > 0.)) { float d = 1. / gl_FragCoord.w, nr = abs(uNear); if (d < nr && fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .005837)))) > smoothstep(nr * .5, nr, d)) discard; }'],
   ['color_fragment', 'diffuseColor.rgb = dressed();'], ['roughnessmap_fragment', 'float roughnessFactor = clamp(gRough, .04, 1.);'], ['metalnessmap_fragment', 'float metalnessFactor = gMetal;'],
   ['normal_fragment_maps', 'normal = bump(normal, -vViewPosition, gBump);'],
   ['emissivemap_fragment', 'float fr = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += gGlow + uRim * (.35 + diffuseColor.rgb) * fr * fr * fr * (.5 + .5 * normal.y); vec4 lt = kit(12); totalEmissiveRadiance += lt.rgb * lt.a * (.06 + fr * fr * 1.4);'],
@@ -93,7 +110,7 @@ export class Players {
     const tex = (w) => { const t = new T.DataTexture(new Float32Array(w * MAX * 4), w, MAX, T.RGBAFormat, T.FloatType); t.needsUpdate = true; return t; };
     this.bones = tex(BW); this.kit = tex(KW);
     const atlas = canvas(1000, 600, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 1000, 600); c.font = `100px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; for (let i = 0; i < 50; i++) c.fillText(i + 1, (i % 10) * 100 + 50, Math.floor(i / 10) * 120 + 65, 94); }, false); atlas.anisotropy = 4;
-    const uniforms = { uBones: { value: this.bones }, uKit: { value: this.kit }, uNums: { value: atlas }, uNear: NEAR, uRim: RIM };
+    const uniforms = { uBones: { value: this.bones }, uKit: { value: this.kit }, uNums: { value: atlas }, uNear: NEAR, uRim: RIM, uSnow: SNOW, uTime: AIR.uTime };
     this.mat = lit({}, { key: 'player', end: 'moving', uniforms, vs: VS, fs: FS, v: [['beginnormal_vertex', 'pose(); vec3 objectNormal = normalize(vec3(dot(b0.xyz, normal), dot(b1.xyz, normal), dot(b2.xyz, normal)));'], ['begin_vertex', BEGIN]], f: FRAG });
     const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); depth.onBeforeCompile = (s) => { Object.assign(s.uniforms, uniforms); s.vertexShader = VS + s.vertexShader.replace('#include <begin_vertex>', 'pose(); ' + BEGIN); }; depth.customProgramCacheKey = () => 'player-shadow';
     const make = (h) => { const g = new T.InstancedBufferGeometry().copy(sculptPlayer(h)), who = new T.InstancedBufferAttribute(new Float32Array(MAX), 1); who.setUsage(T.DynamicDrawUsage); g.setAttribute('who', who); g.instanceCount = 0; const m = new T.Mesh(g, this.mat); m.frustumCulled = false; m.renderOrder = -1; scene.add(m); return m; };
@@ -110,11 +127,12 @@ export class Players {
   }
   rim(v) { RIM.value.fromArray(v); }
 
-  paint(world, foe) {
+  paint(world, foe, hero = HERO) {
+    this.crew = [world.player, ...world.defenders];
     const all = [world.player, ...world.defenders], k = this.kit.image.data, C = this.C; this.scales = all.map((a) => a.body.scale); this.wide = all.map((a) => (a.kind === 'big' ? 1.2 : a.kind === 'backer' ? 1.05 : 1)); this.glow.fill(0);
     all.forEach((a, i) => {
-      const kit = i ? { ...KITS[foe] } : HERO, set = (c, hex, w = 0) => { C.setHex(hex); k.set([C.r, C.g, C.b, w], (i * KW + c) * 4); }, tell = i && TELLS[a.kind], n = i ? { big: 40, backer: 20, diver: 10, missile: 30 }[a.kind] + (i * 3) % 10 : 21, s = i ? (i * 5 + 1) % SKINS.length : 0;
-      set(0, kit.jersey, n % 10); set(1, kit.trim, Math.floor(n / 10)); set(2, tell || kit.helmet, 0.12); set(3, tell ? kit.jersey : kit.stripe); set(4, kit.pants); set(5, kit.sock); set(6, kit.glove); set(7, kit.shoe); set(8, SKINS[s]); set(9, HAIR[s]); k.fill(0, (i * KW + 10) * 4, (i * KW + 13) * 4); k[(i * KW + 11) * 4 + 3] = i % 3 === 0 ? 1 : 0;
+      const kit = i ? KITS[foe] : hero, set = (c, hex, w = 0) => { C.setHex(hex); k.set([C.r, C.g, C.b, w], (i * KW + c) * 4); }, tell = i && TELLS[a.kind], n = i ? { big: 40, backer: 20, diver: 10, missile: 30 }[a.kind] + (i * 3) % 10 : 21, s = i ? (i * 5 + 1) % SKINS.length : 0;
+      set(0, kit.jersey, n % 10); set(1, kit.trim, Math.floor(n / 10)); set(2, tell || kit.helmet, kit.metal ?? 0.12); set(3, tell ? kit.jersey : kit.stripe, kit.decal || 0); set(4, kit.pants); set(5, kit.sock); set(6, kit.glove); set(7, kit.shoe); set(8, SKINS[s]); set(9, HAIR[s]); k.fill(0, (i * KW + 10) * 4, (i * KW + 16) * 4); k[(i * KW + 11) * 4 + 3] = i % 3 === 0 ? 1 : 0;
     });
   }
 
@@ -135,7 +153,9 @@ export class Players {
       dir(J.SHR, J.SHL, sh); dir(J.HPR, J.HPL, hp); dir(J.CHEST, J.PELVIS, sp); dir(J.HEAD, J.CHEST, hd);
       const up = Math.max(0, Math.min(1, (sp[1] - 0.5) / 0.35)) * 0.6; // on his feet he keeps his eyes level
       at(J.HEAD, o); for (let c = 0; c < 3; c++) o[c] += (snap[b + J.CHEST * 3 + c] - o[c]) * 0.17; // chin over the collar
-      this.bone(i, 0, o, hd[0] * (1 - up), hd[1] * (1 - up) + up, hd[2] * (1 - up), ...sh, s * 0.92, 1); this.bone(i, 1, at(J.CHEST, o), ...sp, ...sh, s, w); this.bone(i, 2, at(J.PELVIS, o), ...sp, ...hp, s, w);
+      { const yaw = snap[snap.length - n * 2 + i], c = Math.cos(yaw), q = Math.sin(yaw), ux = hd[0] * (1 - up), uy = hd[1] * (1 - up) + up, uz = hd[2] * (1 - up), l = Math.hypot(ux, uy, uz) || 1, fx_ = (uy * sh[2] - uz * sh[1]) / l, fy_ = (uz * sh[0] - ux * sh[2]) / l, fz_ = (ux * sh[1] - uy * sh[0]) / l; // the way he is looking
+        this.bone(i, 0, o, ux, uy, uz, sh[0] * c + fx_ * q, sh[1] * c + fy_ * q, sh[2] * c + fz_ * q, s * 0.92, 1); }
+      this.bone(i, 1, at(J.CHEST, o), ...sp, ...sh, s, w); this.bone(i, 2, at(J.PELVIS, o), ...sp, ...hp, s, w);
       for (let k = 0; k < 2; k++) { // k: 0 left, 1 right. Limbs roll so that elbows and knees bend the way they are built to
         const m = k ? 1 : -1; let r = sh; dir(J.SHL + k, J.ELL + k, u); dir(J.ELL + k, J.HAL + k, v); h[0] = u[1] * v[2] - u[2] * v[1] + r[0] * 0.3; h[1] = u[2] * v[0] - u[0] * v[2] + r[1] * 0.3; h[2] = u[0] * v[1] - u[1] * v[0] + r[2] * 0.3;
         this.bone(i, 3 + k, at(J.SHL + k, o), ...u, ...h, s, w, m * sA, cA); this.bone(i, 5 + k, at(J.ELL + k, o), ...v, ...h, s, w, m * sA, cA);
@@ -147,6 +167,7 @@ export class Players {
       }
       at(J.PELVIS, o); { const k = (1.15 - 0.45 * Math.min(1, o[1])) * s; M.makeScale(k, 1, k).setPosition(o[0], 0.015 + blob * 0.00004, o[2]); this.blobs.setMatrixAt(blob++, M); }
       const e = (i * KW + 10) * 4; if (!i) { K[e] = G('armL'); K[e + 1] = G('armR'); K[e + 2] = G('legL'); K[e + 3] = G('legR'); K[e + 4] = G('ribs'); } K[e + 5] = snap[snap.length - n + i]; K.set(this.glow.subarray(i * 4, i * 4 + 4), e + 8);
+      { const a = this.crew?.[i], g = a?.grime, W = this.windy ||= new Float32Array(MAX * 3), dt = Math.max(0.004, meta.real || 0.016), v = Math.min(14, Math.hypot(o[0] - W[i * 3], o[2] - W[i * 3 + 1]) / dt); W[i * 3] = o[0]; W[i * 3 + 1] = o[2]; if (v < 13.9) W[i * 3 + 2] += (Math.min(1, v / 9.5) - W[i * 3 + 2]) * Math.min(1, dt * 5); if (g) { K[e + 12] = g[0]; K[e + 13] = g[1]; K[e + 14] = g[2]; K[e + 15] = g[3]; K[e + 16] = g[4]; K[e + 17] = g[5]; } K[e + 18] = W[i * 3 + 2]; }
       const z = (o[0] - cp.x) * fx + (o[1] - cp.y) * fy + (o[2] - cp.z) * fz; if (i && z < -1) hid.push(i); else near.push([z, i]);
     }
     near.sort((a, b) => a[0] - b[0]); while (near.length && (near.length > NEAREST || near[near.length - 1][0] > FAR)) { const q = near.pop(); far.push(q[1]); } // sorted far to near; the runner is always close

@@ -1,6 +1,6 @@
 // The run itself, the pack behind, stamina, and turning round.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { World, COST, JUKES, YD } from '../src/world.js'; import { J } from '../src/body.js'; import { botInput } from '../tools/bot.mjs';
+import { World, COST, JUKES, STARTERS, YD } from '../src/world.js'; import { J } from '../src/body.js'; import { botInput } from '../tools/bot.mjs';
 const over = (w) => ['down', 'oob', 'td'].includes(w.state);
 const play = (w, secs, inp) => { const ev = []; w.step({ go: true, steer: 0 }); for (let i = 0; i < secs * 120 && !over(w); i++) { w.step(inp(w) || { steer: 0 }); ev.push(...w.events.map((e) => ({ ...e, t: w.t }))); w.events.length = 0; } return ev; };
 const once = (when, act, rest = {}) => (w) => ({ steer: 0, ...rest, act: !w.did && when(w) ? (w.did = true, act) : null });
@@ -22,8 +22,8 @@ test('steering is heavier the faster you go', () => {
 const after = (kind, rest) => { for (let k = 0; k < 30; k++) { const w = new World({ items: [{ k: kind, x: 0.8, y: 16 }] }), mem = {}; let beat = 0, chased = false; while (w.t < 30 && !over(w)) { const d = w.defenders[0]; if (!beat && w.t > 1 && w.ahead(d) < -1.5 && !w.player.body.limp && !w.grips.length) beat = w.t; w.step(beat ? { steer: -w.player.x * 0.1, ...rest } : { ...botInput(w, mem), sprint: false }); w.events.length = 0; if (beat && d.hunting) chased = true; } if (beat) return { w, chased }; } throw new Error('never got past him'); };
 test('beaten defenders get up and chase; a steady run holds them off, showboating does not', () => {
   for (const kind of ['backer', 'missile', 'diver']) {
-    let safe = 0, caught = 0; for (let i = 0; i < 4; i++) { const a = after(kind, {}); assert.ok(a.chased, kind + ' gave up'); if (a.w.state === 'td') safe++; if (after(kind, { showboat: true }).w.state === 'down') caught++; }
-    assert.ok(safe >= 3, `${kind}: safe ${safe}/4`); assert.ok(caught >= 3, `${kind}: caught ${caught}/4`);
+    let safe = 0, caught = 0; for (let i = 0; i < 10; i++) { const a = after(kind, {}); assert.ok(a.chased, kind + ' gave up'); if (a.w.state === 'td') safe++; if (i < 4 && after(kind, { showboat: true }).w.state === 'down') caught++; }
+    assert.ok(safe >= 7, `${kind}: safe ${safe}/10`); assert.ok(caught >= 3, `${kind}: caught ${caught}/4`);
   }
 });
 // Showboat until the man behind gathers himself, wait as long as a person would, then answer him.
@@ -85,7 +85,7 @@ test('every juke is as good as every other: same ground covered, same cost', () 
 });
 test('jukes come up at random, all of them, the spin too, never the same one twice running', () => {
   const w = open(), p = w.player, n = {}; let last = null; for (let i = 0; i < 400; i++) { p.move = null; p.cool = 0; p.stamina = 1; p.gassed = false; w.startMove(i % 2 ? 'left' : 'right'); assert.notEqual(p.style, last); last = p.style; n[last] = (n[last] || 0) + 1; }
-  assert.deepEqual(Object.keys(n).sort(), Object.keys(JUKES).sort()); assert.ok(n.spin > 40); for (const k in n) assert.ok(n[k] > 40, k + ' ' + n[k]);
+  assert.deepEqual(Object.keys(n).sort(), [...STARTERS].sort()); assert.ok(n.spin > 40); for (const k in n) assert.ok(n[k] > 40, k + ' ' + n[k]);
 });
 test('with a man hanging on, a juke either way is always the spin that tears free', () => {
   for (const dir of ['left', 'right']) for (let i = 0; i < 20; i++) { const w = new World({ items: [{ k: 'big', x: 9, y: 90 }] }), p = w.player; w.step({ go: true, steer: 0 }); w.grips.push({ d: w.defenders[0], h: J.HAL, j: J.CHEST, len: 99, t: 0, hold: 1 }); p.cool = 0; w.startMove(dir); assert.equal(p.move, 'spin'); assert.equal(p.spinDir, dir === 'left' ? -1 : 1); assert.equal(w.grips.length, 0); }

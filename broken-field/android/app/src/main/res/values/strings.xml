@@ -1,4 +1,5 @@
 <resources>
-    <string name="app_name">Broken Field</string>
-    <string name="webview_broken">Broken Field keeps stopping. Update Android System WebView in the Play Store, then try again.</string>
+    <string name="app_name">GridBlocked</string>
+    <string name="webview_broken">GridBlocked keeps stopping. Update Android System WebView in the Play Store, then try again.</string>
+    <string name="share_clip">Share your clip</string>
 </resources>

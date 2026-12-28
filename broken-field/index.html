@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Broken Field</title>
+<title>GridBlocked</title>
 <meta name="claude:search" content="A colourful 3D American football running game. Run 100 yards, juking, spinning, hurdling, sliding and stiff-arming past defenders and obstacles to score touchdowns. Physics-driven ragdoll tackles, slapstick cartoon gore, injuries and slow-motion replays across ten levels. An arcade running-back game in the style of classic mobile tackle-alley games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1a1433">
@@ -39,26 +39,30 @@
     <button data-a="showboat" class="sb" aria-label="Showboat, hold"><svg viewBox="0 0 24 24"><path d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.300l-5.900 3.200 1.200-6.500L2.500 9.400l6.600-.9z"/></svg><em>Showboat</em></button>
     <button data-a="truck" class="tk" aria-label="Truck" hidden>Truck!</button>
   </div>
-  <div id="skip">Replay <small>tap to skip</small></div>
+  <div id="skip"><span id="angle">Replay</span><small id="skipNote">tap to skip</small></div>
+  <button id="film1" hidden>Save clip</button>
+  <button id="again2" hidden><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8h-3.6A4.4 4.4 0 1 1 12 7.600V11l6-5-6-5z"/></svg>Watch it back</button>
 </div>
 
 <main id="menu">
   <section id="title">
-    <h1><span>Broken</span><span>Field</span></h1>
+    <h1><span>Grid</span><span>Blocked</span></h1>
     <button class="go" id="play">Play</button>
+    <button id="kitroom">Locker room<i id="fresh" hidden>New</i></button>
     <button id="pick">Levels</button>
-    <button id="help">How to play</button>
-    <button id="opts">Settings</button>
+    <div class="pair"><button id="help">How to play</button><button id="opts">Settings</button></div>
   </section>
   <section id="levels" hidden><header><button class="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M4 12l9-8v5h7v6h-7v5z"/></svg></button><h2>Pick a level</h2></header><div id="grid"></div></section>
   <section id="how" hidden><header><button class="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M4 12l9-8v5h7v6h-7v5z"/></svg></button><h2>How to play</h2></header><div id="howBody"></div></section>
   <section id="settings" hidden><header><button class="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M4 12l9-8v5h7v6h-7v5z"/></svg></button><h2>Settings</h2></header><div id="setBody"></div></section>
+  <section id="locker" hidden><header><button class="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M4 12l9-8v5h7v6h-7v5z"/></svg></button><h2>Locker room</h2><span id="purse"></span></header><div id="shelf"><div id="tabs"></div><div id="rack"></div><p id="note"></p></div></section>
   <section id="result" hidden></section>
+  <section id="clip" hidden><h2>Your clip</h2><video id="film" playsinline loop muted></video><p id="filmNote"></p><div class="row"><button class="go" id="clipShare">Share</button><button id="clipSave">Download</button><button id="clipOn">Carry on</button></div></section>
   <section id="paused" hidden><h2>Time out</h2><button class="go" id="resume">Resume</button><button id="restart">Restart level</button><button id="quit">Quit to menu</button></section>
 </main>
 <div id="wipe"></div>
 <div id="nogl" hidden>This device could not start 3D graphics. Updating Android System WebView or your browser usually fixes it.</div>
-<noscript>Broken Field needs JavaScript.</noscript>
+<noscript>GridBlocked needs JavaScript.</noscript>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
