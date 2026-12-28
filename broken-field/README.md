@@ -56,6 +56,8 @@ To change a level, edit its pattern lists in `src/levels.js`, then run `npm run 
   running straight.
 - `npm run balance` – a bot plays every drive and prints win rates and scores.
 - `node tools/injuries.mjs` – how often hits cause injuries.
+- `node tools/crowd.mjs` – sings the crowd again and rewrites `src/crowd-data.js` (needs ffmpeg).
+- `node tools/listen.cjs out.wav` – records the game's sound for a short made-up match, to listen to or measure.
 - `node tools/film.cjs 5 15` – films the bot playing level 5 for 15 seconds (`TALL=1` for upright, `DPR=2` for sharper).
 - `node tools/gait.cjs` and `node tools/moves.cjs` – contact sheets of the run and every move,
   with measurements of flight, foot slip and cadence.

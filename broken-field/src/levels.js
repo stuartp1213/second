@@ -56,13 +56,13 @@ export const LEVELS = [
     waves: ['missile pair zone solo', 'pair missile hurdles diver', 'bodyguard dummies missile divers'], tips: ['missile', null, null] },
   { name: 'Mud bowl', blurb: 'Driving rain. Every cut slides.', look: 'rain', foe: 'blue', skill: 0.86, grip: 0.55,
     waves: ['mud solo diver pair', 'mud bigs hurdles missile', 'pair mud leap bodyguard'], tips: ['mud', null, null] },
-  { name: 'Demolition', blurb: 'More obstacles than grass.', look: 'dusk', foe: 'violet', skill: 0.94,
+  { name: 'Demolition', blurb: 'More obstacles than grass.', look: 'dusk', foe: 'violet', skill: 0.88,
     waves: ['sleds pair fence missile', 'gate dummies divers leap', 'sleds bodyguard fence divers dummies pair'], tips: [] },
-  { name: 'Whiteout', blurb: 'Snow, poor footing and fresh legs.', look: 'snow', foe: 'blue', skill: 1.06, grip: 0.62,
+  { name: 'Whiteout', blurb: 'Snow, poor footing and fresh legs.', look: 'snow', foe: 'blue', skill: 0.96, grip: 0.68,
     waves: ['pair missile divers zone bigs', 'line divers coolers bodyguard pair', 'trio hurdles blitz diver'], tips: [] },
-  { name: 'Rivalry week', blurb: 'They have watched the film. They know you.', look: 'night', foe: 'teal', skill: 1.2,
+  { name: 'Rivalry week', blurb: 'They have watched the film. They know you.', look: 'night', foe: 'teal', skill: 1.05,
     waves: ['line missile divers sleds trio', 'trio blitz divers bigs', 'gate blitz leap trio'], tips: [] },
-  { name: 'The championship', blurb: 'Everything they have, all at once.', look: 'final', foe: 'gold', skill: 1.35,
+  { name: 'The championship', blurb: 'Everything they have, all at once.', look: 'final', foe: 'gold', skill: 1.2,
     waves: ['line divers blitz fence trio', 'pair blitz divers trio bigs', 'blitz trio line leap bodyguard divers'], tips: [] },
 ];
 export const WAVES = 3;

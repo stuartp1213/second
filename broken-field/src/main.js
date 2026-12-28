@@ -114,8 +114,8 @@ function handle(e, w) {
     case 'hit': snd.hit(e.v * (e.player ? 1 : 0.5)); if (e.v > 4.5) { view.blood(e.x, e.y, e.z, Math.min(30, e.v * 2.2 | 0), 2 + e.v * 0.35); if (e.v > 7) { view.teeth(e.x, e.y + 0.3, e.z, 5); snd.squelch(); } } if (e.player) { view.shake = Math.max(view.shake, Math.min(0.35, e.v * 0.04)); buzz(Math.min(90, e.v * 9)); if (e.v > 4) view.pow(e.x, e.y, e.z, Math.min(0.9, e.v * 0.085)); } view.burst(e.x, e.y, e.z, { n: Math.min(12, 3 + e.v | 0), v: 1.5 + e.v * 0.35, cols: dirt, r: 0.02 }); break;
     case 'prop': snd.clunk(e.kind); view.burst(e.x, e.y, e.z, { n: 6, v: 2.5, cols: [0xffffff, 0xffd21f], r: 0.05 }); if (e.player && e.kind !== 'cone') { view.shake = Math.max(view.shake, Math.min(0.2, e.v * 0.03)); buzz(25); } break;
     case 'thud': snd.n(0.12, 400, 90, 0.2); view.burst(e.x, 0.05, e.z, { n: 16, v: 2, cols: dirt, r: 0.02 }); break;
-    case 'tackled': G.scale = 0.28; G.slow = 0.55; snd.gasp(); break;
-    case 'down': snd.whistle(); pop(e.yards < 99.5 ? `Down at the ${Math.round(e.yards)}` : 'Inches short!', 0, 'bad'); G.pend = { t: 0.9, f: () => failed() }; break;
+    case 'tackled': { const k = clamp((e.clash || e.v) / 15, 0.35, 1); G.stop = 0.05 + 0.06 * k; G.scale = 0.28; G.slow = 0.55; snd.slam(k); snd.gasp(k); view.shake = Math.max(view.shake, 0.16 + 0.3 * k); buzz([40 + 40 * k | 0, 30, 60 * k | 0]); break; } // everything stops for a blink as it lands
+    case 'down': snd.whistle(); snd.groan(); pop(e.yards < 99.5 ? `Down at the ${Math.round(e.yards)}` : 'Inches short!', 0, 'bad'); G.pend = { t: 0.9, f: () => failed() }; break;
     case 'oob': snd.whistle(); pop('Out of bounds', 0, 'bad'); G.pend = { t: 1.3, f: () => failed(true) }; break;
     case 'td': snd.roar(); snd.fanfare(); pop('Touchdown!', 0, 'huge'); setTimeout(() => G.mode === 'play' && pop(e.band === 500 ? 'Dead centre' : 'End zone', e.band), 500); buzz([40, 40, 40, 40, 120]); if (e.dive) { G.scale = 0.35; G.slow = 0.6; } for (let i = 0; i < 6; i++) view.burst(p.x + (i - 2.5) * 1.5, 2.5, p.z - 2, { n: 26, v: 5, cols: [0xffc414, 0xff2f74, 0x14c4b4, 0xffffff], g: 3, life: 1.8, r: 0.04 }); G.pend = { t: 2.4, f: scored }; break;
   }
@@ -277,8 +277,9 @@ function frame(now) {
 function tick(real) {
   const w = G.world; let meta = { real, n: 1 + w.defenders.length, kinds: G.kinds, held: w.ball.held, hand: w.player.hand, power: w.player.move === 'truck' ? 1 : w.power >= 1 ? 0.45 : 0, injuries: Object.fromEntries(Object.keys(w.injuries).map((k) => [k, grade(w.injuries[k])])) }, cam = chase, fx = real;
   if (G.mode === 'play' || G.mode === 'title' || G.mode === 'wait' || G.mode === 'result') {
-    if (G.slow > 0) G.slow -= real; else G.scale = lerp(G.scale, 1, 1 - Math.exp(-8 * real));
-    G.acc += real * G.scale; fx = real * G.scale; let inp = input.enabled && G.mode === 'play' ? (G.bot ? G.bot(w) : input.read()) : { steer: 0 };
+    if (G.stop > 0) { G.stop -= real; G.hold = true; } else G.hold = false;
+    if (G.hold) { /* frozen */ } else if (G.slow > 0) G.slow -= real; else G.scale = lerp(G.scale, 1, 1 - Math.exp(-8 * real));
+    const pace = G.hold ? 0 : G.scale; G.acc += real * pace; fx = real * pace; let inp = input.enabled && G.mode === 'play' ? (G.bot ? G.bot(w) : input.read()) : { steer: 0 };
     if (G.go) { inp.go = true; G.go = false; }
     if (G.mode === 'play' && w.state === 'ready' && G.intro < 1) G.intro = Math.min(1, G.intro + real / 2.6);
     while (G.acc >= DT) {

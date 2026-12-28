@@ -7,7 +7,7 @@ import { cadence, landed } from './gait.js';
 import { fall, goDown } from './react.js';
 
 // How hard each kind drives through a tackle: his legs are still pushing when he hits.
-const DRIVE = { backer: 2.4, missile: 2.3, big: 1.9, diver: 1.6 };
+const DRIVE = { backer: 2.9, missile: 2.5, big: 3.4, diver: 1.6 };
 export const YD = 0.9144;
 export const HALF_W = 15 * YD;
 export const GOAL = 100 * YD;
@@ -105,7 +105,7 @@ export class World {
     this.t = 0; this.state = 'ready'; this.stateT = 0;
     this.events = [];
     this.reactions = level.reactions !== false; // off: they fall like sacks
-    this.hitV = 0; this.brittle = Math.random() < 0.2;
+    this.hitV = 0; this.clash = 0; this.brittle = Math.random() < 0.2;
     this.score = 0; this.combo = 1; this.comboT = 0; this.power = level.power ?? 0;
     this.stats = { evades: 0, trucks: 0, clean: true };
     this.tally = { yards: 0, tricks: 0, showboat: 0, touchdowns: 0 }; this.showPts = 0;
@@ -229,7 +229,7 @@ export class World {
     if (muddy) want *= 0.68;
     want *= Math.max(0.45, 1 - 0.2 * held) * (0.55 + 0.45 * p.balance);
     if (p.move === 'truck') want = Math.max(want, 9.6);
-    if (!p.move) want *= 1 - 0.24 * Math.min(1, Math.abs(p.viewV) / 2.4 + Math.max(0, Math.abs(p.swerve || 0) - 0.9)); // nobody corners flat out
+    if (!p.move) want *= 1 - 0.15 * Math.min(1, Math.abs(p.viewV) / 2.4 + Math.max(0, Math.abs(p.swerve || 0) - 0.9)); // nobody corners flat out
     if (p.move === 'slide') want = p.slideV * (1 - 0.35 * p.moveT / p.slideT);
     const grip = this.grip * (muddy ? 0.6 : 1);
     p.speed += clamp(want - p.speed, -10 * dt, 9 * dt * (0.5 + 0.5 * grip));
@@ -596,6 +596,7 @@ export class World {
         if (p.move === 'slide') dmg *= o.swept ? 0.05 : o.T && o.T.low ? 2.6 : 0.3; // a low diver meets you head on
         if (p.move === 'left' || p.move === 'right') dmg *= 0.8;
         if (!p.move && o.st === 'dive' && !o.rear && o.T.low) dmg *= 1.9; // took his legs away
+        if (this.square(o, dv)) dmg = 9; // all of him, in the chest: nobody runs through that
       } else if (o === p) {
         dmg *= p.move === 'truck' ? 4 : 1.1;
         if (p.move === 'truck' && dv > 1.5 && !a.trucked) {
@@ -612,6 +613,13 @@ export class World {
       if (a.st === 'dive' && dv > 1) a.goLimp();
     }
     if (dv > 1.2) this.emit('hit', { v: dv, x: h.x, y: h.y, z: h.z, player: A === p });
+  }
+
+  // Did a man in mid-air hit him flush, with nothing done about it?
+  square(o, dv) {
+    const p = this.player, A = o.body, B = p.body; if (o.st !== 'dive' || o.rear || o.T.low || dv < 5 || (p.move && p.move !== 'jump') || A.x[4] < 0.65) return false;
+    const vx = o.vx - p.vx, vz = o.vz - p.vz, v = Math.hypot(vx, vz) || 1;
+    return Math.abs((A.x[3] - B.x[3]) * vz - (A.x[5] - B.x[5]) * vx) / v < 0.3;
   }
 
   propHit(a, o, h) {
@@ -689,7 +697,7 @@ export class World {
     this.hitV = v; p.balance = 0; const was = [p.vx + p.px, p.vz + p.pz, p.y > 0.05]; p.goLimp(); p.move = null;
     if (by.T && !by.stiffed && !by.swept) this.wrapUp(by, was);
     if (this.showPts > 20) this.emit('showLost', { pts: Math.round(this.showPts) }); this.showPts = 0;
-    this.emit('tackled', { v, by: by.kind || 'obstacle', x: p.x, z: p.z });
+    this.emit('tackled', { v, clash: this.clash || 0, by: by.kind || 'obstacle', x: p.x, z: p.z });
     if (v > 7 || Math.random() < 0.25 || !this.canStiff(p.hand)) this.fumble();
   }
   fumble() {
