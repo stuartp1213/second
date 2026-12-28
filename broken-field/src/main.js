@@ -158,11 +158,11 @@ function startReplay(td) {
 function endReplay() {
   if (G.mode !== 'replay') return; const c = G.clip; G.clip = null; G.mode = 'wait'; view.mk.count = Math.min(view.mkN, view.mkI); $('hud').className = ''; if (!c) return G.after(); if (c.dead) return;
   $('filmNote').textContent = 'One moment…'; $('clipShare').hidden = $('clipSave').hidden = true; input.enabled = false; $('hud').hidden = true; show('clip');
-  c.stop().then(async (b) => { if (G.screen !== 'clip') return; G.film = b; const v = $('film'); v.poster = c.c.toDataURL('image/jpeg', 0.7); v.src = URL.createObjectURL(b); v.play().catch(() => {}); const kept = await Reel.keep(b).catch(() => false), can = Reel.canShare(b); $('filmNote').textContent = kept ? 'Saved to your gallery, in GridBlocked.' : ''; $('clipShare').hidden = !can; $('clipSave').hidden = kept; }).catch(() => { $('filmNote').textContent = 'That one could not be saved.'; });
+  c.stop().then(async (b) => { if (G.screen !== 'clip') return; G.film = b; const v = $('film'); v.poster = c.c.toDataURL('image/jpeg', 0.7); v.src = URL.createObjectURL(b); v.play().catch(() => {}); const kept = await Reel.keep(b).catch(() => false), can = Reel.canShare(b); $('filmNote').textContent = kept ? 'Saved to your gallery, in GridBlocked.' : ''; $('clipShare').hidden = !can; if (!kept) $('clipSave').hidden = !(await Reel.canSave()); }).catch(() => { $('filmNote').textContent = 'That one could not be saved.'; });
 }
 $('film1').onclick = () => { if (G.mode !== 'replay' || G.clip) return; snd.unlock(); try { G.clip = new Reel.Clip($('view'), snd.feed(), `Level ${G.li + 1}: ${LEVELS[G.li].name}`); } catch { $('film1').hidden = true; return; } G.rep.rewind(); $('hud').classList.add('rec'); $('skipNote').textContent = 'recording'; };
 $('again2').onclick = () => { if (G.mode !== 'play' || G.world.state !== 'td') return; $('again2').hidden = true; snd.tap(); startReplay(true); };
-$('clipShare').onclick = () => Reel.share(G.film); $('clipSave').onclick = () => Reel.download(G.film);
+$('clipShare').onclick = () => Reel.share(G.film); $('clipSave').onclick = async () => { $('filmNote').textContent = await Reel.download(G.film); };
 function closeClip() { const v = $('film'); v.pause(); URL.revokeObjectURL(v.src); v.removeAttribute('src'); G.film = null; show(null); $('hud').hidden = false; input.enabled = true; G.after(); }
 $('clipOn').onclick = () => { snd.tap(); closeClip(); };
 

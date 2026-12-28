@@ -29,4 +29,10 @@ export async function keep(blob) {
 export const nameOf = (blob) => 'gridblocked.' + (blob.type.includes('mp4') ? 'mp4' : 'webm');
 export function canShare(blob) { try { return !!window.Phone?.clips?.() || !!navigator.canShare?.({ files: [new File([blob], nameOf(blob), { type: blob.type })] }); } catch { return false; } }
 export async function share(blob) { if (window.Phone?.clips?.()) { window.Phone.share(); return; } await navigator.share({ files: [new File([blob], nameOf(blob), { type: blob.type })] }).catch(() => {}); }
-export function download(blob) { const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = nameOf(blob); a.click(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
+// The web copy may not start a download itself: it asks the site to, and the site may have no way to (null).
+const site = globalThis.claude?.use ? Promise.resolve(globalThis.claude.use('downloads')).catch(() => null) : null, soon = () => new Promise((r) => setTimeout(r, 4000, null));
+export const canSave = async () => !site || !!(await Promise.race([site, soon()]));
+export async function download(blob) { // hands back what to tell the player, if anything
+  if (site) { const d = await site; if (!d) return 'Clips cannot be saved here.'; try { await d.save({ filename: nameOf(blob), data: blob }); return 'Saved.'; } catch (e) { return e?.code === 'declined' ? '' : e?.code === 'rate_limited' ? 'Give it a moment, then try again.' : 'It could not be saved here. Try from a web browser.'; } }
+  const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = nameOf(blob); a.click(); setTimeout(() => URL.revokeObjectURL(u), 20000); return '';
+}
