@@ -27,10 +27,10 @@ export function huddle(w, dt) {
 }
 
 // Where a man with a job to do should be heading, relative to himself; null when he should just get his man.
-export function station(w, d, HALF_W) {
+export function station(w, d) {
   const P = w.play, p = w.player; if (!P || !d.role) return null;
   if (d === P.a) return P.kind === 'trap' ? { x: p.x + p.vx * 0.5 - P.side * 1.7 - d.x, z: p.z + p.vz * 0.5 - d.z } : null;
   if (P.sprung) return null;
-  const x = P.kind === 'trap' ? P.side * Math.min(HALF_W - 2.6, Math.abs(p.x) + 4.5) : p.x + p.vx * 0.6, z = P.kind === 'trap' ? Math.min(P.z, p.z - 10) : Math.min(P.a.z, p.z) - GAP;
+  const x = P.kind === 'trap' ? P.side * Math.min(P.side * w.verge(P.side, P.z) - 2.6, (w.route ? P.side * p.x : Math.abs(p.x)) + 4.5) : p.x + p.vx * 0.6, z = P.kind === 'trap' ? Math.min(P.z, p.z - 10) : Math.min(P.a.z, p.z) - GAP;
   return { x: x - d.x, z: z - d.z, hold: true };
 }

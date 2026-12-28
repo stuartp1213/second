@@ -53,7 +53,7 @@ function startLevel(li) { G.li = li; G.wi = 0; G.tries = G.hurt = 0; G.banked = 
 function startWave(again) {
   const s = waveSetup(G.li, G.wi);
   loadWorld({ ...s, injuries: G.inj, power: G.power, grime: G.grime, worn: 0.12 + 0.2 * G.wi + 0.1 * Math.min(5, G.tries) }); // everybody gets muckier as it goes on
-  $('again2').hidden = true;
+  $('again2').hidden = true; G.blow = null;
   G.intro = again === true ? 1 : 0; $('feed').textContent = '';
   G.mode = 'play'; input.reset(); input.live = false; input.enabled = true; show(null);
   $('hud').hidden = false; $('hud').className = G.bench ? 'test' : ''; $('pops').textContent = '';
@@ -73,7 +73,9 @@ function tip(id) {
     wind: ['Every move costs stamina, and so does sprinting. Run out and all you can do is run.'],
     jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.', 'Flick up to clear hurdles. Clip one and you will trip.', 'Swipe up to clear hurdles. Clip one and you will trip.', 'Swipe up anywhere to clear hurdles. Clip one and you will trip.'],
     dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.', 'Blue rings and blue helmets dive low. Flick up to hurdle them.', 'Blue rings and blue helmets dive low. Swipe up to hurdle them.', 'Blue rings and blue helmets dive low. Swipe up anywhere to hurdle them.'],
-    zone: ['Run over the glowing strips for a bigger multiplier.'],
+    zone: ['Run over the painted panels. They pay what they say, times your multiplier.'],
+    red: ['Red ground is out of bounds. It squeezes you towards them, so pick your way through early.'],
+    fork: ['The field splits. The tighter way round has the bigger panel.'],
     spin: ['Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, tap F fast to shove him off, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or flick sideways to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or swipe sideways to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or press a corner button to spin out of it.'],
     slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down anywhere to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
     truck: ['Beating defenders fills the truck meter. When it is full, run someone over.', 'Beating defenders fills the truck meter. When it is full, press T and run someone over.'],
@@ -129,7 +131,7 @@ function handle(e, w) {
     case 'showboat': pop('Showboat', e.pts); feed('Showboat', e.pts); break;
     case 'showLost': pop(`${e.pts} showboat lost`, 0, 'bad'); break;
     case 'comboEnd': $('feed').textContent = ''; break;
-    case 'zone': snd.ding(w.combo + 2); pop('Hot route!', e.pts); feed('Hot route', e.pts); view.burst(p.x, 0.4, p.z, { n: 18, v: 4, cols: [0xffe14d, 0xffffff], r: 0.08 }); break;
+    case 'zone': snd.ding(w.combo + 2); pop('Bonus!', e.pts); feed('Bonus panel', e.pts); feel('move'); view.burst(p.x, 0.4, p.z, { n: 18, v: 4, cols: [e.z.pts >= 800 ? 0xff2f8e : e.z.pts >= 400 ? 0xffc414 : 0x14e0cc, 0xffffff], r: 0.08 }); break;
     case 'grab': snd.n(0.1, 900, 300, 0.25); feel('grab'); G.strain = 0.3; pop(touchy() ? 'Grabbed!' : 'Grabbed! Tap F', 0, 'bad'); if (w.t - (G.grabbed ?? -9) > 1.5) { G.scale = 0.35; G.slow = 0.28; } G.grabbed = w.t; break; // a beat to see what has happened
     case 'shove': snd.hit(1.5 + 2 * e.k); feel('shove', e.k); view.shake = Math.max(view.shake, 0.04 + 0.05 * e.k); break;
     case 'shovedOff': snd.hit(6); snd.ding(w.combo); if (e.free) snd.cheer(); feel('free'); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.14; pop('Shoved off!', e.pts); feed('Shoved off', e.pts); G.scale = 0.45; G.slow = 0.18; G.hype = 1; break;
@@ -141,7 +143,7 @@ function handle(e, w) {
     case 'thud': snd.n(0.12, 400, 90, 0.2); view.mark('divot', e.x, e.z, 0.65); view.burst(e.x, 0.05, e.z, { n: 16, v: 2, cols: dirt, r: 0.02 }); break;
     case 'tackled': { G.blow = { v: e.v, clash: e.clash }; G.marked = view.mkI; G.hitBy = e.d ? 1 + w.defenders.indexOf(e.d) : 0; view.mark('divot', p.x, p.z, 0.9); const k = clamp((e.clash || e.v) / 15, 0.35, 1); G.stop = 0.05 + 0.06 * k; G.scale = 0.28; G.slow = 0.55; snd.slam(k); snd.gasp(k); view.shake = Math.max(view.shake, 0.16 + 0.3 * k); feel('slam', k); break; } // everything stops for a blink as it lands
     case 'down': snd.whistle(); snd.groan(); view.react('down', 3); pop(e.yards < 99.5 ? `Down at the ${Math.round(e.yards)}` : 'Inches short!', G.bench ? 0 : toll(w, G.blow || {}), 'bad'); G.pend = { t: 0.9, f: () => failed() }; break;
-    case 'oob': snd.whistle(); view.react('down', 1.6); pop('Out of bounds', G.bench ? 0 : toll(w), 'bad'); G.pend = { t: 1.3, f: () => failed(true) }; break;
+    case 'oob': snd.whistle(); view.react('down', 1.6); pop(e.red ? 'In the red' : 'Out of bounds', G.bench ? 0 : toll(w, G.blow), 'bad'); G.pend = { t: 1.3, f: () => failed(true) }; break;
     case 'td': snd.roar(); view.react('up', 6); snd.fanfare(); pop('Touchdown!', 0, 'huge'); setTimeout(() => G.mode === 'play' && pop(e.band === 500 ? 'Dead centre' : 'End zone', e.band), 500); feel('score'); if (e.dive) { G.scale = 0.35; G.slow = 0.6; } for (let i = 0; i < 6; i++) view.burst(p.x + (i - 2.5) * 1.5, 2.5, p.z - 2, { n: 26, v: 5, cols: [0xffc414, 0xff2f74, 0x14c4b4, 0xffffff], g: 3, life: 1.8, r: 0.04 }); G.pend = { t: 3.3, f: scored }; $('hud').classList.add('won'); setTimeout(() => { if (G.mode === 'play' && G.world === w) $('again2').hidden = false; }, 900); G.tdAt = G.tape.count; break;
   }
 }
@@ -237,6 +239,8 @@ $('howBody').innerHTML = [
   ['Showboat', 'Hold it for points. It slows you down and winds them up. Get caught and the points are gone.', 'V'],
   ['Injuries', 'Hits land where they land. A bad leg makes you limp and weakens cuts off it. A broken arm flaps about and cannot stiff-arm. Sore ribs cost you wind. Every one of them comes off his health too.', ''],
   ['Health', 'Tackles take health off him, and the harder the hit the more it takes. When it runs out, the level is over. After a touchdown the trainer will patch him up for points, but what you spend no longer counts towards your medal. Score untouched and the worst injury is seen to for free. Health left at the end is worth points.', ''],
+  ['Red ground', 'Some drives have red ground that narrows the field, bends it, or splits it in two. Set foot in it and you are out of bounds, but you can hurdle a corner of it.', ''],
+  ['Panels', 'Painted panels pay what they say, times your multiplier, and add one to it. The big ones are never in a comfortable place.', ''],
   ['Three drives', 'Score three times to clear a level. Falling or sliding over the goal line counts, even if it is only the ball in his hands, and the middle of the end zone pays most.', ''],
 ].map(([h, t, k]) => `<p><b>${h}</b>${t}${k ? ` <kbd>${k}</kbd>` : ''}</p>`).join('');
 const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['sides', 'Tap sides to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore'], ['blur', 'Motion blur']], GFX = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -394,7 +398,7 @@ function tick(real) {
       if (w.player.move === 'slide' && G.tick % 6 === 0 && G.mode === 'play' && !G.blind) view.burst(w.player.x, 0.06, w.player.z - 0.6, { n: 7, v: 2.6, r: 0.02, cols: w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a], life: 0.5, up: 1.4 });
       for (const e of w.events) { if (e.type === 'tackled') G.hitCount = G.tape.count; if (NOTED.has(e.type)) perf.mark(e.type); if (G.mode === 'play') handle(e, w); } w.events.length = 0;
     }
-    G.simMs = performance.now() - began;
+    G.simMs = performance.now() - began; meta.verge = w.route && w.state === 'live' ? clamp(1.15 - w.room(w.player.x, w.player.z) / 2.4, 0, 1) : 0;
     capture(w, G.snap, DT - G.acc);
     meta.threats = w.state === 'ready' && G.mode === 'play' && G.intro < 1 ? w.defenders.map((d, i) => ({ i: i + 1, x: d.x, z: d.z, low: d.T.low, u: 0 })) : G.mode === 'play' && w.state === 'live' && !w.player.body.limp ? w.defenders.flatMap((d, i) => ((d.st === 'commit' || d.st === 'dive' || d.st === 'wrap') && !d.judged ? [{ i: i + 1, x: d.x, z: d.z, low: d.T.low, u: d.commitT }] : [])) : [];
     if (G.pend && (G.pend.t -= real) <= 0) { const f = G.pend.f; G.pend = null; f(); }

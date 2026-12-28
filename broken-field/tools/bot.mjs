@@ -22,6 +22,8 @@ export function botInput(w, mem, reaction = 0.12) {
       for (const t of [0.25, 0.45, 0.7, 1]) { const x = p.x + Math.sin(yaw) * 7.4 * t, z = p.z - Math.cos(yaw) * 7.4 * t;
         const ex = Math.max(0, Math.abs(o.p[0] - x) - o.h[0]), ez = Math.max(0, Math.abs(o.p[2] - z) - o.h[2]); c += 6 * Math.exp(-(ex * ex + ez * ez) / 0.5); }
     }
+    if (w.route) for (const t of [0.3, 0.6, 1, 1.5]) { const q = w.room(p.x + Math.sin(yaw) * 7.4 * t, p.z - Math.cos(yaw) * 7.4 * t); if (q < 1.3) c += 5 * (1.3 - q); }
+    for (const o of w.zones) { const f = (p.z - o.z) / Math.cos(yaw); if (!o.hit && f > 1 && f < 15) { const dx = p.x + Math.sin(yaw) * f - o.x; c -= 1.1 * Math.exp(-dx * dx / 5); } } // worth a small detour
     const fx = p.x + Math.sin(yaw) * 8; if (Math.abs(fx) > HALF_W - 1.5) c += 6 * (Math.abs(fx) - HALF_W + 1.5);
     if (c < bestC) { bestC = c; bestS = s; }
   }

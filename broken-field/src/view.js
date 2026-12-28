@@ -5,7 +5,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { J, N } from './body.js';
 import { PROPS } from './props.js';
-import { HALF_W } from './world.js';
+import { HALF_W, YD } from './world.js';
+import { edges } from './routes.js';
 import { LOOKS, HERO, KITS } from './looks.js';
 import { AIR, lit, flat, sheer, canvas, noise } from './materials.js';
 import { Sky } from './sky.js';
@@ -93,8 +94,20 @@ export class View {
     const g = this.extra = new T.Group(); this.set.add(g); this.mudM ||= [[0x2e1c0e, 0.6], [0x3d2614, 0.22], [0x4a3019, 0.1]].map(([color, roughness]) => lit({ color, roughness }, { key: 'mud', f: [['normal_fragment_maps', '{ vec2 q = (texture2D(uNoise, vAir.xz * 1.4).rg - .5) * .8 * roughness; normal = normalize((viewMatrix * vec4(normalize(vec3(q.x, 1., q.y)), 0.)).xyz); }']] }));
     for (const m of world.mud) { const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, r = 1 + 0.1 * Math.sin(a * 5 + m.x) + 0.07 * Math.sin(a * 3 + m.z) + 0.03 * Math.sin(a * 11 + m.x * 2); pts.push(new T.Vector2(Math.cos(a) * m.rx * r, Math.sin(a) * m.rz * r)); }
       const s = new T.ShapeGeometry(new T.Shape(pts)).rotateX(-Math.PI / 2); [[1.08, 0.012], [1, 0.018], [0.62, 0.022]].forEach(([k, y], i) => { const p = new T.Mesh(s, this.mudM[i]); p.scale.set(k, 1, k); p.position.set(m.x, y, m.z); p.receiveShadow = true; p.renderOrder = 3; g.add(p); }); }
-    this.zones = world.zones.map((z) => { const f = new T.Mesh(new T.PlaneGeometry(z.w * 2, z.l * 2).rotateX(-Math.PI / 2), sheer({ map: this.chevrons() }, { key: 'glow' }, true)); f.position.set(z.x, 0.03, z.z); f.renderOrder = 8; f.userData = { z }; g.add(f); return f; });
+    this.zones = world.zones.map((z) => { const f = new T.Mesh(new T.PlaneGeometry(z.w * 2, z.l * 2).rotateX(-Math.PI / 2), sheer({ map: this.panel(z.pts) }, { key: 'panel' })); f.position.set(z.x, 0.03, z.z); f.renderOrder = 8; f.userData = { z }; g.add(f); return f; });
+    this.verges = world.route ? this.redGround(world.route) : null; if (this.verges) g.add(this.verges);
     this.fxClear(); this.cut = true;
+  }
+  // Ground you may not run on: a hot line where it starts, fading into the grass, and a low curtain of light so it shows from down here.
+  redGround(R) {
+    const pos = [], col = [], idx = [], OFF = [0, 0.34, 0.5, 1.9, 5, 99], AL = [1, 1, 0.84, 0.62, 0.36, 0.3], strip = (rows) => { const n = rows[0].length, o = pos.length / 3; rows.forEach((r) => r.forEach(([x, y, z, a, hot]) => { pos.push(x, y, z); col.push(hot ? 1.7 : 0.86, hot ? 0.05 : 0.012, hot ? 0.06 : 0.018, a); })); for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < n; j++) { const a = o + i * n + j; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); } };
+    for (const e of edges(R)) {
+      const P = []; for (let i = 0; i + 1 < e.pts.length; i++) { const [a, b] = [e.pts[i], e.pts[i + 1]], n = Math.max(1, Math.ceil((b[1] - a[1]) / 2)); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } P.push(e.pts[e.pts.length - 1]);
+      const far = ([, y]) => { if (!e.isle) return e.out * HALF_W; const I = e.isle; let i = 1; while (i < I.length - 1 && I[i][0] < y) i++; const t = (y - I[i - 1][0]) / (I[i][0] - I[i - 1][0]); return I[i - 1][1] + (I[i][1] - I[i - 1][1]) * t; };
+      const deep = (q) => Math.max(0, (far(q) - q[0]) * e.out); strip(P.map((q) => { const d = deep(q); return OFF.map((o, j) => [q[0] + e.out * Math.min(o, d), 0.026, -q[1] * YD, AL[j], j < 2]); }));
+      strip(P.map((q) => { const k = Math.min(1, deep(q) / 1.2); return [[q[0], 0.02, -q[1] * YD, 0.7 * k, true], [q[0], 0.22, -q[1] * YD, 0.26 * k, true], [q[0], 0.62, -q[1] * YD, 0, false]]; }));
+    }
+    const m = new T.BufferGeometry(); m.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); m.setAttribute('color', new T.Float32BufferAttribute(col, 4)); m.setIndex(idx); const f = new T.Mesh(m, sheer({ vertexColors: true, side: T.DoubleSide }, { key: 'verge' })); f.renderOrder = 7; f.frustumCulled = false; return f;
   }
   // What just happened, as far as the crowd is concerned: 'up' (everyone out of their seats), 'down' (heads in hands), 'wave'.
   react(what, secs = 2.5) { if (what === 'wave') { if (WAVE.value < 0) this.waveT = 0; } else { this.mood = what; this.moodT = secs; } }
@@ -104,6 +117,7 @@ export class View {
     if (this.waveT != null) { this.waveT += dt / 9; WAVE.value = this.waveT; if (this.waveT > 1.4) { this.waveT = null; WAVE.value = -1; } else WAVE.value = this.waveT % 1; } else WAVE.value = -1;
   }
   screen(a, b) { this.stad?.screen(a, b); }
+  panel(pts) { return (this._pan ||= {})[pts] ||= canvas(512, 368, (c, w, h) => { const [a, b] = pts >= 800 ? ['#ff2f8e', '#ffd3e8'] : pts >= 400 ? ['#ffab00', '#fff2c4'] : ['#0fd3c0', '#d6fff8']; c.globalAlpha = 0.72; c.fillStyle = a; c.beginPath(); c.roundRect(12, 12, w - 24, h - 24, 40); c.fill(); c.globalAlpha = 1; c.strokeStyle = b; c.lineWidth = 14; c.stroke(); c.lineWidth = 16; c.lineJoin = 'round'; for (const y of [58, 286]) { c.beginPath(); c.moveTo(w / 2 - 74, y + 26); c.lineTo(w / 2, y); c.lineTo(w / 2 + 74, y + 26); c.stroke(); } c.font = '190px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#1a1433'; c.lineWidth = 20; c.strokeText(pts, w / 2, h / 2 + 6); c.fillStyle = '#fff'; c.fillText(pts, w / 2, h / 2 + 6); }); }
   chevrons() { return this._ch ||= canvas(128, 256, (c, w, h) => { c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 22; for (let y = -20; y < h + 60; y += 64) { c.beginPath(); c.moveTo(8, y + 44); c.lineTo(w / 2, y); c.lineTo(w - 8, y + 44); c.stroke(); } c.lineWidth = 8; c.strokeRect(0, 0, w, h); }); }
 
   // Streaks of air when he is flying.
@@ -166,7 +180,8 @@ export class View {
     this.rings.count = r; this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
     P.draw(snap, meta, c, this.gore, this.time); this.drawProps(snap, n * N * 3, meta.kinds); FEET.value.set(px, 0, pz);
     const b = n * N * 3 + meta.kinds.length * 7, B = P.ball; B.position.set(snap[b], snap[b + 1], snap[b + 2]); if (meta.held) { const [e, h] = meta.hand < 0 ? [J.ELL * 3, J.HAL * 3] : [J.ELR * 3, J.HAR * 3]; B.quaternion.setFromRotationMatrix(this.basis(0, 0, 0, snap[e] - snap[h], snap[e + 1] - snap[h + 1], snap[e + 2] - snap[h + 2], 1, 0, 0.3, 1)); } else { B.rotation.x += dt * 9; B.rotation.z += dt * 5; }
-    if (this.zones) for (const z of this.zones) { z.visible = !z.userData.z.hit; const k = 1.1 + 0.5 * Math.sin(this.time * 6); z.material.color.setRGB(k * 1.2, k * 0.85, k * 0.12); }
+    if (this.zones) for (const f of this.zones) { const u = f.userData, k = 1.12 + 0.22 * Math.sin(this.time * 5); if (!u.z.hit) u.t = 0; else u.t = Math.min(1, (u.t || 0) + dt * 2.6); f.visible = u.t < 1; f.scale.setScalar(1 + 0.35 * u.t); f.material.opacity = 1 - u.t; f.material.color.setScalar(k + 1.6 * u.t); }
+    if (this.verges) { const k = meta.verge ?? 1, b = 1 + 0.07 * Math.sin(this.time * 3) + 0.9 * k * (0.75 + 0.25 * Math.sin(this.time * 22)); this.verges.material.color.setScalar(b); } // brighter as he strays towards it
     if (this.stad.blimp) this.stad.blimp.position.x = -40 + Math.sin(this.time * 0.05) * 30;
     const d = L.dir, l = 44 / Math.hypot(...d), sx = px + this.dirX * 7, sz = pz + this.dirZ * 7; this.sun.position.set(sx + d[0] * l, d[1] * l, sz + d[2] * l); this.sun.target.position.set(sx, 0, sz); this.back.position.set(px - d[0], 14, pz - Math.max(8, Math.abs(d[2]))); this.back.target.position.set(px, 0, pz); this.hemi.intensity = 0.5 + 3 * AIR.uFlash.value;
     this.stepCrowd(dt); this.kicks(snap, n, dt); this.stepWind(dt); this.stepFx(dt); this.wx.step(dt, c.position, this.dirX, this.dirZ, vx, vz); follow(this.stad, c.position.x, c.position.z, this.dirX, this.dirZ);

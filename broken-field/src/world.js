@@ -6,6 +6,7 @@ import * as Pose from './poses.js';
 import { cadence, landed } from './gait.js';
 import { fall, goDown } from './react.js';
 import { huddle, station } from './huddle.js';
+import { room, spans } from './routes.js';
 
 // How hard each kind drives through a tackle: his legs are still pushing when he hits.
 const DRIVE = { backer: 2.9, missile: 2.5, big: 3.4, diver: 1.6 };
@@ -120,6 +121,7 @@ export class World {
     this.stats = { evades: 0, trucks: 0, clean: true };
     this.tally = { yards: 0, tricks: 0, showboat: 0, touchdowns: 0 }; this.showPts = 0;
     this.best = 0;
+    this.route = level.route || null; // red ground, if there is any
     this.defenders = []; this.props = []; this.mud = []; this.zones = []; this.grips = [];
     const p = this.player = new Actor(0, 1.5, 0, 1, 1);
     Object.assign(p, { isPlayer: true, move: null, moveT: 0, cool: 0, lat: 0, last: null, lastT: 9, stamina: 1, buffer: null, bufT: 0, hand: 1, stiffSide: -1, view: 0, viewV: 0, course: 0, about: 0, fight: -9, foe: null, shoveSide: -1 }); // view: the way you are looking; course: the way he has been going lately; about: which way he is turning right round
@@ -140,10 +142,13 @@ export class World {
       d.settle(Pose.ready(d.phase));
       this.defenders.push(d);
     } else if (it.k === 'mud') this.mud.push({ x, z, rx: it.rx ?? 3, rz: it.rz ?? 3.2 });
-    else if (it.k === 'zone') this.zones.push({ x, z, w: 1.6, l: 3.2, hit: false });
+    else if (it.k === 'zone') this.zones.push({ x, z, w: 2.5, l: 1.8, pts: it.pts || 200, hit: false });
     else this.props.push(new Prop(it.k, x, z, it.yaw ?? 0));
   }
 
+  // How far he is from the red or the sideline, in metres, and where it is on one side of him.
+  room(x, z) { return room(this.route, x, -z / YD); }
+  verge(side, z) { const S = spans(this.route, -z / YD), x = this.player.x, s = S.find(([a, b]) => x >= a && x <= b) || S[side > 0 ? S.length - 1 : 0]; return s[side > 0 ? 1 : 0]; }
   sev(k) { return [0, 0.5, 1][grade(this.injuries[k])]; }
   applyInjuries() {
     const p = this.player, t = p.body.tone, L = grade(this.injuries.armL), R = grade(this.injuries.armR);
@@ -514,7 +519,7 @@ export class World {
       const lead = clamp(dist / (T.speed + 5), 0, 1.1);
       tx = rx + d.estX * lead; tz = rz + d.estZ * lead;
       want = chaseOver ? 0 : T.speed * (0.85 + 0.15 * this.skill);
-      const S = !behind && !chaseOver && station(this, d, HALF_W); if (S) { tx = S.x; tz = S.z; if (S.hold) want *= clamp(Math.hypot(tx, tz) / 1.5, 0, 1.12); }
+      const S = !behind && !chaseOver && station(this, d); if (S) { tx = S.x; tz = S.z; if (S.hold) want *= clamp(Math.hypot(tx, tz) / 1.5, 0, 1.12); }
       if (behind) {
         // Beaten men keep coming. The further back, the harder they run, so the
         // pack settles a few yards behind a steady run and closes on anything slower.
@@ -850,7 +855,7 @@ export class World {
         this.emit('evade', { d, how, fine, style: how === 'left' || how === 'right' ? p.style : null, rear: !!d.rear, close: d.near < 1.5, pts: this.points(fine ? 400 : how ? 200 : 100) });
       }
     }
-    for (const z of this.zones) if (!z.hit && Math.abs(p.x - z.x) < z.w && Math.abs(p.z - z.z) < z.l) { z.hit = true; this.bump(); this.emit('zone', { pts: this.points(300), z }); }
+    for (const z of this.zones) if (!z.hit && !p.body.limp && Math.abs(p.x - z.x) < z.w && Math.abs(p.z - z.z) < z.l) { z.hit = true; this.bump(); this.emit('zone', { pts: this.points(z.pts), z }); }
 
     // The ball in his hands only has to touch the line, and so does his head, chest or hips.
     const px = b[6], py = b[7], pz = b[8], front = Math.min(pz, b[J.HEAD * 3 + 2], b[J.CHEST * 3 + 2], this.ball.held ? this.ball.x[2] - 0.14 : 0);
@@ -862,6 +867,8 @@ export class World {
       return;
     }
     if (Math.abs(px) > HALF_W || pz > BACK_LINE) { this.setState('oob'); p.move = null; p.y = 0; this.emit('oob'); return; }
+    // The red counts from the moment he puts a foot in it: over a corner of it in the air is fair game.
+    if (this.route && !p.body.limp && p.y < 0.05 && this.room(px, pz) < -0.15) { this.setState('oob'); p.move = null; this.emit('oob', { red: true }); return; }
     // Down where he lands, unless he is still sliding at a line he could reach.
     const v = p.body.v, sliding = p.limpT < 4 && front - PLANE < 3 && Math.min(v[8], v[J.CHEST * 3 + 2], v[J.HEAD * 3 + 2], v[(p.hand < 0 ? J.HAL : J.HAR) * 3 + 2]) < -0.25;
     if (p.body.limp && !sliding && (py < 0.4 || b[4] < 0.42 || p.limpT > 2.5)) { this.setState('down'); this.emit('down', { yards: y }); }
