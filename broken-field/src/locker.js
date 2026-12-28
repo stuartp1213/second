@@ -4,12 +4,12 @@ import { HERO } from './looks.js';
 
 export const KITS = [
   { id: 'blaze', name: 'Blaze', need: 0, kit: {} },
-  { id: 'lime', name: 'Limelight', need: 1, kit: { jersey: 0x86d911, trim: 0x10241a, stripe: 0x10241a, helmet: 0x10241a, pants: 0x14281e, sock: 0x86d911, glove: 0xf4f8f0, shoe: 0xf4f8f0 } },
-  { id: 'candy', name: 'Bubblegum', need: 5, kit: { jersey: 0xff4fa3, trim: 0xffffff, stripe: 0xff4fa3, helmet: 0xffffff, pants: 0xfff0f7, sock: 0x35d0f0, glove: 0x35d0f0, shoe: 0x35d0f0 } },
-  { id: 'retro', name: 'Leatherhead', need: 11, kit: { jersey: 0x8c1f22, trim: 0xf0ddb0, stripe: 0x5c3014, helmet: 0x8a5228, pants: 0xcdb27a, sock: 0x8c1f22, glove: 0x6b3d1c, shoe: 0x1c1412 } },
-  { id: 'ice', name: 'Icebox', need: 17, kit: { jersey: 0xf2f7fc, trim: 0x2aa8f2, stripe: 0x2aa8f2, helmet: 0xf2f7fc, pants: 0xf2f7fc, sock: 0xf2f7fc, glove: 0x2aa8f2, shoe: 0x2aa8f2 } },
-  { id: 'black', name: 'Blackout', need: 24, kit: { jersey: 0x101116, trim: 0xff5a14, stripe: 0xff5a14, helmet: 0x0c0d12, pants: 0x101116, sock: 0x101116, glove: 0xff5a14, shoe: 0xff5a14 } },
-  { id: 'gold', name: 'Solid gold', need: 30, kit: { jersey: 0xf2a81c, trim: 0xfff2c8, stripe: 0xfff2c8, helmet: 0xffb320, pants: 0xe09a14, sock: 0xf2a81c, glove: 0xfff2c8, shoe: 0xfff2c8, metal: 0.9 } },
+  { id: 'lime', name: 'Limelight', need: 1, kit: { jersey: 0x86d911, trim: 0x10241a, stripe: 0x10241a, helmet: 0x10241a, pants: 0x14281e, sock: 0x86d911, glove: 0xf4f8f0, shoe: 0xf4f8f0, edge: 0xf4f8f0 } },
+  { id: 'candy', name: 'Bubblegum', need: 5, kit: { jersey: 0xff4fa3, trim: 0xffffff, stripe: 0xff4fa3, helmet: 0xffffff, pants: 0xfff0f7, sock: 0x35d0f0, glove: 0x35d0f0, shoe: 0x35d0f0, edge: 0x2c1458, under: 1 } },
+  { id: 'retro', name: 'Leatherhead', need: 11, kit: { jersey: 0x8c1f22, trim: 0xf0ddb0, stripe: 0x5c3014, helmet: 0x8a5228, pants: 0xcdb27a, sock: 0x8c1f22, glove: 0x6b3d1c, shoe: 0x1c1412, edge: 0x3a1a0c } },
+  { id: 'ice', name: 'Icebox', need: 17, kit: { jersey: 0xf2f7fc, trim: 0x2aa8f2, stripe: 0x2aa8f2, helmet: 0xf2f7fc, pants: 0xf2f7fc, sock: 0xf2f7fc, glove: 0x2aa8f2, shoe: 0x2aa8f2, edge: 0x0d4f86 } },
+  { id: 'black', name: 'Blackout', need: 24, kit: { jersey: 0x101116, trim: 0xff5a14, stripe: 0xff5a14, helmet: 0x0c0d12, pants: 0x101116, sock: 0x101116, glove: 0xff5a14, shoe: 0xff5a14, edge: 0x858b98 } },
+  { id: 'gold', name: 'Solid gold', need: 30, kit: { jersey: 0xf2a81c, trim: 0xfff2c8, stripe: 0xfff2c8, helmet: 0xffb320, pants: 0xe09a14, sock: 0xf2a81c, glove: 0xfff2c8, shoe: 0xfff2c8, metal: 0.9, edge: 0x5a3206 } },
 ];
 // decal: the painted design, drawn in players.js. 0 wing, 1 bolt, 2 racing stripes, 3 teeth, 4 star
 export const HELMETS = [

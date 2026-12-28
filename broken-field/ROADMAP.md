@@ -33,7 +33,8 @@ The workflow as received:
 5. Give Claude a reference image and have it use ComfyUI and Trellis to create a
    watertight model, then Blender to retopologise, refine and rig it.
 
-**The look to aim for** (seven reference pictures, 28 December): stylised but
+**The look to aim for** (seven reference pictures and four turntable videos, 28 December;
+a first pass at it is already in `src/sculpt.js` and `src/players.js`): stylised but
 believable football players. Broad chest and narrow waist, modest shoulder pads,
 clear arm and leg muscles, thigh and knee pads with moulded ridges, trouser seams
 and waistband, V collar, outlined numbers, wristbands and elbow bands, two-tone

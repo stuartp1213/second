@@ -28,78 +28,105 @@ const brick = (x, y, z, c, hx, hy, hz, r) => { const qx = abs(x - c[0]) - hx + r
 
 // Along-the-limb distances, and how thick things are there.
 const armT = (x, y) => (x - S[0]) * aD[0] + (y - S[1]) * aD[1], legT = (x, y) => (x - H[0]) * lD[0] + (y - H[1]) * lD[1];
-export const SLEEVE = 0.15, KNEE = 0.5, WRIST = 0.545; // where the sleeve, the pants and the bare forearm end
+export const SLEEVE = 0.145, UNDER = 0.262, KNEE = 0.505, SOCK = 0.715, WRIST = 0.545; // where the sleeve, the pants and the bare forearm end
 
-const A = { d1: arm(0.045, 0.004), u0: arm(0.03), u1: arm(0.3), bi: arm(0.205, -0.026), tr: arm(0.18, 0.028, 0.006), e: arm(0.32), f0: arm(0.33), f1: arm(0.575), fb: arm(0.39, -0.006, 0.012), fx: arm(0.385, 0.016, -0.012), s0: arm(-0.02), s1: arm(SLEEVE) };
-const L = { t0: leg(0.03), t1: leg(0.42), q: leg(0.18, -0.04, 0.0), vo: leg(0.24, -0.016, 0.034), v: leg(0.335, -0.034, -0.026), hs: leg(0.2, 0.044, 0.016), hi: leg(0.22, 0.04, -0.024), pad: leg(0.19, -0.082, 0.004), k: leg(0.44, -0.006), kp: leg(0.44, -0.034), c: leg(0.555, 0.034, 0.02), ci: leg(0.575, 0.03, -0.018), sh: leg(0.6, -0.018, 0), s0: leg(0.45), s1: leg(0.83, 0.006), cu: leg(KNEE) };
+const A = { d1: arm(0.05, 0.002), u0: arm(0.03), u1: arm(0.3), bi: arm(0.2, -0.03, -0.002), tr: arm(0.175, 0.03, 0.008), e: arm(0.32), f0: arm(0.325), f1: arm(0.575), fb: arm(0.41, -0.008, 0.01), fx: arm(0.4, 0.014, -0.009), s0: arm(-0.01), s1: arm(SLEEVE) };
+const L = { t0: leg(0.03), t1: leg(0.42), q: leg(0.17, -0.038, 0.002), vo: leg(0.22, -0.012, 0.04), v: leg(0.338, -0.034, -0.026), hs: leg(0.2, 0.044, 0.014), hi: leg(0.16, 0.012, -0.03), pad: leg(0.195, -0.09, 0.01), k: leg(0.44, -0.006), kp: leg(0.445, -0.038), c: leg(0.548, 0.036, 0.021), ci: leg(0.572, 0.032, -0.02), sh: leg(0.6, -0.016, 0), s0: leg(0.45), s1: leg(0.84, 0.006), cu: leg(KNEE) };
 
 function armSolid(x, y, z, t) {
-  let d = cone(x, y, z, A.u0, A.u1, 0.062, 0.046);
-  d = smin(d, egg(x, y, z, A.d1, 0.08, 0.086, 0.078), 0.05);
-  d = smin(d, egg(x, y, z, A.bi, 0.047, 0.08, 0.047), 0.022);
-  d = smin(d, egg(x, y, z, A.tr, 0.046, 0.092, 0.044), 0.022);
-  d = smin(d, cone(x, y, z, A.f0, A.f1, 0.05, 0.033), 0.025);
-  d = smin(d, egg(x, y, z, A.fb, 0.046, 0.085, 0.046), 0.025);
-  d = smin(d, egg(x, y, z, A.fx, 0.04, 0.09, 0.04), 0.02);
-  // a cut-off sleeve, stretched over the arm
-  let s = cone(x, y, z, A.s0, A.s1, 0.086, 0.07) + 0.002 * sin(t * 120 + z * 46); s = smax(s, t - SLEEVE, 0.008);
+  let d = cone(x, y, z, A.u0, A.u1, 0.06, 0.041);
+  d = smin(d, egg(x, y, z, A.d1, 0.076, 0.092, 0.076), 0.04);
+  d = smin(d, egg(x, y, z, A.bi, 0.046, 0.076, 0.045), 0.016);
+  d = smin(d, egg(x, y, z, A.tr, 0.046, 0.092, 0.043), 0.016);
+  d = smin(d, cone(x, y, z, A.f0, A.f1, 0.045, 0.031), 0.02);
+  d = smin(d, egg(x, y, z, A.fb, 0.0405, 0.105, 0.0415), 0.024);
+  d = smin(d, egg(x, y, z, A.fx, 0.037, 0.1, 0.038), 0.02);
+  // a short sleeve, stretched over the shoulder and gripping the arm
+  let s = cone(x, y, z, A.s0, A.s1, 0.083, 0.0725) + 0.0016 * sin(t * 105 + z * 40); s = smax(s, t - SLEEVE, 0.007);
+  d -= 0.0035 * smooth(UNDER + 0.004, UNDER - 0.004, t); // a tight undersleeve as far as the elbow
   return min(d, s);
 }
 function legSolid(x, y, z, t) {
-  let d = cone(x, y, z, L.t0, L.t1, 0.094, 0.056);
-  d = smin(d, egg(x, y, z, L.q, 0.062, 0.18, 0.062), 0.03);
-  d = smin(d, egg(x, y, z, L.vo, 0.05, 0.16, 0.06), 0.022);
-  d = smin(d, egg(x, y, z, L.v, 0.04, 0.07, 0.042), 0.02);
-  d = smin(d, egg(x, y, z, L.hs, 0.05, 0.165, 0.055), 0.022);
-  d = smin(d, egg(x, y, z, L.hi, 0.048, 0.16, 0.056), 0.022);
-  d = smin(d, egg(x, y, z, L.pad, 0.052, 0.09, 0.018), 0.012); // thigh pad under the pants
-  d = smin(d, egg(x, y, z, L.k, 0.06, 0.068, 0.06), 0.03);
-  d = smin(d, egg(x, y, z, L.kp, 0.043, 0.055, 0.032), 0.014);
-  d = min(d, smax(cone(x, y, z, L.k, L.cu, 0.066, 0.061), t - KNEE, 0.006)); // hem
-  let s = cone(x, y, z, L.s0, L.s1, 0.057, 0.039);
-  s = smin(s, egg(x, y, z, L.c, 0.05, 0.11, 0.054), 0.026);
-  s = smin(s, egg(x, y, z, L.ci, 0.048, 0.105, 0.052), 0.022);
-  s = smin(s, egg(x, y, z, L.sh, 0.036, 0.13, 0.034), 0.02);
-  return smin(d, s, 0.012);
+  let d = cone(x, y, z, L.t0, L.t1, 0.092, 0.05);
+  d = smin(d, egg(x, y, z, L.q, 0.066, 0.18, 0.066), 0.028);
+  d = smin(d, egg(x, y, z, L.vo, 0.05, 0.155, 0.06), 0.02);
+  d = smin(d, egg(x, y, z, L.v, 0.037, 0.066, 0.041), 0.016);
+  d = smin(d, egg(x, y, z, L.hs, 0.05, 0.165, 0.056), 0.02);
+  d = smin(d, egg(x, y, z, L.hi, 0.046, 0.15, 0.06), 0.03);
+  d = smin(d, egg(x, y, z, L.pad, 0.056, 0.1, 0.022), 0.01); // thigh pad under the pants
+  d = smin(d, egg(x, y, z, L.k, 0.055, 0.066, 0.056), 0.026);
+  d = smin(d, egg(x, y, z, L.kp, 0.043, 0.062, 0.031), 0.01); // and the knee pad
+  d = min(d, smax(cone(x, y, z, L.k, L.cu, 0.0625, 0.0605), t - KNEE, 0.005)); // hem
+  let s = cone(x, y, z, L.s0, L.s1, 0.053, 0.036);
+  s = smin(s, egg(x, y, z, L.c, 0.047, 0.1, 0.052), 0.02);
+  s = smin(s, egg(x, y, z, L.ci, 0.045, 0.1, 0.05), 0.018);
+  s = smin(s, egg(x, y, z, L.sh, 0.034, 0.13, 0.032), 0.018);
+  s -= 0.0055 * smooth(SOCK - 0.004, SOCK + 0.004, t) * smooth(SOCK + 0.05, SOCK + 0.042, t); // the short sock's cuff, turned over
+  return smin(d, s, 0.01);
 }
-function torso(x, y, z) {
-  // hips and backside
-  let d = egg(x, y, z, [0, 0.0, 0.0], 0.152, 0.12, 0.112);
-  d = smin(d, egg(x, y, z, [0.07, -0.05, 0.058], 0.079, 0.094, 0.082), 0.03);
-  // jersey: tucked in, a little loose at the waist
-  const loose = 0.0045 * sin(y * 74 + 3 * sin(x * 17 + z * 11)) * smooth(0.3, 0.13, y) * smooth(0.03, 0.09, y);
-  d = smin(d, egg(x, y, z, [0, 0.14, 0], 0.168, 0.17, 0.121), 0.05) + loose;
-  d = smin(d, egg(x, y, z, [0, 0.31, 0], 0.18, 0.18, 0.132), 0.07);
-  d = smin(d, egg(x, y, z, [0.125, 0.29, 0.04], 0.062, 0.15, 0.076), 0.05);              // the big muscles down the sides of the back
-  // shoulder pads: breast and back plates, the yoke sloping off the neck, and a wide cap over each shoulder
-  d = smin(d, egg(x, y, z, [0.078, 0.43, -0.075], 0.125, 0.122, 0.078), 0.035);
-  d = smin(d, egg(x, y, z, [0.085, 0.44, 0.066], 0.135, 0.132, 0.08), 0.035);
-  d = smin(d, cone(x, y, z, [0, 0.528, 0.006], [0.215, 0.492, 0.004], 0.094, 0.092), 0.035);
-  let cap = egg(x, y, z, [0.262, 0.478, 0.002], 0.132, 0.104, 0.132); cap = smax(cap, 0.432 + 0.3 * max(0, 0.3 - x) - y, 0.016); // cut off flat underneath, standing proud of the arm
-  d = smin(d, cap, 0.022);
-  // open collar
-  return smax(d, 0.082 - hypot(x, z * 0.95 + 0.012) - max(0, 0.54 - y) * 2.2, 0.018);
+// The jersey's outline from hem to collar: height, half width, half depth, how far back its middle sits.
+const TRUNK = [[0.04, 0.17, 0.128, 0.002], [0.11, 0.163, 0.124, 0.002], [0.18, 0.166, 0.124, 0], [0.31, 0.19, 0.136, 0], [0.4, 0.202, 0.142, 0.002], [0.48, 0.194, 0.128, 0.008], [0.7, 0.18, 0.11, 0.01]];
+const T3 = [0, 0, 0]; const trunkAt = (y) => { let i = 0; while (i < TRUNK.length - 2 && y > TRUNK[i + 1][0]) i++; const a = TRUNK[i], b = TRUNK[i + 1], u = smooth(a[0], b[0], y) * 0.5 + clamp((y - a[0]) / (b[0] - a[0]), 0, 1) * 0.5; T3[0] = a[1] + (b[1] - a[1]) * u; T3[1] = a[2] + (b[2] - a[2]) * u; T3[2] = a[3] + (b[3] - a[3]) * u; return T3; };
+export const HEM = 0.098, BELT = 0.05; // where the jersey stops, and the belt below it
+export const VEE = [0.47, 1.12]; // the front of the collar: lowest point, and how steeply it climbs
+function jersey(x, y, z) {
+  const [w, q, c] = trunkAt(y), px = x / w, pz = (z - c) / q, k0 = hypot(px, pz), k1 = hypot(px / w, pz / q); let d = k1 < 1e-6 ? -min(w, q) : k0 * (k0 - 1) / k1;
+  // cloth bunching above the hem and pulling from the armpits
+  d += 0.0042 * sin(y * 82 + 2.6 * sin(x * 15 + z * 12)) * smooth(0.26, 0.13, y) - 0.006 * smooth(0.124, 0.104, y);
+  d = smax(d, y - 0.5, 0.04);
+  d = smin(d, egg(x, y, z, [0.122, 0.3, 0.05], 0.06, 0.14, 0.07), 0.05);              // the big muscles down the sides of the back
+  // pads underneath: chest and shoulder-blade plates, the slope off the neck, and a neat cap over each shoulder
+  d = smin(d, egg(x, y, z, [0.082, 0.4, -0.085], 0.098, 0.1, 0.06), 0.045);
+  d = smin(d, egg(x, y, z, [0.088, 0.42, 0.078], 0.108, 0.118, 0.066), 0.045);
+  d = smin(d, cone(x, y, z, [0, 0.522, 0.012], [0.195, 0.497, 0.006], 0.084, 0.08), 0.04);
+  let cap = egg(x, y, z, [0.228, 0.492, 0.002], 0.106, 0.088, 0.116); cap = smax(cap, 0.435 + 0.28 * max(0, 0.28 - x) - y, 0.014); // cut off flat underneath, standing proud of the arm
+  d = smin(d, cap, 0.028);
+  d = smax(d, HEM + 0.25 * x * x - y, 0.013);
+  // the back plate, showing through the cloth
+  if (z > 0.02) { const qx = max(x - 0.078 + 0.22 * max(0, 0.36 - y), 0), qy = max(abs(y - 0.368) - 0.098, 0); d -= 0.008 * smooth(0.056, 0.036, hypot(qx, qy)) * smooth(0.02, 0.05, z); }
+  // open collar: round at the back, a V at the front
+  d = smax(d, 0.082 - hypot(x, z * 0.95 + 0.012) - max(0, 0.54 - y) * 2.2, 0.014);
+  return z < 0.02 ? smax(d, min((y - VEE[0] - VEE[1] * x) * 0.66, -z - 0.03 + 0.06), 0.01) : d;
 }
-const neck = (x, y, z) => min(cone(x, y, z, [0, 0.46, 0.014], [0, 0.7, 0], 0.08, 0.072), cone(x, y, z, [0, 0.59, 0.03], [0.12, 0.5, 0.03], 0.042, 0.03));
-const bodySolid = (x, y, z) => { x = abs(x); const ta = armT(x, y), tl = legT(x, y); let d = smin(torso(x, y, z), legSolid(x, y, z, tl), 0.035); d = smin(d, armSolid(x, y, z, ta), 0.022); return min(d, neck(x, y, z)); };
+// hips and backside, in their pants, with a belt
+function seat(x, y, z) {
+  let d = egg(x, y, z, [0, -0.005, 0.0], 0.15, 0.115, 0.11);
+  { const px = x / 0.146, pz = (z - 0.002) / 0.11, k0 = hypot(px, pz), w = k0 < 1e-6 ? -0.11 : k0 * (k0 - 1) / hypot(px / 0.146, pz / 0.11), up = abs(y - 0.075) - 0.075; d = smin(d, smax(w, up, 0.01), 0.04);
+    d = min(d, smax(w - 0.007, abs(y - (HEM + BELT) / 2) - (HEM - BELT) / 2, 0.004)); } // waist, and a belt round it
+  d = smin(d, egg(x, y, z, [0.07, -0.055, 0.058], 0.079, 0.094, 0.082), 0.03);
+  return d;
+}
+const torso = (x, y, z) => min(seat(x, y, z), jersey(x, y, z));
+const neck = (x, y, z) => smin(min(cone(x, y, z, [0, 0.46, 0.014], [0, 0.7, 0], 0.076, 0.069), cone(x, y, z, [0, 0.59, 0.03], [0.12, 0.5, 0.03], 0.042, 0.03)), egg(x, y, z, [0, 0.45, -0.036], 0.1, 0.11, 0.068), 0.03); // and the skin inside the collar
+// Three layers, each its own mesh, so that a hem or a collar is a clean edge and not a smear between two materials.
+const upper = (x, y, z) => { x = abs(x); return smin(jersey(x, y, z), armSolid(x, y, z, armT(x, y)), 0.022); };
+const lower = (x, y, z) => { x = abs(x); return smin(seat(x, y, z), legSolid(x, y, z, legT(x, y)), 0.035); };
+const throat = (x, y, z) => neck(abs(x), y, z);
+const bodySolid = (x, y, z) => min(upper(x, y, z), lower(x, y, z), throat(x, y, z));
 
 const PALM = arm(0.575, -0.004), GRIP = arm(0.628, -0.026), KNUCK = arm(0.61, 0.002), CUFF0 = arm(0.495), CUFF1 = arm(0.545);
 const REACH = 0.045; // the hand was drawn on a shorter arm
-const handSolid = (x, y, z) => { x = abs(x) - aD[0] * REACH; y -= aD[1] * REACH;
+const HAND = 1.14, WR = [CUFF1[0], CUFF1[1]];
+const handSolid = (x, y, z) => { x = (abs(x) - aD[0] * REACH - WR[0]) / HAND + WR[0]; y = (y - aD[1] * REACH - WR[1]) / HAND + WR[1]; z /= HAND;
   let d = smin(egg(x, y, z, PALM, 0.026, 0.05, 0.043), cone(x, y, z, CUFF0, CUFF1, 0.041, 0.034), 0.02);
   for (let i = 0; i < 4; i++) { const w = (i - 1.5) * 0.0205; d = smin(d, cone(x, y, z, arm(0.607, w - 0.002, 0.004), arm(0.648 - abs(i - 1.3) * 0.006, w - 0.004, -0.008), 0.0125, 0.0115), 0.007); d = smin(d, cone(x, y, z, arm(0.648 - abs(i - 1.3) * 0.006, w - 0.004, -0.008), arm(0.655 - abs(i - 1.3) * 0.006, w - 0.004, -0.034), 0.0115, 0.0105), 0.005); } // fingers half curled
   d = smin(d, cone(x, y, z, arm(0.565, -0.036, -0.006), arm(0.607, -0.062, -0.022), 0.0145, 0.0125), 0.012);
-  return d; };
+  d = min(d, cone(x, y, z, arm(0.522), arm(0.543), 0.0405, 0.039)); // strap
+  return d * HAND; };
 
 const FOOT = leg(REST.thigh + REST.shin), F = (dx, dy, dz) => [FOOT[0] + dx, FOOT[1] + dy, dz], SOLE = FOOT[1] - REST.ankle;
+export const FOOTX = FOOT[0], SOLEY = SOLE;
 const shoeSolid = (x, y, z) => { x = abs(x);
-  let d = cone(x, y, z, F(0, -0.004, 0.006), F(0, 0.03, 0.006), 0.046, 0.043);                       // ankle collar
-  d = smin(d, egg(x, y, z, F(0, -0.04, 0.03), 0.042, 0.052, 0.052), 0.03);
-  d = smin(d, cone(x, y, z, F(0, -0.022, -0.02), F(0.004, -0.056, -0.13), 0.044, 0.036), 0.03);
-  d = smin(d, egg(x, y, z, F(0.004, -0.058, -0.135), 0.05, 0.034, 0.062), 0.03);
-  const sole = brick(x, y, z, F(0.002, -0.081, -0.058), 0.047 - 0.1 * max(0, -0.02 - z) * 0.08, 0.011, 0.133, 0.01);
-  d = min(smax(d, SOLE + 0.012 - y, 0.004), sole);
-  for (const [sx, sz] of [[0.027, -0.155], [-0.025, -0.15], [0.03, -0.1], [-0.027, -0.095], [0.024, 0.045], [-0.022, 0.045]]) d = min(d, cone(x, y, z, F(sx, -0.088, sz), F(sx, -0.1, sz), 0.0095, 0.0065)); // studs
+  let d = egg(x, y, z, F(-0.001, -0.04, 0.036), 0.039, 0.062, 0.05);                              // heel
+  d = smin(d, cone(x, y, z, F(0, -0.018, -0.004), F(0.003, -0.046, -0.1), 0.0425, 0.037), 0.03);     // instep, up to the laces
+  d = smin(d, egg(x, y, z, F(0.004, -0.055, -0.128), 0.05, 0.036, 0.076), 0.028);                   // toes
+  d = smax(d, y - FOOT[1] - 0.018 - 0.35 * max(0, z - 0.02) + 0.25 * max(0, -z - 0.02), 0.006);      // cut low round the ankle, with a tab at the heel
+  d = smin(d, egg(x, y, z, F(0, 0.014, -0.038), 0.024, 0.04, 0.013), 0.008);                        // tongue
+  d = min(d, brick(x, y, z, F(0, 0.03, 0.054), 0.011, 0.024, 0.005, 0.004));                          // a loop to pull them on by
+  // the plate underneath: wide at the ball, narrow at the arch, wider than the boot so it shows as a rim
+  const w = 0.041 + 0.013 * smooth(-0.02, -0.1, z) - 0.02 * smooth(-0.155, -0.22, z), q = hypot(max(abs(x - FOOT[0] - 0.002) - w + 0.012, 0), max(-z - 0.194, z - 0.072, 0)) - 0.012, h = abs(y - SOLE - 0.012 - 0.006 * smooth(-0.13, -0.19, z)) - 0.0085;
+  d = min(smax(d, SOLE + 0.012 - y, 0.003), smax(q, h, 0.006));
+  for (const [sx, sz] of [[0.03, -0.15], [-0.026, -0.145], [0.034, -0.095], [-0.029, -0.09], [0.024, 0.045], [-0.022, 0.045]]) d = min(d, cone(x, y, z, F(sx, -0.086, sz), F(sx, -0.1, sz), 0.0105, 0.0065)); // studs
   return d; };
 
 const face = (x, y, z) => { const ax = abs(x);
@@ -116,13 +143,18 @@ const face = (x, y, z) => { const ax = abs(x);
 const helmet = (x, y, z) => { const ax = abs(x);
   let d = egg(x, y, z, [0, 0.752, 0.02], 0.133, 0.138, 0.163);
   d = smin(d, egg(ax, y, z, [0.088, 0.668, 0.006], 0.04, 0.07, 0.085), 0.045);          // ear and jaw flaps
-  d = smin(d, brick(x, y, z, [0, 0.862, 0.03], 0.02, 0.026, 0.09, 0.02), 0.02);          // ridge
+  d = smin(d, brick(x, y, z, [0, 0.797, -0.128], 0.046, 0.017, 0.022, 0.012), 0.008);     // front bumper
+  d = smin(d, egg(ax, y, z, [0.098, 0.652, -0.035], 0.026, 0.044, 0.062), 0.03);          // jaw guards
   d = smax(d, -egg(x, y, z, [0, 0.738, 0.016], 0.113, 0.122, 0.138), 0.004);              // hollow
   d = smax(d, -brick(x, y, z, [0, 0.688, -0.15], 0.081, 0.09, 0.122, 0.035), 0.012);     // face opening
   d = smax(d, 0.625 + 0.25 * max(0, z) - y, 0.012);                                      // open underneath, higher at the back
-  d = smax(d, -egg(ax, y, z, [0.135, 0.722, 0.012], 0.02, 0.017, 0.017), 0.006);         // ear hole
+  d = smax(d, -egg(ax, y, z, [0.139, 0.708, 0.012], 0.011, 0.017, 0.017), 0.005);        // a dent over the ear
   return d; };
-const strap = (x, y, z) => smin(egg(x, y, z, [0, 0.633, -0.085], 0.032, 0.021, 0.02), cone(abs(x), y, z, [0.02, 0.637, -0.08], [0.094, 0.678, -0.045], 0.0075, 0.0075), 0.01);
+const strap = (x, y, z) => smin(egg(x, y, z, [0, 0.63, -0.086], 0.037, 0.024, 0.022), cone(abs(x), y, z, [0.02, 0.637, -0.08], [0.094, 0.678, -0.045], 0.0075, 0.0075), 0.01);
+
+// Long hair, for those who have it: a curtain of heavy locks from under the back of the helmet to the shoulders.
+const LOCKS = Array.from({ length: 9 }, (_, i) => { const a = (i - 4) / 4, b = (i * 37 % 11) / 11; return [[a * 0.092, 0.69, 0.115 - 0.05 * a * a], [a * 0.118, 0.595, 0.142 - 0.06 * a * a], [a * 0.138, 0.52 - 0.02 * b, 0.162 - 0.065 * a * a + 0.006 * b]]; });
+const hair = (x, y, z) => { let d = 9; for (const [a, b, c] of LOCKS) d = smin(d, min(cone(x, y, z, a, b, 0.026, 0.023), cone(x, y, z, b, c, 0.023, 0.012)), 0.015); return d; };
 
 // ---- surface nets: one vertex per grid cell the surface passes through
 function mesh(f, lo, hi, h) {
@@ -155,8 +187,16 @@ function mesh(f, lo, hi, h) {
   const o = new BufferGeometry(); o.setAttribute('position', new BufferAttribute(P, 3)); o.setAttribute('normal', new BufferAttribute(N, 3)); o.setIndex(idx); return o;
 }
 
+// Drop the triangles that lie well inside something else, where nobody will ever see them.
+function bare(g, ...over) {
+  const p = g.attributes.position, hid = new Uint8Array(p.count), I = g.index.array, keep = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); for (const f of over) if (f(x, y, z) < -0.02) hid[i] = 1; }
+  for (let i = 0; i < I.length; i += 3) if (!(hid[I[i]] && hid[I[i + 1]] && hid[I[i + 2]])) keep.push(I[i], I[i + 1], I[i + 2]);
+  const at = new Int32Array(p.count).fill(-1), P = [], N = [], n = g.attributes.normal; for (let i = 0; i < keep.length; i++) { const v = keep[i]; if (at[v] < 0) { at[v] = P.length / 3; P.push(p.getX(v), p.getY(v), p.getZ(v)); N.push(n.getX(v), n.getY(v), n.getZ(v)); } keep[i] = at[v]; }
+  const o = new BufferGeometry(); o.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); o.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); o.setIndex(keep); return o;
+}
+
 // What each piece is, so the shader can dress it. Kept in step with players.js.
-export const PART = { BODY: 0, GLOVE: 1, SHOE: 2, FACE: 3, HELMET: 4, MASK: 5, EYE: 6, IRIS: 7, CROSS: 8, STRAP: 9, BROW: 10 };
+export const PART = { BODY: 0, GLOVE: 1, SHOE: 2, FACE: 3, HELMET: 4, MASK: 5, EYE: 6, IRIS: 7, CROSS: 8, STRAP: 9, BROW: 10, CLIP: 11, HAIR: 12, NECK: 13 };
 
 // Bone influences for a point on the body: [bone, weight] pairs.
 function weigh(x, y, z) {
@@ -169,36 +209,42 @@ function weigh(x, y, z) {
   w[B.HEAD] = rest * top; w[B.CHEST] = rest * (1 - top) * up; w[B.HIPS] = rest * (1 - top) * (1 - up);
   return Object.entries(w).filter((q) => q[1] > 0.01).map(([b, v]) => [+b, v]).sort((p, q) => q[1] - p[1]).slice(0, 3);
 }
-function dress(g, part, bones) {
+// How open to the sky a point is, 0 to 1: step out along the surface and see how soon something else gets close.
+const open_ = (f, p, n) => { let a = 0, k = 1; for (const d of [0.012, 0.03, 0.06, 0.1]) { a += k * max(0, d - f(p[0] + n[0] * d, p[1] + n[1] * d, p[2] + n[2] * d)) / d; k *= 0.6; } return clamp(1 - a * 0.52, 0, 1); };
+function dress(g, part, bones, solid) {
   if (!g.index) { const n = g.attributes.position.count; g.setIndex([...Array(n).keys()]); }
   for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-  const p = g.attributes.position, n = p.count, bi = new Uint8Array(n * 4), bw = new Uint8Array(n * 4), info = new Float32Array(n * 3);
+  const p = g.attributes.position, n = p.count, bi = new Uint8Array(n * 4), bw = new Uint8Array(n * 4), info = new Float32Array(n * 4), nm = g.attributes.normal;
   for (let i = 0; i < n; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = typeof bones === 'function' ? bones(x, y, z) : [[bones, 1]], sum = q.reduce((a, e) => a + e[1], 0); let left = 255;
     q.forEach(([b, v], k) => { bi[i * 4 + k] = b; left -= bw[i * 4 + k] = k === q.length - 1 ? left : Math.round(v / sum * 255); });
     const ax = abs(x), ta = armT(ax, y), tl = legT(ax, y), onArm = ax > 0.2 && ta > 0 && armSolid(ax, y, z, ta) < torso(ax, y, z) + 0.004;
-    info[i * 3] = part; info[i * 3 + 1] = onArm ? ta : 0; info[i * 3 + 2] = y < 0 ? max(0, tl) : 0;
+    info[i * 4] = part; info[i * 4 + 1] = onArm ? ta : 0; info[i * 4 + 2] = y < 0 ? max(0, tl) : 0; info[i * 4 + 3] = solid ? open_(solid, [x, y, z], [nm.getX(i), nm.getY(i), nm.getZ(i)]) : 1;
   }
-  g.setAttribute('bone', new BufferAttribute(bi, 4)); g.setAttribute('weight', new BufferAttribute(bw, 4, true)); g.setAttribute('info', new BufferAttribute(info, 3)); return g;
+  g.setAttribute('bone', new BufferAttribute(bi, 4)); g.setAttribute('weight', new BufferAttribute(bw, 4, true)); g.setAttribute('info', new BufferAttribute(info, 4)); return g;
 }
 
 // `h` is the finest detail kept on the body, in metres.
 export function sculptPlayer(h = 0.018) {
   const side = (x) => (x > 0 ? 1 : 0), V = (x, y, z) => new Vector3(x, y, z), fine = h < 0.024;
-  const body = mesh(bodySolid, [-0.64, -0.93, -0.22], [0.64, 0.66, 0.22], h), hands = mesh(handSolid, [-0.7, -0.19, -0.1], [0.7, 0.08, 0.07], fine ? h * 0.5 : h * 0.75), shoes = mesh(shoeSolid, [-0.27, -1.01, -0.23], [0.27, -0.83, 0.1], fine ? h * 0.62 : h * 0.8);
-  const list = [dress(body, PART.BODY, weigh), dress(hands, PART.GLOVE, (x) => [[B.FAL + side(x), 1]]), dress(shoes, PART.SHOE, (x, y) => { const s = smooth(FOOT[1] - 0.01, FOOT[1] + 0.05, y); return [[B.FTL + side(x), 1 - s + 0.001], [B.SHL + side(x), s + 0.001]]; })];
-  const hh = fine ? h * 0.58 : h * 0.72;
-  list.push(dress(mesh(helmet, [-0.17, 0.6, -0.18], [0.17, 0.92, 0.21], hh), PART.HELMET, B.HEAD));
+  const shirt = bare(mesh(upper, [-0.6, -0.02, -0.22], [0.6, 0.66, 0.22], h), lower, throat), pants = bare(mesh(lower, [-0.28, -0.95, -0.2], [0.28, 0.17, 0.2], h * 1.08), upper, shoeSolid), skin = bare(mesh(throat, [-0.16, 0.42, -0.14], [0.16, 0.72, 0.12], h), upper, face), hands = mesh(handSolid, [-0.7, -0.19, -0.1], [0.7, 0.08, 0.07], fine ? h * 0.5 : h * 0.75), shoes = mesh(shoeSolid, [-0.27, -1.01, -0.23], [0.27, -0.8, 0.1], fine ? h * 0.5 : h * 0.75);
+  const whole = (x, y, z) => { const b = bodySolid(x, y, z); return y > 0.42 ? min(b, helmet(x, y, z)) : y < -0.75 ? min(b, shoeSolid(x, y, z)) : b; };
+  const list = [dress(shirt, PART.BODY, weigh, whole), dress(pants, PART.BODY, weigh, whole), dress(skin, PART.NECK, weigh, whole), dress(hands, PART.GLOVE, (x) => [[B.FAL + side(x), 1]], handSolid), dress(shoes, PART.SHOE, (x, y) => { const s = smooth(FOOT[1] - 0.005, FOOT[1] + 0.05, y); return [[B.FTL + side(x), 1 - s + 0.001], [B.SHL + side(x), s + 0.001]]; }, whole)];
+  const hh = fine ? h * 0.6 : h * 0.72, skull = (x, y, z) => min(helmet(x, y, z), face(x, y, z));
+  list.push(dress(bare(mesh(helmet, [-0.17, 0.59, -0.18], [0.17, 0.92, 0.21], hh), throat), PART.HELMET, B.HEAD, helmet));
+  list.push(dress(mesh(hair, [-0.18, 0.47, 0.02], [0.18, 0.72, 0.19], fine ? h * 0.55 : h * 0.85), PART.HAIR, (x, y) => { const s = 0.96 * smooth(0.68, 0.55, y); return [[B.HEAD, 1 - s], [B.CHEST, s + 0.001]]; }, (x, y, z) => min(hair(x, y, z), helmet(x, y, z), jersey(abs(x), y, z))));
   if (fine) { // nobody can make these out from further away
-    list.push(dress(mesh(face, [-0.11, 0.59, -0.15], [0.11, 0.87, 0.13], h * 0.38), PART.FACE, B.HEAD), dress(mesh(strap, [-0.12, 0.6, -0.12], [0.12, 0.7, -0.02], h * 0.5), PART.STRAP, B.HEAD));
-    const bar = (pts, r, n = 14) => new TubeGeometry(new CatmullRomCurve3(pts.map((p) => V(...p))), n, r, 7), hoop = (y, w, d, z0, r = 0.0062) => bar([[-w, y + 0.012, z0], [-w * 0.86, y + 0.002, z0 - d * 0.62], [-w * 0.42, y - 0.002, z0 - d * 0.97], [0, y - 0.003, z0 - d * 1.03], [w * 0.42, y - 0.002, z0 - d * 0.97], [w * 0.86, y + 0.002, z0 - d * 0.62], [w, y + 0.012, z0]], r, 22);
-    const cage = [hoop(0.692, 0.112, 0.118, -0.062), hoop(0.65, 0.113, 0.13, -0.052), hoop(0.612, 0.088, 0.108, -0.058), ...[-1, 1].flatMap((k) => [bar([[k * 0.033, 0.69, -0.176], [k * 0.034, 0.65, -0.18], [k * 0.029, 0.609, -0.162]], 0.0055, 6), bar([[k * 0.1, 0.765, -0.082], [k * 0.104, 0.73, -0.104], [k * 0.1, 0.692, -0.126]], 0.0055, 6)])];
+    list.push(dress(bare(mesh(face, [-0.11, 0.59, -0.15], [0.11, 0.87, 0.13], h * 0.4), (x, y, z) => -z, throat), PART.FACE, B.HEAD, skull), dress(mesh(strap, [-0.12, 0.6, -0.12], [0.12, 0.7, -0.02], h * 0.5), PART.STRAP, B.HEAD));
+    const bar = (pts, r, n = 14) => new TubeGeometry(new CatmullRomCurve3(pts.map((p) => V(...p))), n, r, 7), hoop = (y, w, d, z0, r = 0.0068, lift = 0.012) => bar([[-w, y + lift, z0], [-w * 0.87, y + lift * 0.2, z0 - d * 0.62], [-w * 0.46, y - 0.002, z0 - d * 0.97], [0, y - 0.003, z0 - d * 1.03], [w * 0.46, y - 0.002, z0 - d * 0.97], [w * 0.87, y + lift * 0.2, z0 - d * 0.62], [w, y + lift, z0]], r, 20);
+    const cage = [hoop(0.7785, 0.122, 0.12, -0.052, 0.0068, -0.012), hoop(0.688, 0.12, 0.128, -0.056), hoop(0.647, 0.117, 0.134, -0.05), hoop(0.609, 0.09, 0.112, -0.056), ...[-1, 1].flatMap((k) => [bar([[k * 0.035, 0.686, -0.184], [k * 0.036, 0.647, -0.186], [k * 0.03, 0.606, -0.168]], 0.0062, 6), bar([[k * 0.108, 0.776, -0.1], [k * 0.113, 0.735, -0.112], [k * 0.107, 0.688, -0.13]], 0.0062, 6)])];
     list.push(...cage.map((g) => dress(g, PART.MASK, B.HEAD)));
+    // what holds it on: two clips over the brow, one each side
+    list.push(...[-1, 1].flatMap((k) => [dress(new BoxGeometry(0.017, 0.028, 0.012, 1, 1, 1).rotateX(-0.25).translate(k * 0.027, 0.789, -0.1625), PART.CLIP, B.HEAD), dress(new BoxGeometry(0.012, 0.024, 0.032).translate(k * 0.127, 0.693, -0.05), PART.CLIP, B.HEAD)]));
     for (const k of [-1, 1]) {
       const cx = k * 0.0345, cy = 0.7275, cz = -0.0865;
-      list.push(dress(new SphereGeometry(0.0172, 16, 12).translate(cx, cy, cz + 0.001), PART.EYE, B.HEAD), dress(new SphereGeometry(0.0092, 12, 8).scale(1, 1, 0.42).translate(cx * 0.97, cy - 0.0008, cz - 0.0143), PART.IRIS, B.HEAD));
+      list.push(dress(new SphereGeometry(0.0172, 16, 12).translate(cx, cy, cz + 0.001), PART.EYE, B.HEAD), dress(new SphereGeometry(0.0108, 12, 8).scale(1, 1, 0.42).translate(cx * 0.97, cy - 0.001, cz - 0.0143), PART.IRIS, B.HEAD));
       list.push(...[-1, 1].map((d) => dress(new BoxGeometry(0.0085, 0.046, 0.01).rotateZ(d * 0.78).translate(cx * 1.05, cy, cz - 0.026), PART.CROSS, B.HEAD)));
-      list.push(dress(bar([[k * 0.014, 0.7485, -0.1125], [k * 0.034, 0.7575, -0.1075], [k * 0.055, 0.7505, -0.089]], 0.0046, 6), PART.BROW, B.HEAD));
+      list.push(dress(bar([[k * 0.0125, 0.7435, -0.1135], [k * 0.034, 0.7535, -0.1085], [k * 0.056, 0.7505, -0.089]], 0.0052, 6), PART.BROW, B.HEAD));
     }
   } else list.push(dress(new SphereGeometry(0.1, 8, 6).scale(0.86, 1.05, 1).translate(0, 0.72, 0), PART.FACE, B.HEAD));
   const g = mergeGeometries(list); g.computeBoundingSphere(); return g;

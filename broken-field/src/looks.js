@@ -21,12 +21,12 @@ export const LOOKS = {
     sky: { own: 1, gain: 0, bright: 0.62, haze: 1, floor: 0.45, glow: 0.1, disc: 0, cloud: [0.5, 0.05, 0.75], air: 0.62 }, air: [0.0062, 0.045, 0.3, 0.3], rays: 0, lamp: 9, beams: 0.8, mirror: 0.45, weather: 'confetti', grade: grade({ exp: 0.86, con: 1.08, lo: [0.03, 0, 0.06], hi: [0.03, 0.005, 0], glow: 0.8, vig: 0.42 }) },
 };
 
-export const HERO = { jersey: 0xff4a14, trim: 0xffffff, helmet: 0xf4f4f8, stripe: 0xff4a14, pants: 0xf2f0f4, sock: 0xff4a14, glove: 0x14c4b4, shoe: 0x14c4b4 };
+export const HERO = { jersey: 0xff4a14, trim: 0xffffff, helmet: 0xf4f4f8, stripe: 0xff4a14, pants: 0xf2f0f4, sock: 0xff4a14, glove: 0x14c4b4, shoe: 0x14c4b4, edge: 0x101c48 };
 export const KITS = {
-  violet: { jersey: 0x5424d8, trim: 0xffd83a, helmet: 0x5424d8, stripe: 0xffd83a, pants: 0x34189c, sock: 0xffd83a, glove: 0xffd83a, shoe: 0x20105c },
-  teal:   { jersey: 0x0098a8, trim: 0xffffff, helmet: 0x006f86, stripe: 0xffffff, pants: 0xdff2f6, sock: 0x006f86, glove: 0xf4f8fa, shoe: 0x053f52 },
-  blue:   { jersey: 0x1c52e0, trim: 0xffffff, helmet: 0x1438ac, stripe: 0xffffff, pants: 0xcfdcf8, sock: 0x1438ac, glove: 0xf4f8fa, shoe: 0x101f57 },
-  gold:   { jersey: 0x211a36, trim: 0xffb812, helmet: 0xffb812, stripe: 0x211a36, pants: 0xffb812, sock: 0x211a36, glove: 0xffb812, shoe: 0x14101f },
+  violet: { jersey: 0x5424d8, trim: 0xffd83a, helmet: 0x5424d8, stripe: 0xffd83a, pants: 0x34189c, sock: 0xffd83a, glove: 0xffd83a, shoe: 0xffd83a, edge: 0x140a38 },
+  teal:   { jersey: 0x0098a8, trim: 0xffffff, helmet: 0x006f86, stripe: 0xffffff, pants: 0xdff2f6, sock: 0x006f86, glove: 0xf4f8fa, shoe: 0x0098a8, edge: 0x04303c, under: 1 },
+  blue:   { jersey: 0x1c52e0, trim: 0xffffff, helmet: 0x1438ac, stripe: 0xffffff, pants: 0xcfdcf8, sock: 0x1438ac, glove: 0xf4f8fa, shoe: 0x1c52e0, edge: 0x0a1540 },
+  gold:   { jersey: 0x211a36, trim: 0xffb812, helmet: 0xffb812, stripe: 0x211a36, pants: 0xffb812, sock: 0x211a36, glove: 0xffb812, shoe: 0xffb812, edge: 0x0e0a1a },
 };
 // Helmet colour tells you what a defender will do.
 export const TELLS = { diver: 0x1fe4ff, missile: 0xff1c40, big: 0x20242f };
