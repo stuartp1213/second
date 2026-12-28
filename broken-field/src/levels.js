@@ -66,7 +66,7 @@ export const LEVELS = [
   { name: 'Rivalry week', blurb: 'They have watched the film. They know you.', look: 'dome', foe: 'teal', skill: 0.95, team: 0.7, venue: 'dome',
     waves: ['line missile divers sleds trio', 'trio blitz divers bigs', 'gate blitz leap trio'], tips: [], routes: ['open', 'snake', 'squeeze'], panels: [2, 2, 2], room: 1.1 },
   { name: 'The championship', blurb: 'Everything they have, all at once.', look: 'final', foe: 'gold', skill: 1.02, team: 0.78, venue: 'arena',
-    waves: ['line divers blitz fence trio', 'pair blitz divers trio bigs', 'blitz trio line leap bodyguard divers'], tips: [], routes: ['bend', 'braid', 'snake'], panels: [2, 2, 2], room: 1.1 },
+    waves: ['line divers blitz fence trio', 'pair blitz divers trio bigs', 'blitz trio line leap bodyguard divers'], tips: [], routes: ['bend', 'braid', 'snake'], panels: [2, 2, 2], room: 1.05 },
 ];
 export const WAVES = 3;
 
@@ -92,8 +92,6 @@ export function waveSetup(li, wi) {
   const R = routeFor(li, wi);
   return { items: layout(s.waves[wi].split(' '), 1000 * (li + 1) + 37 * wi, R, s.panels?.[wi] || 0), route: R, skill: s.skill + wi * 0.02, grip: s.grip ?? 1, look: s.look, venue: s.venue, team: s.team, foe: s.foe, tip: s.tips[wi] || null };
 }
-// Medal score targets scale with how much there is to beat.
-export function medals(li) {
-  const n = LEVELS[li].waves.reduce((a, _, i) => a + waveSetup(li, i).items.filter((o) => ['backer', 'diver', 'missile', 'big'].includes(o.k)).length, 0);
-  return [5500 + n * 150, 6500 + n * 420, 8000 + n * 800].map((v) => Math.round(v / 500) * 500);
-}
+// Scores for bronze, silver and gold. Fixed, and only ever lowered, so that changing a level never takes a medal away from anybody.
+const MEDALS = [[6500, 9500, 13500], [6500, 9000, 13000], [7000, 10500, 15000], [6500, 10000, 14500], [7500, 12000, 18500], [7500, 11500, 17500], [7500, 12000, 18500], [9000, 15500, 25500], [9500, 17000, 28000], [10000, 19000, 31000]];
+export const medals = (li) => MEDALS[li];

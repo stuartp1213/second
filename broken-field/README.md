@@ -39,7 +39,14 @@ Beaten defenders get up and chase; a steady run just holds them off, showboating
   arm shoves weaker. Fighting back also keeps you on your feet for longer.
 - **Watch for pairs.** From level 4 on, defenders work together: one herds you at the touchline
   where another waits, or two come in high and low. The call flashes up as they start.
-- **Locker room.** Medals (thirty in all) unlock kits, helmets, celebrations and new jukes.
+- **Look after him.** There is no fixed number of tries. Tackles take health, by how hard they land,
+  and injuries take more; when it runs out, so does the level. After a touchdown the trainer mends
+  him for points, but what you spend no longer counts towards the medal.
+- **Mind the red.** On many drives red ground funnels the field, bends it or splits it in two. A foot
+  in it is out of bounds, though you can hurdle a corner. Painted panels pay 200, 400 or 800 times
+  your multiplier, and the big ones are in awkward places.
+- **Locker room.** Medals (thirty in all) unlock outfits (a rugby player, a soccer player), kits,
+  helmets, celebrations and new jukes.
   None of them make you faster.
 - **Replays.** Tackles replay from several cameras, and *Watch it back* does the same after a
   touchdown. *Save clip* records the replay as a video; on Android it goes to Movies/GridBlocked
@@ -56,6 +63,7 @@ wrapper that copies the game into the app and runs it full screen, offline.
 - `src/gait.js` – the sprint cycle. Planted feet are solved so they do not slide.
 - `src/poses.js` – the poses the muscles aim for, including limps.
 - `src/huddle.js` – how defenders agree a plan. `src/locker.js` – everything medals unlock.
+- `src/health.js` – what a tackle costs and what the trainer charges. `src/routes.js` – the red ground and the panels.
 - `src/props.js` – rigid-body obstacles. `src/levels.js` – levels as lists of named patterns.
 - `src/view.js` – the camera, and the order everything is drawn in (Three.js). It uses:
   - `src/sculpt.js` – models the player from blended solids at load; `src/players.js` dresses and moves him.

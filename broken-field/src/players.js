@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { J, N } from './body.js';
-import { sculptPlayer, BIND, BONES, REST, PART, SLEEVE, UNDER, KNEE, SOCK, HEM, BELT, VEE, FOOTX, SOLEY } from './sculpt.js';
+import { sculptPlayer, FITS, BIND, BONES, REST, PART, SLEEVE, UNDER, KNEE, SOCK, HEM, BELT, VEE, FOOTX, SOLEY } from './sculpt.js';
 import { lit, weave, sheer, canvas, AIR } from './materials.js';
 import { HERO, KITS, TELLS, SKINS, HAIR } from './looks.js';
 
@@ -37,10 +37,48 @@ float seam(float d, float w) { float e = fwidth(d) + 1e-5; return (1. - smoothst
 float rbox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 vec3 number(vec3 c, vec3 ink, vec3 edge, vec2 uv) { vec2 e = abs(uv - .5); if (max(e.x, e.y) > .5) return c; vec2 at = vec2(kit(0).a + uv.x, kit(1).a + 1. - uv.y) / vec2(10., 6.); vec2 t = texture2D(uNums, vec2(at.x, 1. - at.y)).rg; return mix(mix(c, edge, smoothstep(.35, .65, t.g)), ink, smoothstep(.35, .65, t.r)); }
 vec3 flesh() { gRough = .46; gWetness = .35; gShade = vec3(.5, .27, .22); vec3 s = kit(8).rgb; float m = texture2D(uNoise, vRest.xy * 1.3 + vRest.z).g; return s * (.94 + .12 * m); }
+// A badge of nowhere in particular.
+vec3 crest(vec3 c, vec2 q, vec3 a, vec3 b) { float d = max(abs(q.x) - .85 + .5 * max(0., -q.y), abs(q.y) - 1.); c = mix(c, a, 1. - past(0., d)); c = mix(c, b, band(-.24, -.12, d)); return mix(c, b, (1. - past(-.34, d)) * step(0., sin(q.x * 5. + q.y * 5.))); }
+// Rugby (1) and soccer (2): shirt, shorts, bare arms and knees, long socks.
+vec3 sport(int fit, bool legs, vec3 p, float ax, vec4 grit) {
+  bool rug = fit == 1; vec3 j = kit(0).rgb, trim = kit(1).rgb, edge = kit(15).rgb, c = j; vec4 hurt = kit(10), more = kit(11); vec2 S_ = vec2(ax, p.y) - ${SH}, H_ = vec2(ax, p.y) - vec2(.1, -.04); float rise = 0.;
+  float ta = dot(S_, ${aD}), tl = dot(H_, ${lD}), out_ = dot(H_, vec2(-${lD}.y, ${lD}.x)), off_ = abs(dot(S_, vec2(-${aD}.y, ${aD}.x))), slv = rug ? ${f(FITS.rugby.sleeve)} : ${f(FITS.soccer.sleeve)}, sho = (rug ? ${f(FITS.rugby.shorts)} : ${f(FITS.soccer.shorts)}) + .12 * (ax - .1), sck = rug ? ${f(FITS.rugby.sock)} : ${f(FITS.soccer.sock)}, hem = (rug ? ${f(FITS.rugby.hem)} : ${f(FITS.soccer.hem)}) + .35 * ax * ax;
+  if (!legs && ta > slv - .0025 && off_ < .11) { c = flesh(); float w = rug ? band(.455, .53, ta) : p.x < 0. ? 0. : band(.47, .515, ta), turn = (ta + p.z * .3 + .1 * p.x) * 58., ln = abs(fract(turn) - .5);
+    if (rug) c = mix(c, vec3(.86, .85, .82) * (.9 + .1 * smoothstep(0., .2, ln)), w); else { c = mix(c, trim, w); c = mix(c, edge, band(.489, .496, ta)); } gRough = mix(gRough, .9, w); gBump = w * .0014 * smoothstep(0., .14, ln) + .0009 * grit.r;
+    float g = p.x > 0. ? hurt.y : hurt.x; if (g > 0.) { float d = abs(ta - .43) + .07 * abs(p.z) + .09 * (grit.r - .5); c = mix(c, vec3(.27, .05, .3), .8 * smoothstep(.13, .03, d)); c = mix(c, vec3(.55, .1, .22), .5 * smoothstep(.05, .0, abs(d - .1))); if (g > 1.5) { float r = smoothstep(.02, -.02, abs(ta - .47) - .05 - .12 * grit.g * grit.g); c = mix(c, vec3(.42, 0., .015), r); gRough = mix(gRough, .15, r); } } }
+  else if (!legs) { gRough = .7; float nl = p.z < .02 ? (${f(VEE[0])} + ${f(VEE[1])} * ax - p.y) * .66 : length(vec2(p.x, p.z * .95 + .012)) + 2.2 * max(0., .54 - p.y) - .079, up_ = step(.4, p.y); bool onArm = ax > .185 && ta > .02 && off_ < .11; float lines = 0., end_ = slv - ta, low = p.y - hem;
+    float rag = (ax - .098 - .55 * (.545 - p.y)) * .88 , raglan = step(.385, p.y) * step(p.y, .56) * step(.03, nl), stitch = .72 + .28 * step(.45, fract((p.y + ax) * 190.)); // sleeves set in from the neck
+    if (rug) { float wht = raglan * seam(rag, .0017) * stitch, side = ax - (p.z > .02 ? .136 : .112) - .1 * max(0., .16 - p.y); wht = max(wht, step(p.y, .385) * (onArm ? 0. : 1.) * seam(side, .0017) * stitch); wht = max(wht, step(.0, side) * (onArm ? 0. : 1.) * seam(p.y - .17 - .12 * (ax - .11), .0016) * stitch); c = mix(c, trim, wht); rise += .0012 * wht; // white stitching shows where it is put together
+      if (onArm) c = mix(c, trim, max(band(.004, .012, end_), band(.018, .023, end_))); c = mix(c, trim, up_ * max(1. - past(.008, nl), band(.019, .025, nl) * step(.03, ax)));
+      if (p.x < 0. && onArm && dot(S_, vec2(-${aD}.y, ${aD}.x)) > 0.) { vec2 q = vec2(p.z / .021, (ta - .132) / .0135); if (max(abs(q.x), abs(q.y)) < 1.) c = mix(vec3(.02, .16, .62), vec3(.92), 1. - past(.17, abs(abs(q.x) - abs(q.y)))); } } // a small saltire on the sleeve
+    else { float knit = clamp(1.4 - fwidth(p.y) * 260., 0., 1.); c *= 1. - .16 * knit * smoothstep(.1, .9, sin((onArm ? ta : p.y) * 720. + 5. * texture2D(uNoise, vec2(p.x * 3., p.y * .7)).r)); lines = .8 * raglan * seam(rag, .0011);
+      if (onArm) c = mix(c, trim, 1. - past(.011, end_)); c = mix(c, trim, 1. - past(.011, low)); float neck_ = up_ * (1. - past(.026, nl)), bars = step(.05, ax) * (band(.007, .0105, nl) + band(.0145, .018, nl)); c = mix(c, mix(trim, j, bars), neck_); rise += .0014 * neck_; }
+    lines = max(lines, seam(low - .015, .0007)); lines = max(lines, seam(end_ - .026, .0007) * (onArm ? 1. : 0.));
+    if (p.z < -.02) { vec2 w = vec2(.5 - p.x / .24, (p.y - (rug ? .315 : .318)) / .04); if (max(abs(w.x - .5), abs(w.y - .5)) < .5) c = mix(c, trim, clamp(1.8 - fwidth(p.x) * 300., 0., 1.) * smoothstep(.35, .65, texture2D(uNums, vec2(w.x, w.y / 6.)).r)); if (p.x < 0.) c = crest(c, vec2(ax - .078, p.y - .408) / .021, trim, j); }
+    if (p.z > .02) c = number(c, trim, edge, vec2(.5 + p.x / .24, (p.y - .17) / .25));
+    c *= 1. - .4 * lines; rise -= .001 * lines; float go = kit(14).z, t_ = uTime * (1.2 + 1.6 * go) + vWho; vec2 q = p.xy * vec2(1.3, 1.9) + p.z;
+    gBump = rise + .0055 * texture2D(uNoise, p.xy * vec2(1.1, 2.2) + p.z).r + .006 * smoothstep(.3, .0, p.y) * texture2D(uNoise, vec2(p.x * .7 + p.z * .8, p.y * 2.6)).g + .009 * go * texture2D(uNoise, q + vec2(.12 * sin(t_), -t_ * .32)).r;
+    if (more.x > 0.) { float r = smoothstep(.03, -.03, length((p.xy - vec2(.12, .2)) * vec2(1., .8)) - .022 * more.x - .08 * grit.g * grit.g); c = mix(c, vec3(.36, 0., .012), r * .95); gRough = mix(gRough, .22, r); } }
+  else if (tl < sho + .003) { c = kit(4).rgb; gRough = .66; float end_ = sho - tl, lines = seam(ax, .001) * step(p.y, -.02), stitch = .72 + .28 * step(.45, fract(tl * 190.));
+    if (rug) { float side = out_ - .042, wht = seam(side, .0017) * stitch; if (p.z < 0.) wht = max(wht, seam(out_ + .062 - .1 * tl, .0015) * step(.1, tl) * stitch); c = mix(c, trim, wht); c = mix(c, trim, step(0., side) * max(band(.006, .014, end_), band(.02, .025, end_))); rise = .0012 * wht; } else { c = mix(c, kit(3).rgb, 1. - past(.014, end_)); lines = max(lines, seam(end_ - .02, .0008)); }
+    if (p.z < -.02) c = crest(c, vec2(p.x > 0. ? out_ - .012 : 9., .16 - tl + (rug ? 0. : .07)) / .02, rug ? trim : kit(3).rgb, kit(4).rgb);
+    c *= 1. - .34 * lines; gBump = rise + .006 * texture2D(uNoise, p.xy * vec2(2., .8) + p.z).g + .005 * texture2D(uNoise, vec2(p.x + p.z, p.y * 3.)).r; }
+  else if (tl < sck - .002) { c = flesh(); float knee = smoothstep(.05, .015, length(vec2(out_, tl - .445))) * step(p.z, 0.); c *= 1. - .16 * knee; gBump = .0009 * grit.r + .001 * knee * grit.g; }
+  else { c = kit(5).rgb; gRough = .82; float v = tl - sck; c = mix(c, trim, rug ? band(.01, .018, v) + band(.026, .034, v) : band(.006, .05, v)); float rib = clamp(1. - fwidth(p.x) * 260., 0., 1.); gBump = .0005 * rib * sin(atan(p.z - .006, ax - ${f(FOOTX)}) * 46.); c *= 1. - .3 * seam(v - .048, .0012); }
+  if (p.y < -.12) { float g = p.x > 0. ? hurt.w : hurt.z; if (g > 0.) { float d = abs(tl - .52) + .09 * (grit.r - .5); c = mix(c, vec3(.27, .05, .3), .78 * smoothstep(.15, .02, d)); if (g > 1.5) { float r = smoothstep(.02, -.02, abs(tl - .62) - .08 - .16 * grit.g * grit.g); c = mix(c, vec3(.42, 0., .015), r); gRough = mix(gRough, .15, r); } } }
+  return c;
+}
 vec3 dressed() {
+  int fit = int(kit(4).a + .5);
   vec3 p = vRest; float ax = abs(p.x); int part = int(vPart + .5); vec4 grit = texture2D(uNoise, p.xy * 2.1 + p.z * 1.7);
   vec3 trim = kit(1).rgb, edge = kit(15).rgb, c = vec3(1.); vec4 hurt = kit(10), more = kit(11);
-  if (part == ${PART.BODY}) {
+  if (fit == 2 && part == ${PART.SHOE}) { trim = mix(kit(7).rgb, vec3(.12), .5); edge = vec3(.012); }
+  if (fit > 0 && (part == ${PART.BODY} || part == ${PART.SHORTS})) c = sport(fit, part == ${PART.SHORTS}, p, ax, grit);
+  else if (fit > 0 && part == ${PART.GLOVE}) { c = flesh(); gBump = .0009 * grit.r; }
+  else if (fit > 0 && part == ${PART.STRAP}) { c = fit == 1 ? vec3(.05) : trim; gRough = .85; if (fit == 2) { float y_ = p.y - .796 + .13 * p.z; c = mix(c, edge, band(-.003, .003, abs(y_) - .0105)); gBump = .0004 * sin(y_ * 1400.) * clamp(1. - fwidth(p.y) * 500., 0., 1.); } }
+  else if (fit > 0 && part == ${PART.HELMET}) { // a scrum cap: cushions with stitching between
+    float over = p.y - .755, lon = atan(ax, over + .05), lat = atan(p.z - .01, max(.02, over + .06)), g_ = max(max(seam(lon - .33, .02), seam(lon - .98, .02)), max(seam(lat, .02), seam(abs(lat) - .72, .02)) * step(.03, over)); c = kit(2).rgb; c = mix(c, kit(3).rgb, 1. - past(.33, lon)); c = mix(c, kit(3).rgb, past(.98, lon)); c *= 1. - .5 * g_; gRough = .62; gBump = .0012 * grit.g + .0008 * texture2D(uNoise, p.zy * 9.).r; }
+  else if (part == ${PART.BODY}) {
     vec2 S_ = vec2(ax, p.y) - ${SH}, H_ = vec2(ax, p.y) - vec2(.1, -.04); float ta = dot(S_, ${aD}), tl = dot(H_, ${lD}), out_ = dot(H_, vec2(-${lD}.y, ${lD}.x)), off_ = abs(dot(S_, vec2(-${aD}.y, ${aD}.x)));
     float ring = length(vec2(p.x, p.z * .95 + .012)), vee = (${f(VEE[0])} + ${f(VEE[1])} * ax - p.y) * .66, hem = ${f(HEM - 0.003)} + .25 * ax * ax, rise = 0.;
     if (ta > ${f(SLEEVE - 0.0025)} && off_ < .11) {
@@ -120,7 +158,7 @@ vec3 dressed() {
   c *= mix(gShade, vec3(1.), smoothstep(.0, .92, vOpen)); // creases, armpits, under the helmet
   { // what the game has rubbed into him so far
     vec4 dA = kit(13), dB = kit(14); float n1 = texture2D(uNoise, p.xy * 1.9 + p.z * 1.3 + vWho * .37).g, n2 = texture2D(uNoise, p.yx * 6.1 + p.z * 4. + vWho * .71).r, amt = 0.;
-    if (part == ${PART.BODY}) { vec2 q = vec2(ax, p.y) - ${SH}; float ta = dot(q, ${aD}), tl = dot(vec2(ax, p.y) - vec2(.1, -.04), ${lD}); if (ta > .14 && abs(dot(q, vec2(-${aD}.y, ${aD}.x))) < .11) amt = dB.y; else amt = mix(max(dA.z * (.62 + .5 * smoothstep(.22, .4, tl) * smoothstep(.62, .5, tl)), dA.w * smoothstep(.45, .8, tl)), mix(dA.x, dA.y, smoothstep(-.05, .05, p.z)) * (.75 + .35 * smoothstep(.1, .3, abs(p.y - .25))), smoothstep(-.16, .02, p.y)); }
+    if (part == ${PART.BODY} || part == ${PART.SHORTS}) { vec2 q = vec2(ax, p.y) - ${SH}; float ta = dot(q, ${aD}), tl = dot(vec2(ax, p.y) - vec2(.1, -.04), ${lD}); if (ta > .14 && abs(dot(q, vec2(-${aD}.y, ${aD}.x))) < .11) amt = dB.y; else amt = mix(max(dA.z * (.62 + .5 * smoothstep(.22, .4, tl) * smoothstep(.62, .5, tl)), dA.w * smoothstep(.45, .8, tl)), mix(dA.x, dA.y, smoothstep(-.05, .05, p.z)) * (.75 + .35 * smoothstep(.1, .3, abs(p.y - .25))), smoothstep(-.16, .02, p.y)); }
     else if (part == ${PART.GLOVE}) amt = dB.y; else if (part == ${PART.SHOE}) amt = dA.w; else if (part == ${PART.HELMET} || part == ${PART.MASK}) amt = dB.x * .8; else if (part == ${PART.FACE}) amt = dB.x * .5;
     if (amt > .01) { float m = smoothstep(1. - amt * .82, 1.12 - amt * .55, n1 * .72 + n2 * .4), g = smoothstep(.35, .7, texture2D(uNoise, p.xy * .9 + vWho * .13 + 4.).r) * (1. - uSnow); vec3 soil = mix(mix(vec3(.15, .07, .024), vec3(.075, .14, .018), g), vec3(.8, .88, .96), uSnow); if (part == ${PART.HELMET}) { float s_ = smoothstep(.62, .75, texture2D(uNoise, vec2(p.y * 9. + p.z, p.z * 1.2 + ax)).r + .3 * amt); c = mix(c, c * .55 + .1, s_ * amt * .8); gRough = mix(gRough, .55, s_ * amt); } c = mix(c, soil * (.7 + .6 * n2), m * .88); gRough = mix(gRough, .9, m); gMetal *= 1. - m; gBump += .0016 * m * n2; gMud = m; }
   }
@@ -167,8 +205,9 @@ export class Players {
     const uniforms = { uBones: { value: this.bones }, uKit: { value: this.kit }, uNums: { value: atlas }, uNear: NEAR, uRim: RIM, uSnow: SNOW, uTime: AIR.uTime };
     this.mat = lit({}, { key: 'player', end: 'moving', uniforms, vs: VS, fs: FS, v: [['beginnormal_vertex', 'pose(); vec3 objectNormal = normalize(vec3(dot(b0.xyz, normal), dot(b1.xyz, normal), dot(b2.xyz, normal)));'], ['begin_vertex', BEGIN]], f: FRAG });
     const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); depth.onBeforeCompile = (s) => { Object.assign(s.uniforms, uniforms); s.vertexShader = VS + s.vertexShader.replace('#include <begin_vertex>', 'pose(); ' + BEGIN); }; depth.customProgramCacheKey = () => 'player-shadow';
-    const make = (h) => { const g = new T.InstancedBufferGeometry().copy(sculptPlayer(h)), who = new T.InstancedBufferAttribute(new Float32Array(MAX), 1); who.setUsage(T.DynamicDrawUsage); g.setAttribute('who', who); g.instanceCount = 0; const m = new T.Mesh(g, this.mat); m.frustumCulled = false; m.renderOrder = -1; scene.add(m); return m; };
+    this.detail = [fine, coarse]; const make = (h, fit) => { const g = new T.InstancedBufferGeometry().copy(sculptPlayer(h, fit)), who = new T.InstancedBufferAttribute(new Float32Array(MAX), 1); who.setUsage(T.DynamicDrawUsage); g.setAttribute('who', who); g.instanceCount = 0; const m = new T.Mesh(g, this.mat); m.frustumCulled = false; m.renderOrder = -1; scene.add(m); return m; };
     this.fine = make(fine); this.coarse = make(coarse); this.coarse.castShadow = this.fine.receiveShadow = this.coarse.receiveShadow = true; this.coarse.customDepthMaterial = depth; this.coarse.layers.enable(1);
+    this.make = make; this.suits = {}; this.suit = null;
     // the light body does the distance, every shadow and every reflection
     const g = this.coarse.geometry; this.all = 0; this.far = 0; this.coarse.onBeforeRender = (r, s, cam) => { g.instanceCount = cam.isMirror ? this.all : this.far; }; this.coarse.onBeforeShadow = () => { g.instanceCount = this.all; };
     this.blobs = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), sheer({ color: 0x000000, map: canvas(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.62)'); r.addColorStop(0.5, 'rgba(255,255,255,.24)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }) }, { key: 'blob' }), MAX * 3); this.blobs.frustumCulled = false; this.blobs.renderOrder = 6; scene.add(this.blobs);
@@ -177,16 +216,26 @@ export class Players {
     const bg = mergeGeometries([tint(new T.LatheGeometry(pts, 20), 0x7a3415), tint(box(0.008, 0.09, 0.008, 0, 0, 0.0865), 0xffffff), ...[-3, -2, -1, 0, 1, 2, 3].map((k) => tint(box(0.03, 0.006, 0.009, 0, k * 0.012, 0.0862), 0xffffff)), tint(ringAt(0.085, 0.0655, 0.0725), 0xffffff), tint(ringAt(-0.085, 0.0725, 0.0655), 0xffffff)]);
     this.ball = new T.Mesh(bg, lit({ vertexColors: true, roughness: 0.5 }, { key: 'ball', end: 'moving' })); this.ball.castShadow = true; scene.add(this.ball);
     const vm = lit({ vertexColors: true, roughness: 0.18 }, { key: 'ball', end: 'moving' }), sn = snapped(), lp = lump(); this.wounds = WOUNDS.map((w) => { const m = new T.Mesh(w.bruise ? lp : sn, vm); m.castShadow = true; m.visible = false; m.matrixAutoUpdate = false; m.frustumCulled = false; scene.add(m); return { ...w, m }; });
+    // what he carries when he is not dressed for football
+    const ends = (u) => (Math.abs(u) > 0.72 ? 0x18a4d8 : Math.abs(u) > 0.6 ? 0x14264e : 0xf4f4f0), egg = new T.LatheGeometry(Array.from({ length: 25 }, (_, i) => { const u = i / 24 * 2 - 1; return new T.Vector2(0.098 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.2)), u * 0.148); }), 24).toNonIndexed(), paint = (g, pick) => { const p = g.attributes.position, a = new Float32Array(p.count * 3), c = new T.Color(); for (let i = 0; i < p.count; i += 3) { c.setHex(pick((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, Math.min(p.getY(i), p.getY(i + 1), p.getY(i + 2)), Math.max(p.getY(i), p.getY(i + 1), p.getY(i + 2)))); for (let k = 0; k < 9; k += 3) a.set([c.r, c.g, c.b], i * 3 + k); } g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+    const q = (1 + Math.sqrt(5)) / 2, fives = [[0, 1, q], [0, -1, q], [0, 1, -q], [0, -1, -q], [1, q, 0], [-1, q, 0], [1, -q, 0], [-1, -q, 0], [q, 0, 1], [-q, 0, 1], [q, 0, -1], [-q, 0, -1]].map((v) => new T.Vector3(...v).normalize()), V_ = new T.Vector3();
+    this.balls = { rugby: paint(egg, (x, y, z, a, b) => ends((a + b) / 2 / 0.148)), soccer: paint(new T.IcosahedronGeometry(0.104, 7), (x, y, z) => { V_.set(x, y, z).normalize(); return Math.max(...fives.map((v) => v.dot(V_))) > 0.945 ? 0x16161c : 0xf6f6f4; }) }; this.balls[''] = bg;
     this.C = new T.Color(); this.glow = new Float32Array(MAX * 4);
+  }
+  // The body for a costume is cut the first time somebody puts it on.
+  wear(fit) {
+    const S = this.suits; if (this.suit) this.suit.fine.visible = this.suit.coarse.visible = false; this.suit = null; this.ball.geometry = this.balls[fit || '']; if (!fit) return;
+    if (!S[fit]) { const scene = this.ball.parent, fine = this.make(this.detail[0], fit), coarse = this.make(this.detail[1], fit), g = coarse.geometry; fine.receiveShadow = coarse.receiveShadow = coarse.castShadow = true; coarse.customDepthMaterial = this.coarse.customDepthMaterial; coarse.layers.enable(1); fine.geometry.instanceCount = 1; S[fit] = { fine, coarse, far: 0 }; coarse.onBeforeRender = (r, s, cam) => { g.instanceCount = cam.isMirror ? 1 : S[fit].far; }; coarse.onBeforeShadow = () => { g.instanceCount = 1; }; }
+    this.suit = S[fit]; this.suit.fine.visible = this.suit.coarse.visible = true;
   }
   rim(v) { RIM.value.fromArray(v); }
 
   paint(world, foe, hero = HERO) {
-    this.crew = [world.player, ...world.defenders];
+    this.wear(hero.fit); this.crew = [world.player, ...world.defenders];
     const all = [world.player, ...world.defenders], k = this.kit.image.data, C = this.C; this.scales = all.map((a) => a.body.scale); this.wide = all.map((a) => (a.kind === 'big' ? 1.2 : a.kind === 'backer' ? 1.05 : 1)); this.glow.fill(0);
     all.forEach((a, i) => {
       const kit = i ? KITS[foe] : hero, set = (c, hex, w = 0) => { C.setHex(hex); k.set([C.r, C.g, C.b, w], (i * KW + c) * 4); }, tell = i && TELLS[a.kind], n = i ? { big: 40, backer: 20, diver: 10, missile: 30 }[a.kind] + (i * 3) % 10 : 21, s = i ? (i * 5 + 1) % SKINS.length : 0;
-      set(0, kit.jersey, n % 10); set(1, kit.trim, Math.floor(n / 10)); set(2, tell || kit.helmet, kit.metal ?? 0.12); set(3, tell ? kit.jersey : kit.stripe, kit.decal || 0); set(4, kit.pants); set(5, kit.sock); set(6, kit.glove); set(7, kit.shoe); set(8, SKINS[s]); set(9, HAIR[s], kit.under || 0); k.fill(0, (i * KW + 10) * 4, (i * KW + 15) * 4); set(15, kit.edge ?? 0x15161c, i ? (i * 7 + 2) % 3 === 0 ? 1 : 0 : 1); k[(i * KW + 11) * 4 + 3] = i % 3 === 0 ? 1 : 0;
+      set(0, kit.jersey, n % 10); set(1, kit.trim, Math.floor(n / 10)); set(2, tell || kit.helmet, kit.metal ?? 0.12); set(3, tell ? kit.jersey : kit.stripe, kit.decal || 0); set(4, kit.pants, i ? 0 : FITS[hero.fit]?.id || 0); set(5, kit.sock); set(6, kit.glove); set(7, kit.shoe); set(8, SKINS[s]); set(9, HAIR[s], kit.under || 0); k.fill(0, (i * KW + 10) * 4, (i * KW + 15) * 4); set(15, kit.edge ?? 0x15161c, i ? (i * 7 + 2) % 3 === 0 ? 1 : 0 : 1); k[(i * KW + 11) * 4 + 3] = i % 3 === 0 ? 1 : 0;
     });
   }
 
@@ -225,7 +274,8 @@ export class Players {
       const z = (o[0] - cp.x) * fx + (o[1] - cp.y) * fy + (o[2] - cp.z) * fz; if (i && z < -1) hid.push(i); else near.push([z, i]);
     }
     near.sort((a, b) => a[0] - b[0]); while (near.length && (near.length > NEAREST || near[near.length - 1][0] > FAR)) { const q = near.pop(); far.push(q[1]); } // sorted far to near; the runner is always close
-    const A = this.fine.geometry, B = this.coarse.geometry; near.forEach((q, i) => (A.attributes.who.array[i] = q[1])); [...far, ...near.map((q) => q[1]), ...hid].forEach((q, i) => (B.attributes.who.array[i] = q)); A.instanceCount = near.length; this.far = far.length; this.all = n;
+    if (this.suit) { const k = near.findIndex((q) => q[1] === 0), D = this.suit; D.fine.visible = k >= 0; D.far = k < 0 ? 1 : 0; if (k >= 0) near.splice(k, 1); else far.splice(far.indexOf(0), 1); }
+    const A = this.fine.geometry, B = this.coarse.geometry; near.forEach((q, i) => (A.attributes.who.array[i] = q[1])); [...far, ...near.map((q) => q[1]), ...hid].forEach((q, i) => (B.attributes.who.array[i] = q)); A.instanceCount = near.length; this.far = far.length; this.all = n - (this.suit ? 1 : 0);
     A.attributes.who.needsUpdate = B.attributes.who.needsUpdate = this.bones.needsUpdate = this.kit.needsUpdate = true; this.blobs.count = blob; this.blobs.instanceMatrix.needsUpdate = true;
     for (const w of this.wounds) {
       if (!(w.m.visible = G(w.part) >= w.grade && !(w.bruise && G(w.part) === 2))) continue; const g = (j, c) => snap[j * 3 + c], { a, b, t } = w, side = a % 2 ? 1 : -1, leg = a > 8, k = (w.bruise ? 1 + 0.09 * Math.sin(time * 9) : 1) * (leg ? 1.25 : 1);

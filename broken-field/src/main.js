@@ -20,7 +20,7 @@ const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math
 
 // ---- saved progress
 const KEY = 'broken-field-1'; // the game's first name; changing it would lose everyone's progress
-const save = { open: 1, best: {}, kit: 'blaze', helmet: 'wing', party: 'mix', off: [], seen: 0, sound: true, tilt: false, sides: true, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
+const save = { open: 1, best: {}, outfit: 'football', tint: 'own', kit: 'blaze', helmet: 'wing', party: 'mix', off: [], seen: 0, sound: true, tilt: false, sides: true, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 const medalFor = (li, s) => medals(li).reduce((m, v, i) => (s >= v ? i + 1 : m), 0), won = () => Object.entries(save.best).reduce((a, [li, s]) => a + (LEVELS[li] ? medalFor(+li, s) : 0), 0);
@@ -262,20 +262,21 @@ function settings(note) {
 }
 // ---- the locker room: tap to wear it, tap a locked one to try it on
 function locker(tab = G.tab || 'kit') {
-  G.tab = tab; const n = won(), wear = (o = {}) => view.paint(G.world, 'violet', Locker.dress({ ...save, ...o }, o.kit || o.helmet ? 99 : n)), hex = css; $('purse').innerHTML = `<span class="med m3"></span>${n} / ${LEVELS.length * 3}`;
-  $('tabs').innerHTML = Object.entries({ kit: 'Kits', helmet: 'Helmets', party: 'Party', moves: 'Jukes' }).map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('');
-  const mine = Locker.moveset(save, n), list = tab === 'party' ? [{ id: 'mix', name: 'Mix it up', need: 0 }, ...Locker.PARTIES.map((o) => ({ ...o, name: PARTY[o.id].name }))] : Locker.SHELVES[tab];
-  $('rack').innerHTML = list.map((o) => { const shut = o.need > n, on = !shut && (tab === 'moves' ? mine.includes(o.id) : save[tab] === o.id), k = tab === 'kit' ? Locker.dress({ kit: o.id }, 99) : tab === 'helmet' ? Locker.dress({ ...save, helmet: o.id }, 99) : null; return `<button data-i="${o.id}" class="${shut ? 'shut' : on ? 'on' : ''}">${k ? `<span class="sw ${tab === 'helmet' ? 'round' : ''}" style="--a:${hex(tab === 'kit' ? k.jersey : k.helmet)};--b:${hex(tab === 'kit' ? k.pants : k.stripe)}"></span>` : ''}<span>${o.name}<small>${shut ? `${o.need} medals` : on ? (tab === 'moves' ? 'In use' : 'Wearing it').replace('Wearing it', tab === 'party' ? 'Chosen' : 'Wearing it') : tab === 'moves' ? 'Switched off' : ''}</small></span></button>`; }).join('');
-  $('note').textContent = { kit: 'Win medals by scoring well on each level. Tap a locked one to try it on.', helmet: 'Tap a locked one to try it on.', party: 'What he does when he scores.', moves: 'He picks from these each time you juke. They all work equally well.' }[tab];
-  for (const b of $('tabs').children) b.onclick = () => { snd.tap(); G.world.demo = null; wear(); locker(b.dataset.t); };
+  G.tab = tab; const n = won(), wear = (o = {}) => view.paint(G.world, 'violet', Locker.dress({ ...save, ...(tab === 'helmet' ? { outfit: 'football' } : {}), ...o }, o.kit || o.tint || o.helmet || o.outfit ? 99 : n)), hex = css; $('purse').innerHTML = `<span class="med m3"></span>${n} / ${LEVELS.length * 3}`;
+  $('tabs').innerHTML = Object.entries({ outfit: 'Outfits', kit: 'Kits', helmet: 'Helmets', party: 'Party', moves: 'Jukes' }).map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('');
+  const suit = Locker.dress(save, n).fit, key = tab === 'kit' && suit ? 'tint' : tab, mine = Locker.moveset(save, n), list = key === 'tint' ? [{ id: 'own', name: 'Its own', need: 0 }, ...Locker.KITS] : tab === 'party' ? [{ id: 'mix', name: 'Mix it up', need: 0 }, ...Locker.PARTIES.map((o) => ({ ...o, name: PARTY[o.id].name }))] : Locker.SHELVES[tab];
+  $('rack').innerHTML = list.map((o) => { const shut = o.need > n, on = !shut && (tab === 'moves' ? mine.includes(o.id) : save[key] === o.id), k = tab === 'kit' ? Locker.dress({ outfit: save.outfit, tint: o.id, kit: o.id }, 99) : tab === 'helmet' ? Locker.dress({ ...save, helmet: o.id }, 99) : null; return `<button data-i="${o.id}" class="${shut ? 'shut' : on ? 'on' : ''}">${k ? `<span class="sw ${tab === 'helmet' ? 'round' : ''}" style="--a:${hex(tab === 'kit' ? k.jersey : k.helmet)};--b:${hex(tab === 'kit' ? k.pants : k.stripe)}"></span>` : ''}<span>${o.name}<small>${shut ? `${o.need} medals` : on ? (tab === 'moves' ? 'In use' : 'Wearing it').replace('Wearing it', tab === 'party' ? 'Chosen' : 'Wearing it') : tab === 'moves' ? 'Switched off' : ''}</small></span></button>`; }).join('');
+  if (G.fitted !== tab) { G.fitted = tab; wear(); }
+  $('note').textContent = { outfit: 'Tap a locked one to try it on. Kits gives an outfit other colours.', kit: suit ? 'Colours for the outfit he has on.' : 'Win medals by scoring well on each level. Tap a locked one to try it on.', helmet: 'Helmets go with the football outfit. Tap a locked one to try it on.', party: 'What he does when he scores.', moves: 'He picks from these each time you juke. They all work equally well.' }[tab];
+  for (const b of $('tabs').children) b.onclick = () => { snd.tap(); G.world.demo = null; locker(b.dataset.t); };
   for (const b of $('rack').children) b.onclick = () => {
     const id = b.dataset.i, o = list.find((q) => q.id === id), shut = o.need > n; snd.tap();
-    if (tab === 'moves' && !shut) { const off = new Set(save.off); if (off.has(id)) off.delete(id); else if (mine.length > 2) off.add(id); save.off = [...off]; } else if (!shut) save[tab] = id;
+    if (tab === 'moves' && !shut) { const off = new Set(save.off); if (off.has(id)) off.delete(id); else if (mine.length > 2) off.add(id); save.off = [...off]; } else if (!shut) save[key] = id;
     if (!shut) { store(); locker(tab); } const q = [...$('rack').children].find((e) => e.dataset.i === id); for (const e of $('rack').children) e.classList.toggle('try', shut && e === q); if (shut) $('note').textContent = `${o.need - n} more ${o.need - n > 1 ? 'medals' : 'medal'} to unlock this.`;
-    if (tab === 'kit' || tab === 'helmet') wear({ [tab]: id }); else if (id === 'mix') G.world.demo = null; else { const w = G.world; w.demo = { t: 0, move: tab === 'moves' ? id : null }; if (tab === 'party') w.party = PARTY[id]; }
+    if (tab === 'kit' || tab === 'helmet' || tab === 'outfit') wear({ [key]: id }); else if (id === 'mix') G.world.demo = null; else { const w = G.world; w.demo = { t: 0, move: tab === 'moves' ? id : null }; if (tab === 'party') w.party = PARTY[id]; }
   };
 }
-$('kitroom').onclick = () => { snd.unlock(); snd.tap(); save.seen = won(); store(); $('fresh').hidden = true; G.world.player.look = 0; locker(); show('locker'); G.cut = true; };
+$('kitroom').onclick = () => { snd.unlock(); snd.tap(); save.seen = won(); store(); G.fitted = null; $('fresh').hidden = true; G.world.player.look = 0; locker(); show('locker'); G.cut = true; };
 function leaveLocker() { G.world.demo = null; view.paint(G.world, 'violet', Locker.dress(save, won())); show('title'); G.cut = true; }
 $('play').onclick = () => tapGo(() => startLevel(Math.min(save.open, LEVELS.length) - 1));
 $('pick').onclick = () => { snd.unlock(); snd.tap(); levelGrid(); show('levels'); };

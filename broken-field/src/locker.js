@@ -20,6 +20,12 @@ export const HELMETS = [
   { id: 'teeth', name: 'Shark', need: 20, decal: 3 },
   { id: 'star', name: 'All-star', need: 28, decal: 4, metal: 0.7 },
 ];
+// What he turns up dressed as, in its own colours (save.tint 'own') or those of any kit he has. The helmet stays behind.
+export const OUTFITS = [
+  { id: 'football', name: 'Football', need: 0 },
+  { id: 'soccer', name: 'Soccer player', need: 7, fit: 'soccer', kit: { jersey: 0x161d42, trim: 0xffffff, pants: 0xf4f4f8, sock: 0x161d42, stripe: 0x161d42, shoe: 0x17181c, edge: 0x0a0d20 } },
+  { id: 'rugby', name: 'Rugby player', need: 13, fit: 'rugby', kit: { jersey: 0x15245e, trim: 0xf6f8ff, pants: 0x15245e, sock: 0x15245e, stripe: 0xf6f8ff, helmet: 0x15245e, shoe: 0xf2f4f8, edge: 0x0a1130 } },
+];
 export const PARTIES = [
   { id: 'arms', need: 0 }, { id: 'spike', need: 2 }, { id: 'dance', need: 6 }, { id: 'knees', need: 10 }, { id: 'statue', need: 15 }, { id: 'bow', need: 18 }, { id: 'flip', need: 22 },
 ];
@@ -27,13 +33,13 @@ export const MOVES = [
   { id: 'cut', name: 'Cut', need: 0 }, { id: 'hop', name: 'Jump cut', need: 0 }, { id: 'fake', name: 'Shoulder fake', need: 0 }, { id: 'cross', name: 'Crossover', need: 0 }, { id: 'spin', name: 'Spin', need: 0 },
   { id: 'stutter', name: 'Stutter step', need: 4 }, { id: 'swim', name: 'Swim move', need: 12 }, { id: 'whirl', name: 'Flying spin', need: 26 },
 ];
-export const SHELVES = { kit: KITS, helmet: HELMETS, party: PARTIES, moves: MOVES };
-export const WHAT = { kit: 'Kit', helmet: 'Helmet', party: 'Celebration', moves: 'Juke' };
+export const SHELVES = { outfit: OUTFITS, kit: KITS, helmet: HELMETS, party: PARTIES, moves: MOVES };
+export const WHAT = { outfit: 'Outfit', kit: 'Kit', helmet: 'Helmet', party: 'Celebration', moves: 'Juke' };
 
 const pick = (list, id, n) => list.find((o) => o.id === id && o.need <= n) || list[0];
 // The runner's colours, given what is chosen and how many medals have been won.
 export function dress(save, n) {
-  const k = pick(KITS, save.kit, n), h = pick(HELMETS, save.helmet, n); return { ...HERO, metal: 0.12, ...k.kit, decal: h.decal, ...(h.helmet !== undefined ? { helmet: h.helmet } : {}), ...(h.metal !== undefined ? { metal: h.metal } : {}) };
+  const o = pick(OUTFITS, save.outfit, n), k = !o.fit ? pick(KITS, save.kit, n) : save.tint && save.tint !== 'own' ? pick(KITS, save.tint, n) : o, h = pick(HELMETS, save.helmet, n); return { ...HERO, fit: o.fit, metal: 0.12, ...k.kit, decal: h.decal, ...(h.helmet !== undefined && !o.fit ? { helmet: h.helmet } : {}), ...(h.metal !== undefined ? { metal: h.metal } : {}) };
 }
 // The jukes he may use: earned, and not switched off. Never fewer than two, or he would have to repeat himself.
 export function moveset(save, n) { const own = MOVES.filter((m) => m.need <= n).map((m) => m.id), on = own.filter((m) => !(save.off || []).includes(m)); return on.length >= 2 ? on : own.slice(0, 5); }
