@@ -133,7 +133,7 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 #pad button,#pad .sb,#pad .md{top:auto;bottom:0;right:auto;width:calc((100% - 12px)/2);height:66px}
 #pad .md{left:0}#pad .sb{left:auto;right:0}
 #pad .tk{left:0;top:auto;bottom:76px;width:100%;height:62px}
-#feed{margin-top:86px}
+#feed{margin-top:112px}
 #ready{bottom:calc(var(--b) + 92px)}
 }
 /* somebody has hold of you: one big button to hammer, filling up as his grip goes */
@@ -142,6 +142,24 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 /* tilt: the whole screen takes swipes, so only what cannot be swiped is a button */
 .tilting #pad .sp,.tilting #pad .up,.tilting #pad .lf,.tilting #pad .rt,.tilting #pad .dn{display:none}
 @media(orientation:landscape){.tilting #pad{height:76px}.tilting #pad .sb{left:82px;top:0;height:76px}.tilting #pad .tk{top:-78px}}
+/* tap the sides to steer: a dotted box down each edge, jukes in the corners, stiff arm and showboat beside them */
+.box{position:absolute;display:none;top:calc(var(--t) + 58px);bottom:calc(var(--b) + 96px);width:max(14vw,84px);border:4px dotted rgba(255,255,255,.55);border-radius:22px;place-items:center}
+.box.l{left:var(--l)}.box.r{right:var(--r)}.box svg{width:44px;height:44px;fill:#fff;stroke:var(--ink);stroke-width:1.5;opacity:.6}
+.touch.sides .box{display:grid}.box.on{background:rgba(255,255,255,.2);border-color:#fff}.box.on svg{opacity:1;transform:scale(1.15)}
+.rep .box,.won .box,.test .box{display:none!important}
+.sides #pad{left:var(--l);right:var(--r);width:auto;height:80px;--j:max(14vw,84px);--g:10px;--m:80px}
+.sides #pad .up,.sides #pad .dn,.sides #pad .sp{display:none}
+.sides #pad button{display:grid;top:auto;bottom:0;height:80px;width:var(--m)}.sides #pad button[hidden]{display:none}
+.sides #pad .lf{left:0;right:auto;width:var(--j)}.sides #pad .rt{left:auto;right:0;width:var(--j)}
+.sides #pad .md{left:calc(var(--j) + var(--g));right:auto}.sides #pad .sb{left:auto;right:calc(var(--j) + var(--g))}
+.sides #pad .tk{left:auto;right:calc(var(--j) + var(--m) + 2*var(--g));width:104px}
+.sides #pad.grab .sb{display:none}.sides #pad.grab .md{width:min(240px,calc(50% - var(--j) - var(--g) - 44px))}
+@media(orientation:portrait){
+.box{top:40vh;bottom:calc(var(--b) + 98px);width:25vw}
+.sides #pad{--g:8px;--j:calc((100% - 24px)/4);--m:calc((100% - 24px)/4)}
+.sides #pad .tk{left:calc(25vw + 10px);right:calc(25vw + 10px);bottom:92px;width:auto;height:66px}
+.sides #pad.grab .md{width:calc((100% - 8px)/2)}.sides #pad.grab .md em{font-size:23px}
+}
 @media(orientation:portrait){ /* menus within a thumb's reach, and the runner left in view */
   #paused,#result{justify-content:flex-end;padding-bottom:calc(var(--b) + 5vh);background:linear-gradient(rgba(26,20,51,.1) 20%,rgba(26,20,51,.86) 58%)}
   #paused button{width:min(300px,100%)}

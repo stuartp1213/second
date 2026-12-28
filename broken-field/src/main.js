@@ -20,18 +20,18 @@ const DOWNS = 4;
 
 // ---- saved progress
 const KEY = 'broken-field-1'; // the game's first name; changing it would lose everyone's progress
-const save = { open: 1, best: {}, kit: 'blaze', helmet: 'wing', party: 'mix', off: [], seen: 0, sound: true, tilt: false, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
+const save = { open: 1, best: {}, kit: 'blaze', helmet: 'wing', party: 'mix', off: [], seen: 0, sound: true, tilt: false, sides: true, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 const medalFor = (li, s) => medals(li).reduce((m, v, i) => (s >= v ? i + 1 : m), 0), won = () => Object.entries(save.best).reduce((a, [li, s]) => a + (LEVELS[li] ? medalFor(+li, s) : 0), 0);
 
 await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
 let view; try { view = new View($('view'), save.gfx); } catch (e) { $('nogl').hidden = false; throw e; }
-const snd = new Sound(), input = new Input({ view: $('view'), pad: $('pad'), stick: $('stick') });
-view.gore = save.gore; view.blur = save.blur; snd.on = save.sound; input.tiltOn = save.tilt; view.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; view.onThunder = (at) => G.mode !== 'title' && snd.thunder(at);
+const snd = new Sound(), input = new Input({ view: $('view'), pad: $('pad'), stick: $('stick'), boxes: [...document.querySelectorAll('.box')] });
+view.gore = save.gore; view.blur = save.blur; snd.on = save.sound; input.tiltOn = save.tilt; input.taps = save.sides; view.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; view.onThunder = (at) => G.mode !== 'title' && snd.thunder(at);
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 const hap = new Haptics(), feel = (name, k) => hap.feel(name, k); hap.on = save.buzz;
-const perf = new Perf({ gl: view.r.getContext() }), tell = () => { perf.set = Object.fromEntries(['gfx', 'blur', 'tilt', 'gore', 'replays', 'sound', 'buzz'].map((k) => [k, save[k]])); }; tell();
+const perf = new Perf({ gl: view.r.getContext() }), tell = () => { perf.set = Object.fromEntries(['gfx', 'blur', 'tilt', 'sides', 'gore', 'replays', 'sound', 'buzz'].map((k) => [k, save[k]])); }; tell();
 
 const G = { mode: 'title', li: 0, wi: 0, downs: DOWNS, banked: 0, inj: noInjuries(), world: null, snap: null, tape: null, acc: 0, scale: 1, slow: 0, tick: 0, power: 0 };
 window.game = G; // for the test harness
@@ -65,24 +65,25 @@ const touchy = () => document.body.classList.contains('touch');
 function tip(id) {
   const hurt = Object.keys(G.inj).filter((k) => grade(G.inj[k]));
   const t = {
-    // two thumbs, keyboard, one thumb
-    juke: ['Drag left or right on the left side to steer. When a ring lights up under a defender, juke.', 'Steer with A and D. When a ring lights up under a defender, juke with Q or E.', 'Drag your thumb anywhere to steer. When a ring lights up under a defender, flick left or right to juke.', 'Tip the phone to steer. When a ring lights up under a defender, swipe left or right to juke.'],
-    sprint: ['Beaten defenders get up and chase. Arrows show how close they are. Push the stick up to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold W to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Push your thumb up and hold to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold a thumb anywhere to sprint clear.'],
+    // two thumbs, keyboard, one thumb, tilt, tapping the sides
+    juke: ['Drag left or right on the left side to steer. When a ring lights up under a defender, juke.', 'Steer with A and D. When a ring lights up under a defender, juke with Q or E.', 'Drag your thumb anywhere to steer. When a ring lights up under a defender, flick left or right to juke.', 'Tip the phone to steer. When a ring lights up under a defender, swipe left or right to juke.', 'Tap or hold a side of the screen to steer. When a ring lights up under a defender, juke with the corner buttons.'],
+    sprint: ['Beaten defenders get up and chase. Arrows show how close they are. Push the stick up to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold W to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Push your thumb up and hold to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold a thumb anywhere to sprint clear.', 'Beaten defenders get up and chase. Arrows show how close they are. Hold the middle of the screen to sprint clear.'],
     showboat: ['Hold the star to showboat for points. Milk it and the pack will run you down, and the points are gone.', 'Hold V to showboat for points. Milk it and the pack will run you down, and the points are gone.'],
-    turn: ['Boxed in? Keep the stick over and he keeps turning, as far round as you like. Let go and he runs straight on from there.', 'Boxed in? Keep A or D held and he keeps turning, as far round as you like. Let go and he runs straight on from there. S runs him back toward you.', 'Boxed in? Keep your thumb over and he keeps turning, as far round as you like. Let go and he runs straight on from there.', 'Boxed in? Keep the phone tipped and he keeps turning, as far round as you like. Level it and he runs straight on from there.'],
+    turn: ['Boxed in? Keep the stick over and he keeps turning, as far round as you like. Let go and he runs straight on from there.', 'Boxed in? Keep A or D held and he keeps turning, as far round as you like. Let go and he runs straight on from there. S runs him back toward you.', 'Boxed in? Keep your thumb over and he keeps turning, as far round as you like. Let go and he runs straight on from there.', 'Boxed in? Keep the phone tipped and he keeps turning, as far round as you like. Level it and he runs straight on from there.', 'Boxed in? Keep holding a side and he keeps turning, as far round as you like. Let go and he runs straight on from there.'],
     wind: ['Every move costs stamina, and so does sprinting. Run out and all you can do is run.'],
-    jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.', 'Flick up to clear hurdles. Clip one and you will trip.', 'Swipe up to clear hurdles. Clip one and you will trip.'],
-    dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.', 'Blue rings and blue helmets dive low. Flick up to hurdle them.', 'Blue rings and blue helmets dive low. Swipe up to hurdle them.'],
+    jump: ['Clear hurdles with the hurdle button. Clip one and you will trip.', 'Clear hurdles with space. Clip one and you will trip.', 'Flick up to clear hurdles. Clip one and you will trip.', 'Swipe up to clear hurdles. Clip one and you will trip.', 'Swipe up anywhere to clear hurdles. Clip one and you will trip.'],
+    dive: ['Blue rings and blue helmets dive low. Hurdle them.', 'Blue rings and blue helmets dive low. Hurdle them with space.', 'Blue rings and blue helmets dive low. Flick up to hurdle them.', 'Blue rings and blue helmets dive low. Swipe up to hurdle them.', 'Blue rings and blue helmets dive low. Swipe up anywhere to hurdle them.'],
     zone: ['Run over the glowing strips for a bigger multiplier.'],
-    spin: ['Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, tap F fast to shove him off, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or flick sideways to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or swipe sideways to spin out of it.'],
-    slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
+    spin: ['Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, tap F fast to shove him off, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or flick sideways to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or swipe sideways to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or press a corner button to spin out of it.'],
+    slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down anywhere to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
     truck: ['Beating defenders fills the truck meter. When it is full, run someone over.', 'Beating defenders fills the truck meter. When it is full, press T and run someone over.'],
     walls: ['Walls do not move. Find the gap, and let defenders find the wall.'],
     missile: ['Red helmets come fast but cannot turn. Wait, then juke.'],
     mud: ['Mud and rain: cut early, because you will slide.'],
     team: ['They work together now. A shout means a plan: one herds you at the sideline while his mate waits there, or two come at you one high and one low.'],
   }[id];
-  if (t) return t[touchy() ? (input.tilting ? 3 : input.one ? 2 : 0) : 1] || t[input.one ? 2 : 0] || t[0];
+  const how = !touchy() ? 1 : input.tilting ? 3 : input.sides ? 4 : input.one ? 2 : 0;
+  if (t) return t[how] || t[input.one && how !== 4 ? 2 : 0] || t[0];
   if (hurt.length) return `Playing hurt: ${hurt.map((k) => PART_NAMES[k] + (grade(G.inj[k]) === 2 ? ' broken' : ' sore')).join(', ')}. Score untouched and the trainer patches one up.`;
   return '';
 }
@@ -199,13 +200,14 @@ function levelGrid() {
   for (const b of $('grid').children) b.onclick = () => tapGo(() => startLevel(+b.dataset.l));
 }
 $('howBody').innerHTML = [
-  ['One thumb', 'Hold the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. A tap spins. The rest are buttons along the bottom.', ''],
+  ['Tap the sides', 'Tap or hold the left or right side of the screen to steer. Hold the middle to sprint. Swipe up anywhere to hurdle, down to slide. Juke with the buttons in the corners.', ''],
+  ['One thumb', 'With Tap sides to steer turned off in Settings, and the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. A tap spins. The rest are buttons along the bottom.', ''],
   ['Tilt', 'Turn it on in Settings. Tip the phone to steer and hold a thumb anywhere to sprint. Swipe left or right to juke, up to hurdle, down to slide.', ''],
-  ['Two thumbs', 'Hold the phone sideways. Steer and sprint with the left, and use the buttons on the right.', 'A D steer, W sprints'],
+  ['Two thumbs', 'With Tap sides to steer turned off in Settings, and the phone sideways. Steer and sprint with the left, and use the buttons on the right.', 'A D steer, W sprints'],
   ['Sprint', 'The faster you go, the harder it is to change direction. Ease off before you cut.', ''],
   ['Stamina', 'Sprinting and every move but the truck use it up. Empty it and you must get your breath back before you can do either.', ''],
   ['The chase', 'Beaten defenders get up and come after you. A steady run just holds them off. Arrows point at them and grow as they close in. When one flashes, he is about to dive: juke, spin or sprint.', ''],
-  ['Steering', 'A quick lean is a swerve. Hold it and he keeps turning, as far round as you like. Let go and he runs straight on, whichever way that is. The pointer at the top shows the end zone when you are facing away from it. Pull the stick down to run back toward you.', 'A D, S'],
+  ['Steering', 'A quick lean is a swerve. Hold it and he keeps turning, as far round as you like. Let go and he runs straight on, whichever way that is. The pointer at the top shows the end zone when you are facing away from it. With the thumb stick, pull down to run back toward you.', 'A D, S'],
   ['Juke', 'Gets him to one side in a hurry. He picks the move himself: a cut, a jump cut, a shoulder fake, a crossover or a spin. They all work equally well. Wait for the ring under a defender, then go.', 'Q or E'],
   ['Cut it fine', 'Leave a move to the very last moment and time stands still. You get double points and twice the truck power, if you live.', ''],
   ['Teamwork', 'From level 4 they talk to each other. A trap herds you to one side, where a second man is waiting: cut back inside early. High and low means two in a row, so do not spend everything on the first.', ''],
@@ -221,7 +223,7 @@ $('howBody').innerHTML = [
   ['Injuries', 'Hits land where they land. A bad leg makes you limp and weakens cuts off it. A broken arm flaps about and cannot stiff-arm. Sore ribs cost you wind. Score without being touched and the trainer fixes one up.', ''],
   ['Four downs', 'Three drives to clear a level, four tackles to lose it. Falling or sliding over the goal line counts, even if it is only the ball in his hands, and the middle of the end zone pays most.', ''],
 ].map(([h, t, k]) => `<p><b>${h}</b>${t}${k ? ` <kbd>${k}</kbd>` : ''}</p>`).join('');
-const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore'], ['blur', 'Motion blur']], GFX = { high: 'High', medium: 'Medium', low: 'Low' };
+const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['sides', 'Tap sides to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore'], ['blur', 'Motion blur']], GFX = { high: 'High', medium: 'Medium', low: 'Low' };
 // ---- how well it runs: always being recorded, exported from here
 async function exportReport() { const t = perf.text(), P = window.Phone; return P?.report ? (P.report(perf.name, t) ? 'Saved in Downloads, in the GridBlocked folder.' : 'It could not be saved.') : (await Reel.download(new Blob([t], { type: 'text/plain' }), perf.name)) || 'Look in your downloads.'; }
 function runTest() { G.runs = (G.runs || 0) + 1; G.bench = { i: -1, t: 0 }; G.bot = pilot; leg(); }
@@ -235,8 +237,8 @@ function endTest(early) {
   $('again').onclick = async () => { snd.tap(); $('perfNote').textContent = await exportReport(); }; $('menuBtn').onclick = () => tapGo(toTitle); show('result');
 }
 function settings(note) {
-  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + `<button data-k="gfx">Graphics<i>${GFX[save.gfx]}</i></button>` + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p>' + `<h3>Performance</h3><button data-k="meter" aria-pressed="${save.meter}">Show frame rate<i>${save.meter ? 'On' : 'Off'}</i></button><button data-x="test">Speed test<i>1 minute</i></button><button data-x="export">Export report<i>${perf.empty ? 'Play first' : 'Ready'}</i></button><p id="perfNote">${note || 'While you play, the game records its speed, processor and graphics load, heat, battery and memory. Nothing leaves your phone unless you export it and send it to somebody.'}</p>`;
-  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; if (b.dataset.x) { snd.tap(); if (b.dataset.x === 'test') return tapGo(runTest); return settings(perf.empty ? 'Nothing to export yet. Play a drive or run the speed test first.' : await exportReport()); } if (k === 'gfx') { const q = Object.keys(GFX); view.quality = save.gfx = q[(q.indexOf(save.gfx) + 1) % q.length]; titleScene(); } else save[k] = !save[k]; if (k === 'blur') view.blur = save.blur; if (k === 'buzz') { hap.on = save.buzz; feel('slam', 1); } if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); tell(); snd.tap(); settings(); };
+  $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + `<button data-k="gfx">Graphics<i>${GFX[save.gfx]}</i></button>` + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p><p>With tilt off, tap or hold a side of the screen to steer, hold the middle to sprint, and swipe up or down to hurdle or slide. Turn off Tap sides to steer to drag your thumb instead.</p>' + `<h3>Performance</h3><button data-k="meter" aria-pressed="${save.meter}">Show frame rate<i>${save.meter ? 'On' : 'Off'}</i></button><button data-x="test">Speed test<i>1 minute</i></button><button data-x="export">Export report<i>${perf.empty ? 'Play first' : 'Ready'}</i></button><p id="perfNote">${note || 'While you play, the game records its speed, processor and graphics load, heat, battery and memory. Nothing leaves your phone unless you export it and send it to somebody.'}</p>`;
+  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; if (b.dataset.x) { snd.tap(); if (b.dataset.x === 'test') return tapGo(runTest); return settings(perf.empty ? 'Nothing to export yet. Play a drive or run the speed test first.' : await exportReport()); } if (k === 'gfx') { const q = Object.keys(GFX); view.quality = save.gfx = q[(q.indexOf(save.gfx) + 1) % q.length]; titleScene(); } else save[k] = !save[k]; if (k === 'blur') view.blur = save.blur; if (k === 'buzz') { hap.on = save.buzz; feel('slam', 1); } if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'sides') input.taps = save.sides; if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); tell(); snd.tap(); settings(); };
 }
 // ---- the locker room: tap to wear it, tap a locked one to try it on
 function locker(tab = G.tab || 'kit') {
@@ -333,7 +335,7 @@ function hud(w) {
   const lost = w.state === 'live' && !p.body.limp && Math.cos(G.camYaw) < (S.bk ? 0.72 : 0.6); set('bk', lost, (v) => ($('back').hidden = !v)); if (lost) set('bt', Math.round(-G.camYaw * 180 / Math.PI), (v) => ($('back').firstElementChild.style.transform = `rotate(${v}deg)`));
   // somebody has hold of him: the buttons turn into one big one
   const held = w.state === 'live' && !p.body.limp && w.grips.length > 0, k = held ? Math.max(...w.grips.map((g) => g.d.loose || 0)) : 0;
-  set('held', held, (v) => { $('pad').classList.toggle('grab', v); document.querySelector('.md em').textContent = v ? 'Break free!' : 'Stiff arm'; }); set('loose', Math.round(k * 20), (v) => $('pad').style.setProperty('--k', v * 5 + '%'));
+  set('held', held, (v) => { $('pad').classList.toggle('grab', v); document.querySelector('.md em').textContent = v ? 'Break free!' : 'Stiff arm'; for (const e of document.querySelectorAll('.lf em,.rt em')) e.textContent = v ? 'Spin' : 'Juke'; }); set('loose', Math.round(k * 20), (v) => $('pad').style.setProperty('--k', v * 5 + '%'));
   arrows(w);
   for (const k in w.injuries) set(k, grade(w.injuries[k]), (v) => $('b-' + k).setAttribute('class', 'g' + v));
   set('arm', w.canStiff(-1) || w.canStiff(1), (v) => document.querySelector('.md').classList.toggle('no', !v));

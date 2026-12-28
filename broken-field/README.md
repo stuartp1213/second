@@ -10,21 +10,22 @@ flatten you. Ten levels of three drives each; four downs per level.
   *GridBlocked* run under the repository's Actions tab, then open it on your phone.
 - **Browser:** `npm start`, then open http://localhost:8080. No install step.
 
-| | Tilt (either way up) | Upright, one thumb | Sideways, two thumbs | Keys |
-|---|---|---|---|---|
-| Steer | tip the phone | drag anywhere | drag on the left side | A / D |
-| Turn, as far as you like | keep it tipped | keep your thumb over, or pull down to run back | keep the stick over, or pull it down to run back | hold A / D, or S to run back |
-| Sprint | hold a thumb anywhere | push up and hold | push the stick up | W |
-| Juke: one of the moves you have earned, picked at random | swipe left or right | flick left or right | arrow buttons | Q / E |
-| Hurdle | swipe up | flick up | up button | Space |
-| Slide | swipe down | flick down | down button | C |
-| Break free when grabbed | hammer the big button | hammer the big button | hammer the big button | F, fast |
-| Or spin out of the grab | swipe left or right | flick left or right, or tap | arrow or circling-arrow buttons | Q / E / R |
-| Stiff arm | button | button | hand button | F |
-| Showboat | hold the star | hold the star | hold the star | V |
-| Truck (when the meter is full) | yellow button | yellow button | yellow button | T |
+| | Tilt (either way up) | Tap the sides (either way up) | Upright, one thumb dragging | Sideways, thumb stick | Keys |
+|---|---|---|---|---|---|
+| Steer | tip the phone | tap or hold the left or right side | drag anywhere | drag on the left side | A / D |
+| Turn, as far as you like | keep it tipped | keep holding a side | keep your thumb over, or pull down to run back | keep the stick over, or pull it down to run back | hold A / D, or S to run back |
+| Sprint | hold a thumb anywhere | hold the middle | push up and hold | push the stick up | W |
+| Juke: one of the moves you have earned, picked at random | swipe left or right | corner buttons | flick left or right | arrow buttons | Q / E |
+| Hurdle | swipe up | swipe up anywhere | flick up | up button | Space |
+| Slide | swipe down | swipe down anywhere | flick down | down button | C |
+| Break free when grabbed | hammer the big button | hammer the big button | hammer the big button | hammer the big button | F, fast |
+| Or spin out of the grab | swipe left or right | corner buttons | flick left or right, or tap | arrow or circling-arrow buttons | Q / E / R |
+| Stiff arm | button | button | button | hand button | F |
+| Showboat | hold the star | hold the star | hold the star | hold the star | V |
+| Truck (when the meter is full) | yellow button | yellow button | yellow button | yellow button | T |
 
-Tilt is off until you turn it on in Settings. Lighter graphics and motion blur are there too,
+Tapping the sides is what you get to begin with. Tilt is off until you turn it on in Settings, and
+turning *Tap sides to steer* off there gives the two drag-your-thumb layouts instead. Lighter graphics and motion blur are there too,
 in case your phone needs them turned down.
 
 Every move but the truck costs stamina, and steering gets heavier the faster you go.

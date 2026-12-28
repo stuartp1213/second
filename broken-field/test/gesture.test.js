@@ -39,3 +39,10 @@ test('that hook is a move to the side, once, at any pace a thumb would use', () 
 });
 test('where the thumb does nothing else, an unhurried swipe counts too', () => { for (const ms of [150, 250, 350]) for (const [act, a] of [['right', 0], ['slide', 90], ['left', 180], ['jump', -90]]) assert.equal(last(draw(line(a * D, 110), ms, { free: true })), act, `${ms} ms ${act}`); });
 test('a flick that ends with the thumb resting still counts', () => { for (const len of [50, 70, 85]) { const s = new Swipe(0, 200, 560, true); let r = null; for (let t = 8; t <= 80; t += 8) r ||= s.add(t, 200 + len * t / 80, 560); r ||= s.settle(); assert.equal(r?.act, 'right', `${len} px`); assert.equal(s.settle(), null); } });
+
+test('at the sides only up and down count, arcs included, and a sideways slide does not spoil the swipe after it', () => {
+  const go = (path, ms) => { const w = new Swipe(0, ...path(0), true, true), out = []; for (let t = 8; t <= ms; t += 8) { const r = w.add(t, ...path(t / ms)); if (r) out.push(r.act); } const e = w.end(); if (e) out.push(e.act); return out.join('>'); };
+  for (const len of [60, 90, 150]) for (const ms of [70, 110, 180]) for (const lean of [-42, -20, 0, 20, 42]) { const a = lean * D; assert.equal(go((u) => [100 + Math.sin(a) * len * u, 400 - Math.cos(a) * len * u], ms), 'jump'); assert.equal(go((u) => [100 + Math.sin(a) * len * u, 200 + Math.cos(a) * len * u], ms), 'slide'); }
+  for (const d of [-1, 1]) assert.equal(go((u) => [300 + d * 140 * u, 300 + 8 * u], 120), '');
+  assert.equal(go((u) => (u < 0.5 ? [100 + 160 * u, 400] : [180, 400 - 220 * (u - 0.5)]), 240), 'jump');
+});

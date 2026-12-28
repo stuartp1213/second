@@ -23,8 +23,8 @@ export class Input {
     zone.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return; touched(e); this.onGo(); if (e.pointerType === 'mouse') return;
       try { zone.setPointerCapture(e.pointerId); } catch {}
-      const swipe = new Swipe(e.timeStamp, e.clientX, e.clientY, this.tilting);
-      if (this.tilting) { this.touches.set(e.pointerId, { swipe, since: performance.now() }); return; } // either thumb, anywhere
+      const swipe = new Swipe(e.timeStamp, e.clientX, e.clientY, this.tilting || this.sides, this.sides);
+      if (this.tilting || this.sides) { this.touches.set(e.pointerId, { swipe, since: performance.now(), side: this.sides ? this.sideAt(e.clientX) : 0 }); this.light(); return; } // either thumb, anywhere
       if (this.stick || (!this.one && e.clientX > innerWidth * 0.6)) return; // the right thumb's side
       this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t0: e.timeStamp, far: 0, swipe }; this.draw();
     });
@@ -43,7 +43,7 @@ export class Input {
     });
     const end = (e) => {
       const t = this.touches.get(e.pointerId), up = e.type === 'pointerup';
-      if (t) { if (up) this.take(t.swipe.end()); this.touches.delete(e.pointerId); return; }
+      if (t) { if (up) this.take(t.swipe.end()); this.touches.delete(e.pointerId); this.light(); return; }
       const s = this.stick; if (s?.id !== e.pointerId) return;
       if (this.one && up) { if (s.swipe.busy || e.timeStamp < s.swipe.quiet) this.take(s.swipe.end()); else if (this.live && s.far < 12 && e.timeStamp - s.t0 < 220) this.take({ act: 'spin' }); }
       this.stick = null; this.draw();
@@ -68,20 +68,29 @@ export class Input {
   // The phone is the steering wheel: hold anywhere to sprint, swipe for moves, no stick.
   get tilting() { return this.tilt.on && this.tilt.seen; }
   set tiltOn(v) { this.tilt.on = v; this.dress(); }
-  dress() { document.body.classList.toggle('tilting', this.tilting); }
+  // Tap or hold a side of the screen to steer that way, hold the middle to sprint, swipe up or down anywhere.
+  get sides() { return !!this.sidesOn && !this.tilting; }
+  set taps(v) { this.sidesOn = v; this.dress(); }
+  // The whole edge counts, above and beside the box that is drawn: thumbs are not looking.
+  sideAt(x) { const [l, r] = this.ui.boxes.map((b) => b.getBoundingClientRect()); return x <= l.right + 8 ? -1 : x >= r.left - 8 ? 1 : 0; }
+  // With a thumb on each side the newest wins, so changing your mind needs no lifting first.
+  get leaning() { let n = null; for (const t of this.touches.values()) if (t.side && !t.swipe.busy && (!n || t.since >= n.since)) n = t; return n ? n.side : 0; }
+  light() { const on = this.sides ? [...this.touches.values()].map((t) => t.side) : []; this.ui.boxes.forEach((b, i) => b.classList.toggle('on', on.includes(i ? 1 : -1))); }
+  dress() { document.body.classList.toggle('tilting', this.tilting); document.body.classList.toggle('sides', this.sides); }
   // Hold the phone however is comfortable: that becomes straight ahead.
   recentre() { this.tilt.zero = this.tilt.raw ?? null; this.tilt.v = 0; }
-  reset() { this.act = null; this.stick = null; this.show = null; this.touches.clear(); this.ui.pad.querySelector('.held')?.classList.remove('held'); this.keys.clear(); this.dress(); this.draw(); }
+  reset() { this.act = null; this.stick = null; this.show = null; this.touches.clear(); this.ui.pad.querySelector('.held')?.classList.remove('held'); this.keys.clear(); this.dress(); this.light(); this.draw(); }
   draw() { const s = this.stick, el = this.ui.stick; el.style.display = s ? 'block' : 'none'; if (!s) return; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; el.firstElementChild.style.transform = `translate(${s.dx}px,${clamp(s.dy, -50, 50)}px)`; el.classList.toggle('sp', s.dy < -26); }
   read() {
     const k = (...c) => c.some((x) => this.keys.has(x)), s = this.stick, now = performance.now();
-    const side = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0), down = k('KeyS', 'ArrowDown');
-    this.lean += clamp(side - this.lean, -1, 1) * Math.min(1, (now - (this.readAt || now)) / 70); this.readAt = now; // a tap of a key is a touch of steering
+    const side = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0) || this.leaning, down = k('KeyS', 'ArrowDown');
+    this.lean += clamp(side - this.lean, -1, 1) * Math.min(1, (now - (this.readAt || now)) / 70); this.readAt = now; // a tap of a key, or of a side, is a touch of steering
     let steer = down ? Math.atan2(side, -1) : this.lean * 1.15, hold = false;
     // a flick that ends with the thumb resting on the glass
     for (const w of [this.one && s?.swipe, ...[...this.touches.values()].map((t) => t.swipe)]) if (w && w.armed && !w.called && now - w.seen > GAP) this.take(w.settle());
     if (s) steer = pointing(s.dx, s.dy);
-    if (this.tilting) { if (!side && !down) steer = this.tilt.v; for (const t of this.touches.values()) hold ||= now - t.since > HOLD; }
+    if (this.tilting) { if (!side && !down) steer = this.tilt.v; }
+    for (const t of this.touches.values()) hold ||= !t.side && now - t.since > HOLD;
     const out = { steer, sprint: hold || k('KeyW', 'ArrowUp', 'ShiftLeft', 'ShiftRight') || !!(s && s.dy < -26), showboat: k('KeyV', 'KeyZ') || this.show !== null, act: this.act };
     this.act = null; return out;
   }

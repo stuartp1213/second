@@ -10,12 +10,17 @@ export const REST = 260;                         // the thumb coming back is not
 const STEERS = { px: 34, speed: 0.42, creep: 0.2, open: 600 }, SWIPES = { px: 30, speed: 0.2, creep: 0.08, open: 2000 };
 
 export class Swipe {
-  constructor(t, x, y, free = false) { this.k = free ? SWIPES : STEERS; this.quiet = 0; this.called = 0; this.start(t, x, y); }
+  // free: this thumb does not steer. upright: only up and down mean anything, and a sideways slide is nothing at all.
+  constructor(t, x, y, free = false, upright = false) { this.k = free ? SWIPES : STEERS; this.upright = upright; this.quiet = 0; this.called = 0; this.start(t, x, y); }
   start(t, x, y) { this.from = this.at = [t, x, y]; this.armed = 0; this.len = 0; this.near = [[t, x, y]]; }
   // Speed over the last few samples; one alone is mostly noise.
   pace(t, x, y) { const q = this.near; q.push([t, x, y]); while (q.length > 2 && t - q[1][0] >= 32) q.shift(); return Math.hypot(x - q[0][1], y - q[0][2]) / Math.max(1, t - q[0][0]); }
   push(t, x, y) { const d = Math.hypot(x - this.at[1], y - this.at[2]); if (d >= 5) { this.at = [t, x, y]; this.len += d; } }
-  call(t) { this.called = t || 1; const dx = this.at[1] - this.from[1], dy = this.at[2] - this.from[2]; return { act: Math.abs(dx) > 0.75 * Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'jump' : 'slide' }; }
+  call(t) {
+    const dx = this.at[1] - this.from[1], dy = this.at[2] - this.from[2];
+    if (this.upright) { if (Math.abs(dx) > 1.3 * Math.abs(dy)) { this.start(...this.at); return null; } this.called = t || 1; return { act: dy < 0 ? 'jump' : 'slide' }; } // thumbs at the edges swing in arcs, so be generous
+    this.called = t || 1; return { act: Math.abs(dx) > 0.75 * Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'jump' : 'slide' };
+  }
 
   add(t, x, y) {
     const [qt, qx, qy] = this.near[this.near.length - 1]; if (qx === x && qy === y && t - qt < 24) return null;
