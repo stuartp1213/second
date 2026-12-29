@@ -1,6 +1,6 @@
 // Keeps score of how well the game runs, all the time it is open, so there is something concrete to look at afterwards.
 // It all stays in memory (and one copy in this app's own storage, in case it closes) until the player exports it from Settings.
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 const KEY = 'gridblocked-perf', ROWS = 3600, now = () => performance.now(), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 // One row a second. Times are milliseconds; `late` counts frames that missed a 60 a second beat, `long` those over 50 ms.
 export const COLS = ['t', 'scene', 'mode', 'fps', 'avg', 'p95', 'max', 'late', 'long', 'work', 'workMax', 'sim', 'gpu', 'calls', 'ktris', 'scale', 'men', 'jsMB', 'bat', 'room', 'status', 'ma', 'mv', 'cpu', 'pss', 'gfx', 'avail', 'hz', 'mhz', 'cpuC', 'gpuC', 'gpuBusy', 'gpuMhz'];
@@ -64,7 +64,7 @@ export class Perf {
     const T = this.scenes.filter((s) => s.dt.n > 8).map((s) => ({ scene: s.name, secs: Math.round(s.secs), fps: r1(1000 / s.dt.mean), low1: r1(1000 / Math.max(1, s.dt.at(0.99))), late: r1(100 * s.late / s.dt.n), long: s.long, worst: Math.round(s.dt.max), work: r1(s.work.mean), work95: r1(s.work.at(0.95)), sim: r2(s.sim.mean), gpu: s.gpu.n ? r1(s.gpu.mean) : null, gpu95: s.gpu.n ? r1(s.gpu.at(0.95)) : null, busy: s.busy ? Math.round(s.busy.mean) : null, scale: s.scale ? r2(s.scale) : null, calls: s.calls, ktris: Math.round(s.tris / 1000), heat: s.room0 != null ? `${Math.round(s.room0 * 100)}>${Math.round(s.room1 * 100)}%` : null, bat: s.bat0 ? `${s.bat0}>${s.bat1}` : null, watts: s.wattN ? r1(s.watts / s.wattN) : null, pss: s.pss ?? null }));
     for (const k of Object.keys(T[0] || {})) if (T.every((q) => q[k] == null)) for (const q of T) delete q[k]; return T; // leave out what this phone will not say
   }
-  // Milliseconds to draw one picture of level 10, and what leaving each thing out saves.
+  // Milliseconds to draw one picture of level 100, and what leaving each thing out saves.
   costs(n) { const S = this.scenes.filter((s) => s.name.startsWith(`Cost ${n}: `) && s.dt.n > 8), ms = (s) => s.dt.mean / 2, all = S.filter((s) => s.name.includes('nothing')), base = all.reduce((a, s) => a + ms(s), 0) / (all.length || 1); return S.map((s) => ({ without: s.name.replace(/^.*: /, ''), ms: r2(ms(s)), saves: all.includes(s) ? null : r2(base - ms(s)) })); }
   report() {
     let dev = {}; try { dev = JSON.parse(this.phone?.about?.() || '{}'); } catch { /* go without */ }
@@ -74,7 +74,7 @@ export class Perf {
   text() {
     const r = this.report(), a = r.about, cols = r.table.length ? Object.keys(r.table[0]) : [], cell = (v) => (v == null ? '-' : String(v)), wide = cols.map((c) => Math.max(c.length, ...r.table.map((q) => cell(q[c]).length))), row = (f) => cols.map((c, i) => (i ? f(c).padStart(wide[i]) : f(c).padEnd(wide[i]))).join('  ');
     return ['GridBlocked performance report', `Game ${a.game}, ${a.when}, open for ${a.minutes} minutes`, [a.maker, a.model, a.chip, a.android && 'Android ' + a.android, a.gpu].filter(Boolean).join(', ') || a.agent, `Settings: ${Object.entries(a.settings).map(([k, v]) => `${k} ${v}`).join(', ')}`, '',
-      row((c) => c), ...r.table.map((q) => row((c) => cell(q[c]))), '', 'fps: average. low1: the slowest 1 in 100. late: percent of frames that missed a 60 a second beat. work: script ms per frame. busy: percent of the time the graphics chip was working. scale: sharpness it dropped to.', 'heat: 100% is where the phone starts slowing itself down a lot. bat: battery, in Celsius.', '', ...(r.cost ? ['Level 10 flat out: milliseconds a picture, and what leaving things out saves', ...r.cost.map((c) => `  without ${c.without.padEnd(18)}${String(c.ms).padStart(6)}${c.saves == null ? '' : '   saves ' + c.saves}`), ''] : []),
+      row((c) => c), ...r.table.map((q) => row((c) => cell(q[c]))), '', 'fps: average. low1: the slowest 1 in 100. late: percent of frames that missed a 60 a second beat. work: script ms per frame. busy: percent of the time the graphics chip was working. scale: sharpness it dropped to.', 'heat: 100% is where the phone starts slowing itself down a lot. bat: battery, in Celsius.', '', ...(r.cost ? ['Level 100 flat out: milliseconds a picture, and what leaving things out saves', ...r.cost.map((c) => `  without ${c.without.padEnd(18)}${String(c.ms).padStart(6)}${c.saves == null ? '' : '   saves ' + c.saves}`), ''] : []),
       'Slowest moments', ...r.worst.slice(0, 12).map((w) => `  ${w.t}s  ${w.dt} ms (${w.work} script)  ${w.scene}  ${w.after}`), '', 'No names, accounts or serial numbers are in this file. The rest is for reading by machine.', 'DATA', JSON.stringify(r), ...(this.before ? ['BEFORE', this.before] : [])].join('\n');
   }
   // One copy kept in case the game is closed, or closes itself, before anyone thinks to export.
@@ -83,8 +83,8 @@ export class Perf {
 }
 
 // The speed test: the same stretches every time, so two phones or two versions can be compared.
-// Then level 10 flat out, each picture drawn twice over so that no screen is fast enough to hide the answer, without one thing at a time.
-export const LEGS = [['high', 0], ['high', 5], ['high', 9], ['medium', 9], ['low', 9], ...['nothing', 'reflections', 'smooth edges', 'fine shadows', 'grass blades', 'glow and blur', 'fine resolution', 'nothing, again'].map((w) => ['high', 9, w])].map(([q, li, without]) => ({ q, li, without, secs: without ? 6 : 9 }));
+// Then level 100 flat out, each picture drawn twice over so that no screen is fast enough to hide the answer, without one thing at a time.
+export const LEGS = [['high', 0], ['high', 49], ['high', 99], ['medium', 99], ['low', 99], ...['nothing', 'reflections', 'smooth edges', 'fine shadows', 'grass blades', 'glow and blur', 'fine resolution', 'nothing, again'].map((w) => ['high', 99, w])].map(([q, li, without]) => ({ q, li, without, secs: without ? 6 : 9 }));
 // Somebody to run it: weaves, dodges and never stops.
 export function pilot(w) {
   const p = w.player, out = { steer: Math.max(-0.6, Math.min(0.6, -p.x * 0.06 + 0.25 * Math.sin(w.t * 1.7))) - Math.atan2(Math.sin(p.view), Math.cos(p.view)), go: true, act: null }; p.stamina = 1;

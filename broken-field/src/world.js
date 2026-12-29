@@ -117,7 +117,7 @@ export class World {
     this.events = [];
     this.reactions = level.reactions !== false; // off: they fall like sacks
     this.team = level.team ?? 0; this.play = null; this.huddleT = 0.5; // how often defenders work together
-    this.jukes = level.jukes || STARTERS; this.party = Pose.PARTY[level.party] || Pose.PARTY.arms; this.wet = level.look === 'rain'; this.nickT = -9;
+    this.jukes = level.jukes || STARTERS; this.party = Pose.PARTY[level.party] || Pose.PARTY.arms; this.wet = level.look === 'rain' || level.look === 'storm'; this.nickT = -9;
     this.hitV = 0; this.clash = 0; this.brittle = Math.random() < 0.2;
     this.score = 0; this.combo = 1; this.comboT = 0; this.power = level.power ?? 0;
     this.stats = { evades: 0, trucks: 0, clean: true };

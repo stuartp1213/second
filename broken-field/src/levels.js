@@ -2,6 +2,8 @@
 // from `skill` (defender speed and reactions), footing, and how much is packed in.
 import { HALF_W } from './world.js';
 import { route, room, spans, fit, panels } from './routes.js';
+import { CHAPTERS, LEVELS } from './campaign.js';
+export { CHAPTERS, LEVELS };
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -42,32 +44,19 @@ export const PATTERNS = {
   // combinations
   gate: (y, r, R) => [...PATTERNS.walls(y, r, R), { k: 'backer', x: at(r, 5), y: y + 9 }],
   leap: (y, r, R) => [...row(y, r, 1, R), { k: 'diver', x: at(r, 4), y: y + 9 }],
+  pocket: (y, r) => { const o = at(r, 3); return [{ k: 'big', x: o - 3.6, y }, { k: 'big', x: o + 3.6, y }, { k: 'backer', x: o, y: y + 6 }]; }, // the gap between them is bait
+  lowhigh: (y, r) => { const o = at(r, 4); return [{ k: 'diver', x: o, y }, { k: 'backer', x: o + at(r, 1.5), y: y + 4 }]; },
+  stagger: (y, r) => { const s = r() < 0.5 ? -1 : 1; return [-6.5, 0, 6.5].map((x, i) => ({ k: 'backer', x: s * x + at(r, 1), y: y + i * 4 })); },
+  swarm: (y, r) => [-8.5, -3, 3, 8.5].map((x, i) => ({ k: 'backer', x: x + at(r, 1), y: y + (i % 2) * 4 })),
+  pincer: (y, r) => [-1, 1].map((s) => ({ k: 'missile', x: s * (9.5 + at(r, 1)), y: y + 6, wake: 26 })),
+  snipers: (y, r) => [0, 1].map((i) => ({ k: 'missile', x: at(r, 5), y: y + 2 + i * 9, wake: 25 })),
+  ambush: (y, r, R) => { const w = PATTERNS.walls(y, r, R); return [...w, { k: 'backer', x: at(r, 3) - 5, y: y + 6 }, { k: 'diver', x: at(r, 3) + 5, y: y + 9 }]; },
+  slalom: (y, r) => { const s = r() < 0.5 ? -1 : 1, bar = (d, q) => [1.2, 4.6, 8, 11.4].map((x) => ({ k: 'dummy', x: d * x, y: q })); return [...bar(s, y), ...bar(-s, y + 8)]; },
+  steps: (y, r, R) => [...row(y, r, 0, R), ...row(y + 8, r, 1, R)],
+  puddles: (y, r) => [-8, 0, 8].map((x, i) => ({ k: 'mud', x: x + at(r, 1.5), y: y + (i % 2) * 5, rx: 3, rz: 3 })),
   bodyguard: (y, r) => [{ k: 'big', x: at(r, 2), y }, { k: 'missile', x: at(r, 6), y: y + 8, wake: 25 }],
 };
 
-// Ten levels, three waves each. New ideas arrive one at a time, then combine.
-export const LEVELS = [
-  { name: 'First steps', blurb: 'Slow defenders and a dry field. Learn to juke.', look: 'day', foe: 'violet', skill: 0.6, team: 0, venue: 'town',
-    waves: ['solo solo', 'solo cones solo', 'pair cones solo'], tips: ['juke', 'sprint', 'showboat'] },
-  { name: 'Leap day', blurb: 'Hurdles, and defenders who dive at your ankles.', look: 'day', foe: 'teal', skill: 0.66, team: 0, venue: 'town',
-    waves: ['hurdles solo diver', 'fence solo diver', 'cones fence diver solo'], tips: ['jump', 'dive', 'zone'], panels: [0, 0, 2] },
-  { name: 'Heavyweights', blurb: 'Linemen who are too big to run through. Usually.', look: 'dusk', foe: 'blue', skill: 0.72, team: 0, venue: 'town',
-    waves: ['big solo', 'big hurdles bigs', 'solo bigs coolers diver'], tips: ['spin', 'red', 'truck'], routes: ['open', 'funnel', 'open'], panels: [1, 1, 2], room: 1.15 },
-  { name: 'Bumper course', blurb: 'Walls, benches and tackle dummies in the way.', look: 'day', foe: 'violet', skill: 0.78, team: 0.3, venue: 'bowl',
-    waves: ['walls solo benches diver', 'dummies pair coolers solo', 'gate leap benches big'], tips: ['walls', 'slide', 'wind'], routes: ['open', 'squeeze', 'bend'], panels: [2, 1, 2], room: 1.1 },
-  { name: 'Friday lights', blurb: 'Night game. Heat-seeking safeties join in.', look: 'night', foe: 'teal', skill: 0.84, team: 0.45, venue: 'town',
-    waves: ['missile pair solo', 'pair hurdles missile diver', 'bodyguard dummies missile divers'], tips: ['missile', 'fork', 'team'], routes: ['funnel', 'fork', 'open'], panels: [2, 2, 2], room: 1.12 },
-  { name: 'Mud bowl', blurb: 'Driving rain. Every cut slides.', look: 'rain', foe: 'blue', skill: 0.86, team: 0.5, venue: 'bowl', grip: 0.55,
-    waves: ['mud solo diver pair', 'mud bigs hurdles missile', 'pair mud leap bodyguard'], tips: ['mud', 'turn', null], routes: ['open', 'squeeze', 'fork'], panels: [2, 2, 2], room: 1.2 },
-  { name: 'Demolition', blurb: 'More obstacles than grass.', look: 'dusk', foe: 'violet', skill: 0.88, team: 0.6, venue: 'bowl',
-    waves: ['sleds pair hurdles missile', 'gate dummies diver leap', 'sleds bodyguard fence divers dummies pair'], tips: [], routes: ['bend', 'funnel', 'open'], panels: [2, 2, 2], room: 1.3 },
-  { name: 'Whiteout', blurb: 'Snow, poor footing and fresh legs.', look: 'snow', foe: 'blue', skill: 0.96, team: 0.65, venue: 'bowl', grip: 0.68,
-    waves: ['pair missile divers bigs', 'line divers coolers bodyguard pair', 'trio hurdles blitz diver'], tips: [], routes: ['funnel', 'fork', 'open'], panels: [2, 2, 2], room: 1.2 },
-  { name: 'Rivalry week', blurb: 'They have watched the film. They know you.', look: 'dome', foe: 'teal', skill: 0.95, team: 0.7, venue: 'dome',
-    waves: ['line missile divers sleds trio', 'trio blitz divers bigs', 'gate blitz leap trio'], tips: [], routes: ['open', 'snake', 'squeeze'], panels: [2, 2, 2], room: 1.1 },
-  { name: 'The championship', blurb: 'Everything they have, all at once.', look: 'final', foe: 'gold', skill: 1.02, team: 0.78, venue: 'arena',
-    waves: ['line divers blitz fence trio', 'pair blitz divers trio bigs', 'blitz trio line leap bodyguard divers'], tips: [], routes: ['bend', 'braid', 'snake'], panels: [2, 2, 2], room: 1.05 },
-];
 export const WAVES = 3;
 
 const NEED = { backer: 6, diver: 6, big: 6.6, missile: 9 }, MEN = new Set(['backer', 'diver', 'missile', 'big', 'sled', 'mud']);
@@ -90,8 +79,7 @@ export const routeFor = (li, wi) => route(LEVELS[li].routes?.[wi], (li + wi) % 2
 export function waveSetup(li, wi) {
   const s = LEVELS[li];
   const R = routeFor(li, wi);
-  return { items: layout(s.waves[wi].split(' '), 1000 * (li + 1) + 37 * wi, R, s.panels?.[wi] || 0), route: R, skill: s.skill + wi * 0.02, grip: s.grip ?? 1, look: s.look, venue: s.venue, team: s.team, foe: s.foe, tip: s.tips[wi] || null };
+  return { items: layout(s.waves[wi].split(' '), 1000 * (li + 1) + 37 * wi, R, s.panels?.[wi] || 0), route: R, skill: s.skill + wi * 0.01, grip: s.grip ?? 1, look: s.look, venue: s.venue, team: s.team, foe: s.foe, tip: s.tips?.[wi] || null };
 }
-// Scores for bronze, silver and gold. Fixed, and only ever lowered, so that changing a level never takes a medal away from anybody.
-const MEDALS = [[6500, 9500, 13500], [6500, 9000, 13000], [7000, 10500, 15000], [6500, 10000, 14500], [7500, 12000, 18500], [7500, 11500, 17500], [7500, 12000, 18500], [9000, 15500, 25500], [9500, 17000, 28000], [10000, 19000, 31000]];
-export const medals = (li) => MEDALS[li];
+// Scores for bronze, silver and gold. Only ever lowered, so that changing a level never takes a medal away from anybody.
+export const medals = (li) => LEVELS[li].medals;

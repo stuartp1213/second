@@ -25,6 +25,9 @@ h1 span{display:block}h1 span+span{color:var(--sun);margin-left:.35em}
 #levels,#how,#settings{background:#6a35f2;color:#fff}
 #menu header{display:flex;align-items:center;gap:16px;margin:4px auto 16px;max-width:1100px}
 .back{padding:8px 14px;background:var(--sun)}
+#chap{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto 12px}#chap>button{flex:none;width:56px;height:56px;padding:0;display:grid;place-items:center;background:var(--sun)}#chap svg{width:30px;height:30px;fill:var(--ink)}#chap>button:disabled{opacity:.3;box-shadow:none}
+#chapName{flex:1;min-width:0;text-align:center;line-height:1.15}#chapName b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:27px}#chapName small{display:block;font:700 14px/1.25 Nunito,sans-serif;min-height:2.5em;margin-top:2px}#chapName i{font:800 15px/1.2 Nunito,sans-serif}
+#dots{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;max-width:1100px;margin:0 auto 14px}#dots button{min-width:0;min-height:44px;padding:0;font-size:16px;background:#4a22bd;color:#fff;box-shadow:none;border-width:3px}#dots button[aria-pressed=true]{background:var(--sun);color:var(--ink)}#dots .dim:not([aria-pressed=true]){color:#a98cf5;border-color:#33158c}
 #grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;max-width:1100px;margin:auto}
 #grid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:12px 14px;min-height:148px;gap:2px;font-size:19px;line-height:1.08;background:var(--c);color:#fff;text-shadow:0 2px 0 rgba(26,20,51,.55)}
 #grid b{font-size:44px;line-height:1;font-weight:400}
@@ -164,6 +167,7 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 .sides #pad .tk{left:calc(25vw + 10px);right:calc(25vw + 10px);bottom:92px;width:auto;height:66px}
 }
 @media(orientation:portrait){ /* menus within a thumb's reach, and the runner left in view */
+  #grid{gap:10px}#grid button{min-height:102px;padding:8px 12px;font-size:18px}#grid b{font-size:30px}#grid small{font-size:13px}#levels header{margin-bottom:8px}
   #paused,#result{justify-content:flex-end;padding-bottom:calc(var(--b) + 5vh);background:linear-gradient(rgba(26,20,51,.1) 20%,rgba(26,20,51,.86) 58%)}
   #paused button{width:min(300px,100%)}
   #result .board{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;gap:10px 26px}

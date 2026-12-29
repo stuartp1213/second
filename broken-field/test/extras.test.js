@@ -28,15 +28,15 @@ test('defenders agree a play, and the second man always comes late enough to ans
 });
 test('men on their own never call a play, and early levels have none', () => {
   const w = new World({ team: 1, items: [{ k: 'backer', x: 0, y: 20 }] }); while (w.t < 5 && !over(w)) { w.step({ go: true, steer: 0 }); assert.ok(!w.events.some((e) => e.type === 'call')); w.events.length = 0; }
-  assert.deepEqual(LEVELS.slice(0, 3).map((l) => l.team || 0), [0, 0, 0]); assert.ok(LEVELS[9].team > LEVELS[4].team);
+  assert.deepEqual(LEVELS.slice(0, 3).map((l) => l.team || 0), [0, 0, 0]); assert.equal(LEVELS[24].team || 0, 0); assert.ok(LEVELS[99].team > LEVELS[89].team && LEVELS[89].team > LEVELS[39].team);
 });
 test('every medal shelf fills up in order and nothing locked can be worn', () => {
   for (const l of Object.values(SHELVES)) { assert.equal(l[0].need, 0); for (let i = 1; i < l.length; i++) assert.ok(l[i].need >= l[i - 1].need); assert.ok(l.at(-1).need <= LEVELS.length * 3); assert.equal(new Set(l.map((o) => o.id)).size, l.length); }
   for (const m of MOVES) if (m.id !== 'spin') assert.ok(JUKES[m.id] || JUKES.includes?.(m.id), `no such juke: ${m.id}`); for (const p of PARTIES) assert.ok(PARTY[p.id], `no such celebration: ${p.id}`);
-  assert.equal(dress({ kit: 'gold' }, 29).jersey, dress({}, 0).jersey); assert.equal(dress({ kit: 'gold' }, 30).jersey, KITS.at(-1).kit.jersey); assert.equal(dress({ helmet: 'star' }, 0).decal, HELMETS[0].decal);
-  assert.equal(moveset({}, 0).length, 5); assert.equal(moveset({}, 30).length, MOVES.length); assert.ok(!moveset({ off: ['spin'] }, 0).includes('spin')); assert.ok(moveset({ off: MOVES.map((m) => m.id) }, 30).length >= 2);
-  assert.equal(partyFor({ party: 'flip' }, 0), 'arms'); assert.equal(partyFor({ party: 'flip' }, 22), 'flip'); for (let r = 0; r < 1; r += 0.09) assert.ok(PARTIES.find((p) => p.id === partyFor({}, 6, r)).need <= 6);
-  const all = Object.values(SHELVES).flat().filter((o) => o.need).length; let got = 0; for (let n = 0; n < 30; n++) got += earned(n, n + 1).length; assert.equal(got, all); assert.equal(nextUp(30), undefined); assert.equal(nextUp(0).need, 1);
+  assert.equal(dress({ kit: 'gold' }, 209).jersey, dress({}, 0).jersey); assert.equal(dress({ kit: 'gold' }, 210).jersey, KITS.at(-1).kit.jersey); assert.equal(dress({ helmet: 'star' }, 0).decal, HELMETS[0].decal);
+  assert.equal(moveset({}, 0).length, 5); assert.equal(moveset({}, 300).length, MOVES.length); assert.ok(!moveset({ off: ['spin'] }, 0).includes('spin')); assert.ok(moveset({ off: MOVES.map((m) => m.id) }, 300).length >= 2);
+  assert.equal(partyFor({ party: 'flip' }, 0), 'arms'); assert.equal(partyFor({ party: 'flip' }, 132), 'flip'); for (let r = 0; r < 1; r += 0.09) assert.ok(PARTIES.find((p) => p.id === partyFor({}, 20, r)).need <= 20);
+  const all = Object.values(SHELVES).flat().filter((o) => o.need).length; let got = 0; for (let n = 0; n < 300; n++) got += earned(n, n + 1).length; assert.equal(got, all); assert.equal(nextUp(300), undefined); assert.equal(nextUp(0).need, 2);
 });
 test('every celebration keeps him in one piece and ends with him on his feet', () => {
   for (const id of Object.keys(PARTY)) {

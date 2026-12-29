@@ -37,7 +37,7 @@ let bad = 0;
     open('tall', P, async (p, s) => { // every other screen, held upright
       await ev(p, () => { draw(); game.save.open = 6; game.save.best = { 0: 9100, 1: 12500, 2: 7000 }; });
       for (const [id, n] of [['pick', 'levels'], ['help', 'how'], ['opts', 'settings']]) { await p.tap('#' + id); await s(n); await p.tap(`#${n} .back`); }
-      await ev(p, () => useBot()); await ev(p, () => { game.startLevel(4); return ff(() => game.world.combo > 1); }); await p.tap('#pauseBtn'); await s('pause'); await p.tap('#resume');
+      await ev(p, () => useBot()); await ev(p, () => { game.startLevel(39); return ff(() => game.world.combo > 1); }); await p.tap('#pauseBtn'); await s('pause'); await p.tap('#resume');
       await ev(p, () => { game.bot = () => ({ go: true, steer: 0 }); return ff(() => game.mode === 'replay' && game.rep.t > game.rep.hit + 0.02); }); await ev(p, () => draw(70)); await s('replay');
       await ev(p, () => { game.hurt = 99; return ff(() => { if (game.mode === 'replay') game.rep.t = 99; return game.mode === 'result'; }); }); await p.waitForTimeout(500); await s('over');
       await ev(p, async () => { await useBot(); game.startLevel(0); return ff(() => game.mode === 'result', 400); }); await p.waitForTimeout(500); await s('result');
@@ -51,7 +51,7 @@ let bad = 0;
       await p.tap('#next'); await ev(p, () => ff(() => game.mode === 'play' && game.li === 1)); await s('level2');
     }),
     open('fail', L, async (p, s) => {
-      await ev(p, () => { game.startLevel(4); return ff(() => game.world.stateT > 0.5); }); await p.touchscreen.tap(100, 200);
+      await ev(p, () => { game.startLevel(39); return ff(() => game.world.stateT > 0.5); }); await p.touchscreen.tap(100, 200);
       await ev(p, () => ff(() => game.world.player.body.limp && game.world.player.limpT > 0.12)); await s('hit');
       await ev(p, () => ff(() => game.mode === 'replay' && game.rep.t > game.rep.hit + 0.02)); await ev(p, () => draw(70)); await s('replay');
       await p.touchscreen.tap(300, 200); await ev(p, () => ff(() => game.mode === 'play' && game.world.state === 'ready'));
@@ -61,9 +61,9 @@ let bad = 0;
       await p.tap('#pauseBtn'); await s('pause'); await p.tap('#resume');
       await ev(p, () => { game.hurt = 99; return ff(() => { if (game.mode === 'replay') game.rep.t = 99; return game.mode === 'result'; }); }); await p.waitForTimeout(500); await s('over');
     }),
-    open('looks', L, async (p, s) => { await ev(p, () => window.useBot()); for (const l of [2, 5, 6, 7, 9]) { await ev(p, (l) => { game.startLevel(l); return ff(() => game.world.stateT > 0.1); }, l); await ev(p, () => ff(() => game.world.combo > 1 || game.world.player.body.limp)); await s('L' + (l + 1)); } }, 'high'),
+    open('looks', L, async (p, s) => { await ev(p, () => window.useBot()); for (const l of [19, 49, 59, 69, 99]) { await ev(p, (l) => { game.startLevel(l); return ff(() => game.world.stateT > 0.1); }, l); await ev(p, () => ff(() => game.world.combo > 1 || game.world.player.body.limp)); await s('L' + (l + 1)); } }, 'high'),
     open('slide', L, async (p, s) => { // slide tackle a lineman, then under a hurdle
-      await ev(p, () => { game.startLevel(2); game.intro = 1; game.bot = (w) => { const d = w.defenders[0], r = Math.hypot(d.x - w.player.x, d.z - w.player.z); return { go: true, steer: Math.max(-1, Math.min(1, (d.x - w.player.x) * 0.4)), act: r < 3.4 && !w.used ? (w.used = true, 'slide') : null }; }; return ff(() => game.world.player.move === 'slide' && game.world.player.moveT > 0.2); }); await s('go');
+      await ev(p, () => { game.startLevel(19); game.intro = 1; game.bot = (w) => { const d = w.defenders[0], r = Math.hypot(d.x - w.player.x, d.z - w.player.z); return { go: true, steer: Math.max(-1, Math.min(1, (d.x - w.player.x) * 0.4)), act: r < 3.4 && !w.used ? (w.used = true, 'slide') : null }; }; return ff(() => game.world.player.move === 'slide' && game.world.player.moveT > 0.2); }); await s('go');
       await ev(p, () => ff(() => game.world.defenders[0].swept)); await ev(p, () => draw(14)); await s('sweep');
     }, 'medium'),
   ]);

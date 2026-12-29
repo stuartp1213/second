@@ -4,7 +4,7 @@ import { noInjuries, grade, PART_NAMES } from './world.js';
 import { medals } from './levels.js';
 
 export const FULL = 100, STEP = 10, BATH = 20, LEFT = 20; // a sore limb costs a step, a broken one two; an ice bath takes off this much bruising; each point of health kept is worth this at the end
-const late = (li) => Math.max(0, li - 6) / 3; // the last three levels are harder on him, and the trainer dearer
+const late = (li) => Math.max(0, li - 69) / 30; // the last thirty levels get steadily harder on him, and the trainer dearer
 export const steps = (inj) => Object.values(inj).reduce((a, v) => a + grade(v), 0);
 // What one failed run takes out of him, before counting any injuries. e: the tackle, or nothing if he ran out of bounds.
 export const bruise = (li, e) => Math.round(e ? (11 + 17 * Math.min(1, Math.max(0.35, (e.clash || e.v || 0) / 15))) * (1 + 0.15 * late(li)) : 10);

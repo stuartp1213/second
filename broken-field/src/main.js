@@ -1,5 +1,6 @@
 import { World, DT, YD, GOAL, noInjuries, grade, treat, PART_NAMES } from './world.js';
-import { LEVELS, WAVES, waveSetup, medals } from './levels.js';
+import { CHAPTERS, LEVELS, WAVES, waveSetup, medals } from './levels.js';
+import * as Progress from './progress.js';
 import { LOOKS, KITS } from './looks.js';
 import { View } from './view.js';
 import { Tape, capture, sizeOf } from './snapshot.js';
@@ -20,10 +21,10 @@ const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math
 
 // ---- saved progress
 const KEY = 'broken-field-1'; // the game's first name; changing it would lose everyone's progress
-const save = { open: 1, best: {}, outfit: 'football', tint: 'own', kit: 'blaze', helmet: 'wing', party: 'mix', off: [], seen: 0, sound: true, tilt: false, sides: true, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
-try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+const save = { best: {}, all: false, outfit: 'football', tint: 'own', kit: 'blaze', helmet: 'wing', party: 'mix', off: [], seen: 0, sound: true, tilt: false, sides: true, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
+try { const was = localStorage.getItem(KEY); Object.assign(save, JSON.parse(was || '{}')); if (was && !(save.v >= 2)) localStorage.setItem(KEY + '-ten', was); } catch {} // the game as it was with ten levels is kept, just in case
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
-const medalFor = (li, s) => medals(li).reduce((m, v, i) => (s >= v ? i + 1 : m), 0), won = () => Object.entries(save.best).reduce((a, [li, s]) => a + (LEVELS[li] ? medalFor(+li, s) : 0), 0);
+const { medalFor } = Progress, won = () => Progress.won(save); if (!(save.v >= 2)) { Progress.update(save); store(); }
 
 await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
 let view; try { view = new View($('view'), save.gfx); } catch (e) { $('nogl').hidden = false; throw e; }
@@ -49,7 +50,7 @@ function titleScene() {
   loadWorld({ look: 'day', venue: 'bowl', foe: 'violet', items: [{ k: 'big', x: -1.6, y: -5.5 }, { k: 'missile', x: 1.6, y: -5 }, { k: 'backer', x: 3.6, y: -7 }, { k: 'diver', x: -4, y: -7.5 }, { k: 'dummy', x: 5.6, y: -4 }, { k: 'cone', x: 2.4, y: 1.6 }, { k: 'cone', x: -2.2, y: 2 }] });
   for (const d of G.world.defenders) { d.yaw = 0; d.settle(d.cur); }
 }
-function startLevel(li) { G.li = li; G.wi = 0; G.tries = G.hurt = 0; G.banked = G.spent = 0; G.sawAt = -1; G.tally = { yards: 0, tricks: 0, showboat: 0, touchdowns: 0 }; G.inj = noInjuries(); G.power = 0; G.grime = null; view.hose(); startWave(); }
+function startLevel(li) { G.li = li; if (!G.bench) { save.last = li; store(); } G.wi = 0; G.tries = G.hurt = 0; G.banked = G.spent = 0; G.sawAt = -1; G.tally = { yards: 0, tricks: 0, showboat: 0, touchdowns: 0 }; G.inj = noInjuries(); G.power = 0; G.grime = null; view.hose(); startWave(); }
 function startWave(again) {
   const s = waveSetup(G.li, G.wi);
   loadWorld({ ...s, injuries: G.inj, power: G.power, grime: G.grime, worn: 0.12 + 0.2 * G.wi + 0.1 * Math.min(5, G.tries) }); // everybody gets muckier as it goes on
@@ -109,7 +110,7 @@ function pop(text, pts, cls = '') { view.screen(text.replace(/!$/, '').toUpperCa
 function feed(name, pts) { const e = document.createElement('div'); e.innerHTML = `<span>${name}</span><b>${pts}</b>`; const f = $('feed'); f.append(e); while (f.children.length > 5) f.firstChild.remove(); }
 const HOW = { cut: 'Juked!', hop: 'Jump cut!', fake: 'Sold the fake!', cross: 'Crossed over!', spin: 'Spun out!', stutter: 'Froze him!', swim: 'Swam past!', whirl: 'Flying spin!', jump: 'Hurdled!', slide: 'Slid under!' };
 function handle(e, w) {
-  const p = w.player, dirt = w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a];
+  const p = w.player, dirt = LOOKS[w.level.look].weather === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a];
   switch (e.type) {
     case 'snap': $('ready').style.display = 'none'; $('hud').classList.remove('pre'); snd.whistle(); break;
     case 'step': for (const [k, j] of [['legL', J.KNL], ['legR', J.KNR], ['armL', J.HAL], ['armR', J.HAR]]) if (grade(w.injuries[k]) === 2) { const [x, y, z] = p.at(j); view.blood(x, y, z, 2, 0.8); } // leaves a trail
@@ -196,10 +197,10 @@ $('clipOn').onclick = () => { snd.tap(); closeClip(); };
 // --------------------------------------------------------------- results
 function levelDone() {
   const left = shown(hp()) * LEFT, s = G.banked + left, li = G.li, old = save.best[li] || 0, m = medalFor(li, s), T = medals(li), had = won();
-  save.best[li] = Math.max(old, s); save.open = Math.max(save.open, Math.min(LEVELS.length, li + 2)); store();
-  const last = li === LEVELS.length - 1, now = won(), got = Locker.earned(had, now), next = Locker.nextUp(now), called = (o) => (o.shelf === 'party' ? PARTY[o.id].name : o.name) + ' ' + Locker.WHAT[o.shelf].toLowerCase();
+  save.best[li] = Math.max(old, s); store();
+  const last = li === LEVELS.length - 1, end = li % 10 === 9, now = won(), got = Locker.earned(had, now, save), next = Locker.nextUp(now, save), called = (o) => (o.shelf === 'party' ? PARTY[o.id].name : o.name) + ' ' + Locker.WHAT[o.shelf].toLowerCase();
   const prizes = got.length ? `<p id="prizes">New in the locker room: ${got.map((o) => `<b>${called(o)}</b>`).join(', ')}</p>` : next ? `<p>${next.need - now} more ${next.need - now > 1 ? 'medals' : 'medal'} for the ${called(next)}</p>` : '';
-  $('result').innerHTML = `<h2>${last ? 'Champion!' : 'Level cleared'}</h2><div class="big">${s.toLocaleString()}${s > old && old ? '<small> New best</small>' : ''}</div><div class="board">${[['Yards', G.tally.yards], ['Tricks', G.tally.tricks], ['Showboat', G.tally.showboat], ['Touchdowns', G.tally.touchdowns], ['Health left', left], ...(G.spent ? [['Trainer', -G.spent]] : [])].map(([n, v]) => `<div><b>${v.toLocaleString()}</b>${n}</div>`).join('')}</div><div class="meds">${['Bronze', 'Silver', 'Gold'].map((n, i) => `<div class="${m > i ? 'on' : ''}"><span class="med m${i + 1}"></span>${n}<br>${T[i].toLocaleString()}</div>`).join('')}</div>${prizes}<div class="row">${last ? '' : '<button class="go" id="next">Next level</button>'}<button id="again">Play again</button><button id="menuBtn">Menu</button></div>`;
+  $('result').innerHTML = `<h2>${last ? 'Champion!' : end ? `${CHAPTERS[(li - 9) / 10].name}: done` : 'Level cleared'}</h2><div class="big">${s.toLocaleString()}${s > old && old ? '<small> New best</small>' : ''}</div><div class="board">${[['Yards', G.tally.yards], ['Tricks', G.tally.tricks], ['Showboat', G.tally.showboat], ['Touchdowns', G.tally.touchdowns], ['Health left', left], ...(G.spent ? [['Trainer', -G.spent]] : [])].map(([n, v]) => `<div><b>${v.toLocaleString()}</b>${n}</div>`).join('')}</div><div class="meds">${['Bronze', 'Silver', 'Gold'].map((n, i) => `<div class="${m > i ? 'on' : ''}"><span class="med m${i + 1}"></span>${n}<br>${T[i].toLocaleString()}</div>`).join('')}</div>${prizes}<div class="row">${last ? '' : `<button class="go" id="next">Next ${end ? 'chapter' : 'level'}</button>`}<button id="again">Play again</button><button id="menuBtn">Menu</button></div>`;
   finish(); if ($('next')) $('next').onclick = () => tapGo(() => startLevel(li + 1));
 }
 function gameOver() {
@@ -212,9 +213,15 @@ const SECTIONS = ['title', 'levels', 'how', 'settings', 'locker', 'trainer', 're
 function show(id) { for (const s of SECTIONS) $(s).hidden = s !== id; G.screen = id; }
 function wipe(f) { const w = $('wipe'); w.classList.remove('on'); void w.offsetWidth; w.classList.add('on'); G.mode = G.mode === 'play' ? 'wait' : G.mode; setTimeout(f, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 330); }
 function tapGo(f) { if (G.busy) return; G.busy = true; snd.unlock(); snd.tap(); wipe(() => { G.busy = false; f(); }); }
-function toTitle() { perf.stash(); $('hud').hidden = true; $('fresh').hidden = !Locker.earned(save.seen, won()).length; titleScene(); show('title'); $('play').textContent = Object.keys(save.best).length ? `Play level ${Math.min(save.open, LEVELS.length)}` : 'Play'; }
-function levelGrid() {
-  $('grid').innerHTML = LEVELS.map((l, i) => { const open = i < save.open, b = save.best[i], m = b ? medalFor(i, b) : 0, L = LOOKS[l.look]; return `<button data-l="${i}" ${open ? '' : 'disabled'} style="--c:${css({ day: 0x1a8fe6, dusk: 0xd9486e, night: 0x33209c, rain: 0x3f6f9c, snow: 0x3a8fc9, dome: 0x0a7f8c, final: 0xc2358c }[l.look] ?? L.top)}"><b>${i + 1}</b>${l.name}<small>${!open ? 'Locked' : b ? `<span class="med m${m}"></span>${b.toLocaleString()}` : l.blurb}</small></button>`; }).join('');
+function toTitle() { perf.stash(); $('hud').hidden = true; $('fresh').hidden = !Locker.earned(save.seen, won(), save).length; titleScene(); show('title'); $('play').textContent = Object.keys(save.best).length ? `Play level ${Progress.onward(save) + 1}` : 'Play'; }
+const TINT = { day: 0x1a8fe6, dawn: 0xe0705a, dusk: 0xd9486e, night: 0x33209c, rain: 0x3f6f9c, storm: 0x2b3a78, snow: 0x3a8fc9, frost: 0x2f55b0, dome: 0x0a7f8c, final: 0xc2358c };
+function levelGrid(ch = 0) { // one chapter at a time
+  const C = CHAPTERS[ch], N = CHAPTERS.length, ten = LEVELS.slice(ch * 10, ch * 10 + 10).map((l, k) => [l, ch * 10 + k]), has = ten.reduce((a, [, i]) => a + (save.best[i] ? medalFor(i, save.best[i]) : 0), 0);
+  $('chapName').innerHTML = `<b>${C.name}</b><small>${C.blurb}</small><i><span class="med m3"></span>${has} / ${ten.length * 3}</i>`;
+  $('dots').innerHTML = CHAPTERS.map((c, k) => { const from = k * 10, opened = LEVELS.slice(from, from + 10).some((_, j) => Progress.isOpen(save, from + j)); return `<button data-c="${k}" aria-label="Levels ${from + 1} to ${from + 10}: ${c.name}" aria-pressed="${k === ch}" class="${opened ? '' : 'dim'}">${from + 1}</button>`; }).join('');
+  $('grid').innerHTML = ten.map(([l, i]) => { const open = Progress.isOpen(save, i), b = save.best[i], m = b ? medalFor(i, b) : 0; return `<button data-l="${i}" ${open ? '' : 'disabled'} style="--c:${css(TINT[l.look])}"><b>${i + 1}</b>${l.name}<small>${b ? `<span class="med m${m}"></span>${b.toLocaleString()}` : open ? l.blurb : 'Locked'}</small></button>`; }).join('');
+  $('chapL').disabled = !ch; $('chapR').disabled = ch === N - 1; $('chapL').onclick = () => { snd.tap(); levelGrid(ch - 1); }; $('chapR').onclick = () => { snd.tap(); levelGrid(ch + 1); };
+  for (const b of $('dots').children) b.onclick = () => { snd.tap(); levelGrid(+b.dataset.c); };
   for (const b of $('grid').children) b.onclick = () => tapGo(() => startLevel(+b.dataset.l));
 }
 $('howBody').innerHTML = [
@@ -228,7 +235,7 @@ $('howBody').innerHTML = [
   ['Steering', 'A quick lean is a swerve. Hold it and he keeps turning, as far round as you like. Let go and he runs straight on, whichever way that is. The pointer at the top shows the end zone when you are facing away from it. With the thumb stick, pull down to run back toward you.', 'A D, S'],
   ['Juke', 'Gets him to one side in a hurry. He picks the move himself: a cut, a jump cut, a shoulder fake, a crossover or a spin. They all work equally well. Wait for the ring under a defender, then go.', 'Q or E'],
   ['Cut it fine', 'Leave a move to the very last moment and time stands still. You get double points and twice the truck power, if you live.', ''],
-  ['Teamwork', 'From level 4 they talk to each other. A trap herds you to one side, where a second man is waiting: cut back inside early. High and low means two in a row, so do not spend everything on the first.', ''],
+  ['Teamwork', 'From level 26 they talk to each other. A trap herds you to one side, where a second man is waiting: cut back inside early. High and low means two in a row, so do not spend everything on the first.', ''],
   ['Locker room', 'Every medal counts towards new kits, helmets, celebrations and jukes. They change how you look, never how well you play.', ''],
   ['Replays', 'Tap Save clip during a replay to film it. After a touchdown, tap Watch it back.', ''],
   ['Break free', 'When someone has hold of you, tap anywhere on the screen, as fast as you can. Each tap is a shove, and a few throw him off. Giants take more, and a sore arm shoves weaker. Fighting back also keeps you on your feet for longer.', 'any key'],
@@ -243,7 +250,7 @@ $('howBody').innerHTML = [
   ['Panels', 'Painted panels pay what they say, times your multiplier, and add one to it. The big ones are never in a comfortable place.', ''],
   ['Three drives', 'Score three times to clear a level. Falling or sliding over the goal line counts, even if it is only the ball in his hands, and the middle of the end zone pays most.', ''],
 ].map(([h, t, k]) => `<p><b>${h}</b>${t}${k ? ` <kbd>${k}</kbd>` : ''}</p>`).join('');
-const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['sides', 'Tap sides to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore'], ['blur', 'Motion blur']], GFX = { high: 'High', medium: 'Medium', low: 'Low' };
+const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['sides', 'Tap sides to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore'], ['blur', 'Motion blur'], ['all', 'Open every level']], GFX = { high: 'High', medium: 'Medium', low: 'Low' };
 // ---- how well it runs: always being recorded, exported from here
 async function exportReport() { const t = perf.text(), P = window.Phone; return P?.report ? (P.report(perf.name, t) ? 'Saved in Downloads, in the GridBlocked folder.' : 'It could not be saved.') : (await Reel.download(new Blob([t], { type: 'text/plain' }), perf.name)) || 'Look in your downloads.'; }
 function runTest() { G.runs = (G.runs || 0) + 1; G.bench = { i: -1, t: 0 }; G.bot = pilot; leg(); }
@@ -261,16 +268,17 @@ function settings(note) {
   for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; if (b.dataset.x) { snd.tap(); if (b.dataset.x === 'test') return tapGo(runTest); return settings(perf.empty ? 'Nothing to export yet. Play a drive or run the speed test first.' : await exportReport()); } if (k === 'gfx') { const q = Object.keys(GFX); view.quality = save.gfx = q[(q.indexOf(save.gfx) + 1) % q.length]; titleScene(); } else save[k] = !save[k]; if (k === 'blur') view.blur = save.blur; if (k === 'buzz') { hap.on = save.buzz; feel('slam', 1); } if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'sides') input.taps = save.sides; if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); tell(); snd.tap(); settings(); };
 }
 // ---- the locker room: tap to wear it, tap a locked one to try it on
+const ALL = 1e4; // more medals than there are: for trying on what is still locked
 function locker(tab = G.tab || 'kit') {
-  G.tab = tab; const n = won(), wear = (o = {}) => view.paint(G.world, 'violet', Locker.dress({ ...save, ...(tab === 'helmet' ? { outfit: 'football' } : {}), ...o }, o.kit || o.tint || o.helmet || o.outfit ? 99 : n)), hex = css; $('purse').innerHTML = `<span class="med m3"></span>${n} / ${LEVELS.length * 3}`;
+  G.tab = tab; const n = won(), wear = (o = {}) => view.paint(G.world, 'violet', Locker.dress({ ...save, ...(tab === 'helmet' ? { outfit: 'football' } : {}), ...o }, o.kit || o.tint || o.helmet || o.outfit ? ALL : n)), hex = css; $('purse').innerHTML = `<span class="med m3"></span>${n} / ${LEVELS.length * 3}`;
   $('tabs').innerHTML = Object.entries({ outfit: 'Outfits', kit: 'Kits', helmet: 'Helmets', party: 'Party', moves: 'Jukes' }).map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('');
   const suit = Locker.dress(save, n).fit, key = tab === 'kit' && suit ? 'tint' : tab, mine = Locker.moveset(save, n), list = key === 'tint' ? [{ id: 'own', name: 'Its own', need: 0 }, ...Locker.KITS] : tab === 'party' ? [{ id: 'mix', name: 'Mix it up', need: 0 }, ...Locker.PARTIES.map((o) => ({ ...o, name: PARTY[o.id].name }))] : Locker.SHELVES[tab];
-  $('rack').innerHTML = list.map((o) => { const shut = o.need > n, on = !shut && (tab === 'moves' ? mine.includes(o.id) : save[key] === o.id), k = tab === 'kit' ? Locker.dress({ outfit: save.outfit, tint: o.id, kit: o.id }, 99) : tab === 'helmet' ? Locker.dress({ ...save, helmet: o.id }, 99) : null; return `<button data-i="${o.id}" class="${shut ? 'shut' : on ? 'on' : ''}">${k ? `<span class="sw ${tab === 'helmet' ? 'round' : ''}" style="--a:${hex(tab === 'kit' ? k.jersey : k.helmet)};--b:${hex(tab === 'kit' ? k.pants : k.stripe)}"></span>` : ''}<span>${o.name}<small>${shut ? `${o.need} medals` : on ? (tab === 'moves' ? 'In use' : 'Wearing it').replace('Wearing it', tab === 'party' ? 'Chosen' : 'Wearing it') : tab === 'moves' ? 'Switched off' : ''}</small></span></button>`; }).join('');
+  $('rack').innerHTML = list.map((o) => { const shut = !Locker.has(save, tab, o, n), on = !shut && (tab === 'moves' ? mine.includes(o.id) : save[key] === o.id), k = tab === 'kit' ? Locker.dress({ outfit: save.outfit, tint: o.id, kit: o.id }, ALL) : tab === 'helmet' ? Locker.dress({ ...save, helmet: o.id }, ALL) : null; return `<button data-i="${o.id}" class="${shut ? 'shut' : on ? 'on' : ''}">${k ? `<span class="sw ${tab === 'helmet' ? 'round' : ''}" style="--a:${hex(tab === 'kit' ? k.jersey : k.helmet)};--b:${hex(tab === 'kit' ? k.pants : k.stripe)}"></span>` : ''}<span>${o.name}<small>${shut ? `${o.need} medals` : on ? (tab === 'moves' ? 'In use' : 'Wearing it').replace('Wearing it', tab === 'party' ? 'Chosen' : 'Wearing it') : tab === 'moves' ? 'Switched off' : ''}</small></span></button>`; }).join('');
   if (G.fitted !== tab) { G.fitted = tab; wear(); }
   $('note').textContent = { outfit: 'Tap a locked one to try it on. Kits gives an outfit other colours.', kit: suit ? 'Colours for the outfit he has on.' : 'Win medals by scoring well on each level. Tap a locked one to try it on.', helmet: 'Helmets go with the football outfit. Tap a locked one to try it on.', party: 'What he does when he scores.', moves: 'He picks from these each time you juke. They all work equally well.' }[tab];
   for (const b of $('tabs').children) b.onclick = () => { snd.tap(); G.world.demo = null; locker(b.dataset.t); };
   for (const b of $('rack').children) b.onclick = () => {
-    const id = b.dataset.i, o = list.find((q) => q.id === id), shut = o.need > n; snd.tap();
+    const id = b.dataset.i, o = list.find((q) => q.id === id), shut = !Locker.has(save, tab, o, n); snd.tap();
     if (tab === 'moves' && !shut) { const off = new Set(save.off); if (off.has(id)) off.delete(id); else if (mine.length > 2) off.add(id); save.off = [...off]; } else if (!shut) save[key] = id;
     if (!shut) { store(); locker(tab); } const q = [...$('rack').children].find((e) => e.dataset.i === id); for (const e of $('rack').children) e.classList.toggle('try', shut && e === q); if (shut) $('note').textContent = `${o.need - n} more ${o.need - n > 1 ? 'medals' : 'medal'} to unlock this.`;
     if (tab === 'kit' || tab === 'helmet' || tab === 'outfit') wear({ [key]: id }); else if (id === 'mix') G.world.demo = null; else { const w = G.world; w.demo = { t: 0, move: tab === 'moves' ? id : null }; if (tab === 'party') w.party = PARTY[id]; }
@@ -278,8 +286,8 @@ function locker(tab = G.tab || 'kit') {
 }
 $('kitroom').onclick = () => { snd.unlock(); snd.tap(); save.seen = won(); store(); G.fitted = null; $('fresh').hidden = true; G.world.player.look = 0; locker(); show('locker'); G.cut = true; };
 function leaveLocker() { G.world.demo = null; view.paint(G.world, 'violet', Locker.dress(save, won())); show('title'); G.cut = true; }
-$('play').onclick = () => tapGo(() => startLevel(Math.min(save.open, LEVELS.length) - 1));
-$('pick').onclick = () => { snd.unlock(); snd.tap(); levelGrid(); show('levels'); };
+$('play').onclick = () => tapGo(() => startLevel(Progress.onward(save)));
+$('pick').onclick = () => { snd.unlock(); snd.tap(); levelGrid(Math.floor(Progress.onward(save) / 10)); show('levels'); };
 $('help').onclick = () => { snd.unlock(); snd.tap(); show('how'); };
 $('opts').onclick = () => { snd.unlock(); snd.tap(); settings(); show('settings'); };
 for (const b of document.querySelectorAll('.back')) b.onclick = () => { snd.tap(); G.screen === 'locker' ? leaveLocker() : show('title'); };
@@ -396,7 +404,7 @@ function tick(real) {
     const began = performance.now(); while (G.acc >= DT) {
       G.acc -= DT; w.step(inp); inp.act = null; inp.go = false;
       if (w.state !== 'ready' && ++G.tick % 2 === 0 && G.mode === 'play') G.tape.push(w);
-      if (w.player.move === 'slide' && G.tick % 6 === 0 && G.mode === 'play' && !G.blind) view.burst(w.player.x, 0.06, w.player.z - 0.6, { n: 7, v: 2.6, r: 0.02, cols: w.level.look === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a], life: 0.5, up: 1.4 });
+      if (w.player.move === 'slide' && G.tick % 6 === 0 && G.mode === 'play' && !G.blind) view.burst(w.player.x, 0.06, w.player.z - 0.6, { n: 7, v: 2.6, r: 0.02, cols: LOOKS[w.level.look].weather === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a], life: 0.5, up: 1.4 });
       for (const e of w.events) { if (e.type === 'tackled') G.hitCount = G.tape.count; if (NOTED.has(e.type)) perf.mark(e.type); if (G.mode === 'play') handle(e, w); } w.events.length = 0;
     }
     G.simMs = performance.now() - began; meta.verge = w.route && w.state === 'live' ? clamp(1.15 - w.room(w.player.x, w.player.z) / 2.4, 0, 1) : 0;

@@ -1,7 +1,7 @@
 // Whole levels played by the bot: how often does it clear them with health, and how often with four tries as it used to be?
 // `node tools/health.mjs <level index> [seconds]`
 import { waveSetup, medals } from '../src/levels.js'; import { noInjuries, treat } from '../src/world.js'; import { playWave } from './bot.mjs'; import { bruise, health, offers, mend } from '../src/health.js';
-const li = +(process.argv[2] ?? 9), secs = +(process.argv[3] || 20);
+const li = +(process.argv[2] ?? 99), secs = +(process.argv[3] || 20);
 function level(how, reaction) {
   let hurt = 0, tries = 0, pts = 0, power = 0; const inj = noInjuries();
   for (let wi = 0; wi < 3;) {

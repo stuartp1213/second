@@ -2,7 +2,7 @@
 
 A physics-driven American football running game for Android, in the spirit of
 *Backbreaker: Tackle Alley*. One runner, 100 yards, and everybody else trying to
-flatten you. Ten levels of three drives each; he plays on until his health runs out,
+flatten you. A hundred levels of three drives each, in ten chapters; he plays on until his health runs out,
 and after a touchdown the trainer will patch him up for points.
 
 ## Play it
@@ -36,7 +36,7 @@ Beaten defenders get up and chase; a steady run just holds them off, showboating
 - **Fight out of a grab.** When somebody has hold of you the buttons clear away, and every tap,
   anywhere on the screen, is a shove: three or so throw a man off, a giant takes more, and a sore
   arm shoves weaker. Fighting back also keeps you on your feet for longer.
-- **Watch for pairs.** From level 4 on, defenders work together: one herds you at the touchline
+- **Watch for pairs.** From level 26 on, defenders work together: one herds you at the touchline
   where another waits, or two come in high and low. The call flashes up as they start.
 - **Look after him.** There is no fixed number of tries. Tackles take health, by how hard they land,
   and injuries take more; when it runs out, so does the level. After a touchdown the trainer mends
@@ -44,7 +44,7 @@ Beaten defenders get up and chase; a steady run just holds them off, showboating
 - **Mind the red.** On many drives red ground funnels the field, bends it or splits it in two. A foot
   in it is out of bounds, though you can hurdle a corner. Painted panels pay 200, 400 or 800 times
   your multiplier, and the big ones are in awkward places.
-- **Locker room.** Medals (thirty in all) unlock outfits (a rugby player, a soccer player), kits,
+- **Locker room.** Medals (three hundred in all) unlock outfits (a rugby player, a soccer player), kits,
   helmets, celebrations and new jukes.
   None of them make you faster.
 - **Replays.** Tackles replay from several cameras, and *Watch it back* does the same after a
@@ -63,7 +63,8 @@ wrapper that copies the game into the app and runs it full screen, offline.
 - `src/poses.js` – the poses the muscles aim for, including limps.
 - `src/huddle.js` – how defenders agree a plan. `src/locker.js` – everything medals unlock.
 - `src/health.js` – what a tackle costs and what the trainer charges. `src/routes.js` – the red ground and the panels.
-- `src/props.js` – rigid-body obstacles. `src/levels.js` – levels as lists of named patterns.
+- `src/props.js` – rigid-body obstacles. `src/levels.js` – the patterns levels are made of.
+  `src/campaign.js` – the hundred levels, as lists of those patterns. `src/progress.js` – what is won and what is open.
 - `src/view.js` – the camera, and the order everything is drawn in (Three.js). It uses:
   - `src/sculpt.js` – models the player from blended solids at load; `src/players.js` dresses and moves him.
   - `src/stadium.js` – pitch, grass, stands, lights, and the four grounds. `src/crowd.js` – the people in them. `src/town.js` – the small-town ground.
@@ -75,7 +76,11 @@ wrapper that copies the game into the app and runs it full screen, offline.
 - `src/haptics.js` – what each hit feels like on the vibration motor. `src/perf.js` – the performance recorder and speed test.
 - `src/input.js` – touch, tilt and keyboard. `src/gesture.js` – tells flicks from drags. `src/main.js` – menus, HUD, camera, replays.
 
-To change a level, edit its pattern lists in `src/levels.js`, then run `npm run balance`.
+The hundred levels are planned in `tools/plan.mjs`: names, weather, what each chapter is made of, and
+how often a tireless but average robot player should get through (five times in six on level 1, about one
+in three on level 90, one in five on level 100). `tools/campaign.mjs` tries line-ups in the simulator
+until they are that hard and writes `src/campaign.js`. To change a level, change the plan and build its chapter again;
+the notes at the top of the tool say how.
 
 What might come next is in [ROADMAP.md](ROADMAP.md).
 
@@ -91,7 +96,7 @@ versions can be compared. Nothing leaves the phone unless you share the file.
 
 - `npm test` – physics and rules, plus a check that every drive can be beaten but never by
   running straight.
-- `npm run balance` – a bot plays every drive and prints win rates and scores.
+- `npm run balance` – a bot plays every drive and prints win rates and scores (`npm run balance 20 41 50` for levels 41 to 50 only).
 - `node tools/injuries.mjs` – how often hits cause injuries.
 - `node tools/crowd.mjs` – sings the crowd again and rewrites `src/crowd-data.js` (needs ffmpeg).
 - `node tools/listen.cjs out.wav` – records the game's sound for a short made-up match, to listen to or measure.
