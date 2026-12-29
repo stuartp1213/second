@@ -49,7 +49,7 @@ export function botInput(w, mem, reaction = 0.12) {
     }
     if ((d.st === 'dive' || d.body.limp) && r < 3 && d.z < p.z && Math.abs(d.x - p.x) < 0.8 && lag(d) < 0.27) out.act = 'jump';
   }
-  if (w.grips.length) out.act = 'spin';
+  if (!w.grips.length) mem.tap = 0; else if (w.t > (mem.tap ||= w.t + 0.25 + Math.random() * 0.2)) { out.act = 'stiff'; mem.tap = w.t + 0.12 + Math.random() * 0.07; } else out.act = null; // held: a moment to notice, then taps
   return out;
 }
 

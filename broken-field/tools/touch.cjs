@@ -23,8 +23,13 @@ let bad = 0;
   const drag = (x, y, dx, dy, ms) => { const n = Math.max(1, Math.round(ms / 8)); return [[0, x, y], ...Array.from({ length: n }, (_, i) => [ms / n, x + dx * (i + 1) / n, y + dy * (i + 1) / n])]; };
   // the curve a player drew to show the swipe he wanted: along the bottom, then up the far side
   const hook = (x, y, d, ms) => { const h = [[0, 0], [18, 10], [38, 19], [69, 21], [105, 17], [132, 11], [158, 1], [185, -16], [207, -45], [222, -76], [225, -100], [225, -140], [222, -192]], n = Math.round(ms / 12); return Array.from({ length: n + 1 }, (_, i) => { const u = i / n * 12, k = Math.min(11, Math.floor(u)), f = u - k; return [i ? 12 : 0, x + d * (h[k][0] + (h[k + 1][0] - h[k][0]) * f), y + h[k][1] + (h[k + 1][1] - h[k][1]) * f]; }); };
-  // held by a defender: one wide button, big enough to hammer without looking, and nothing under the same thumb
-  const grabbed = async (name, t) => { await t.p.evaluate(() => document.getElementById('pad').classList.add('grab')); const r = await t.p.evaluate(() => { const q = document.querySelector('.md').getBoundingClientRect(); return [q.x, q.y, q.width, q.height, document.querySelector('.sb').offsetWidth]; }), hits = []; for (const f of [0.15, 0.85]) hits.push((await t.stroke([[0, r[0] + r[2] * f, r[1] + r[3] / 2]])).acts); ok(name + ': held, one wide Break free button', [r[2] >= 220 && r[3] >= 60, r[4], ...hits].join(), 'true,0,stiff,stiff'); await t.p.evaluate(() => document.getElementById('pad').classList.remove('grab')); };
+  // held by a defender: a tap anywhere at all is one shove, a swipe is no more than a tap, and nothing odd happens the moment he is free
+  const grabbed = async (name, t) => {
+    const v = await t.p.evaluate(() => { game.input.reset(); game.input.grabbed(true); document.getElementById('hud').classList.add('held'); document.getElementById('grab').hidden = false; const r = document.querySelector('#grab b').getBoundingClientRect(); return [innerWidth, innerHeight, r.left > 0 && r.right < innerWidth && r.bottom < innerHeight, [...document.querySelectorAll('#pad button')].filter((b) => b.offsetWidth && getComputedStyle(b).visibility !== 'hidden').length]; }), [W, H] = v;
+    ok(name + ': held, the prompt fits and the buttons make way', v.slice(2).join(), 'true,0'); const hits = []; for (const [x, y] of [[0.06, 0.95], [0.5, 0.5], [0.94, 0.95], [0.3, 0.95], [0.7, 0.93], [0.08, 0.5], [0.9, 0.6]]) hits.push((await t.stroke([[0, W * x, H * y]])).acts);
+    ok(name + ': a tap anywhere is a shove', hits.join(), Array(7).fill('stiff').join()); ok(name + ': a swipe is one shove, not a juke', (await t.stroke(drag(W / 2 - 40, H * 0.6, 90, 4, 90))).acts, 'stiff');
+    await t.p.evaluate(() => { game.input.grabbed(false); document.getElementById('hud').classList.remove('held'); document.getElementById('grab').hidden = true; }); ok(name + ': the last of the hammering does nothing', (await t.stroke([[0, W * 0.5, H * 0.5]])).acts, ''); await t.p.waitForTimeout(320);
+  };
   if (doing('thumbs')) {
   const one = await phone({ width: 390, height: 844 });
   for (const [n, dx, dy, want] of [['left', -90, 6, 'left'], ['right', 90, -8, 'right'], ['up', 5, -95, 'jump'], ['down', -4, 95, 'slide']]) ok('one thumb: flick ' + n, (await one.stroke(drag(200, 560, dx, dy, 90))).acts, want);
@@ -42,6 +47,7 @@ let bad = 0;
   { const [x, y] = await one.hold('#pad .sb'); const s = await one.stroke([[0, x, y], [300, x + 2, y]]); ok('one thumb: hold showboat', s.last.showboat, true); ok('one thumb: release showboat', await one.p.evaluate(() => game.input.read().showboat), false); }
   const two = await phone({ width: 844, height: 390 });
   await grabbed('one thumb', one); await grabbed('two thumbs', two);
+  { const k = await two.p.evaluate(() => { game.input.grabbed(true); const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); return game.input.read().act; }, was = press('KeyG'); game.input.reset(); return [was, press('KeyG'), press('KeyQ')].join(); }); ok('keys: any key shoves when held, and only then', k, 'stiff,,left'); await two.p.evaluate(() => document.body.classList.add('touch')); }
   ok('two thumbs: a fast drag only steers', (await two.stroke(drag(150, 250, 60, 0, 60))).acts, '');
   { const s = await two.stroke([...drag(150, 200, 0, 55, 120), [200, 150, 257]]); ok('two thumbs: pull down runs him back', (Math.abs(s.last.steer) > 2.8) + s.acts, 'true'); }
   for (const [sel, act] of [['.lf', 'left'], ['.rt', 'right'], ['.up', 'jump'], ['.dn', 'slide'], ['.sp', 'spin'], ['.md', 'stiff']]) { const [x, y] = await two.hold('#pad ' + sel); ok('two thumbs: button ' + act, (await two.stroke([[0, x, y]])).acts, act); }
@@ -75,7 +81,7 @@ let bad = 0;
     { const x = W / 2, s = await t.stroke([[0, x, y], [150, x, y + 1], ...drag(x, y, 0, -90, 90).slice(1), [200, x, y - 90]]); ok(name + ': a hurdle while sprinting keeps sprinting', s.acts + s.last.sprint, 'jumptrue'); }
     for (const [sel, act] of [['.lf', 'left'], ['.rt', 'right'], ['.md', 'stiff']]) { const [x, yy] = await t.hold('#pad ' + sel); ok(`${name}: button ${act}`, (await t.stroke([[0, x, yy]])).acts, act); }
     { const [x, yy] = await t.hold('#pad .sb'), s = await t.stroke([[0, x, yy], [300, x + 2, yy]]); ok(name + ': hold showboat', s.last.showboat, true); }
-    { const g = await t.p.evaluate(() => { document.getElementById('pad').classList.add('grab'); const r = document.querySelector('.md').getBoundingClientRect(), o = [r.width, r.height, document.querySelector('.sb').offsetWidth, document.querySelector('.lf').offsetWidth > 0, r.left >= document.querySelector('.lf').getBoundingClientRect().right]; return [o[0] >= 170 && o[1] >= 60, ...o.slice(2)].join(); }); ok(name + ': held, a wide Break free between the jukes', g, 'true,0,true,true'); ok(name + ': and it shoves', (await t.stroke([[0, ...(await t.hold('#pad .md'))]])).acts, 'stiff'); await t.p.evaluate(() => document.getElementById('pad').classList.remove('grab')); }
+    await grabbed(name, t);
     { const g = await t.p.evaluate(() => { const b = document.querySelector('.tk'); b.hidden = false; const r = b.getBoundingClientRect(), hit = [...document.querySelectorAll('#pad button:not(.tk),.box')].some((o) => { const q = o.getBoundingClientRect(); return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; }); b.hidden = true; return `${r.width > 90} ${hit}`; }); ok(name + ': the truck button has room to itself', g, 'true false'); }
   }
   await b.close(); process.exit(bad ? 1 : 0);

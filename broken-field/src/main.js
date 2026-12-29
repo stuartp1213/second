@@ -76,7 +76,7 @@ function tip(id) {
     zone: ['Run over the painted panels. They pay what they say, times your multiplier.'],
     red: ['Red ground is out of bounds. It squeezes you towards them, so pick your way through early.'],
     fork: ['The field splits. The tighter way round has the bigger panel.'],
-    spin: ['Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, tap F fast to shove him off, or juke to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or flick sideways to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or swipe sideways to spin out of it.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer Break free, or press a corner button to spin out of it.'],
+    spin: ['Linemen stay on their feet and grab. If one gets hold of you, tap anywhere on the screen, fast, to shove him off.', 'Linemen stay on their feet and grab. If one gets hold of you, hammer any key to shove him off.'],
     slide: ['Slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Slide with C, under tacklers who leave their feet or into the legs of anyone standing. Not at blue helmets.', 'Flick down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.', 'Swipe down anywhere to slide under tacklers who leave their feet, or into the legs of anyone standing. Not at blue helmets.'],
     truck: ['Beating defenders fills the truck meter. When it is full, run someone over.', 'Beating defenders fills the truck meter. When it is full, press T and run someone over.'],
     walls: ['Walls do not move. Find the gap, and let defenders find the wall.'],
@@ -94,6 +94,7 @@ const hp = (inj = G.inj) => health(G.hurt, inj), tone = (h) => (h <= 30 ? 'low' 
 // A failed run takes its toll, and says how much.
 function toll(w, e) { const was = hp(); G.tries++; G.hurt += bruise(G.li, e); return -Math.round(Math.max(1, was) - Math.max(0, hp(w.injuries))); }
 
+input.onTap = (x, y) => { if (x === undefined || $('hud').querySelectorAll('.tap').length > 5) return; const e = document.createElement('i'); e.className = 'tap'; e.style.left = x + 'px'; e.style.top = y + 'px'; e.onanimationend = () => e.remove(); $('hud').append(e); }; // a ring where each tap lands
 input.onGo = () => {
   snd.unlock();
   if (G.mode === 'replay') { if (!G.clip) endReplay(); return; }
@@ -218,7 +219,7 @@ function levelGrid() {
 }
 $('howBody').innerHTML = [
   ['Tap the sides', 'Tap or hold the left or right side of the screen to steer. Hold the middle to sprint. Swipe up anywhere to hurdle, down to slide. Juke with the buttons in the corners.', ''],
-  ['One thumb', 'With Tap sides to steer turned off in Settings, and the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. A tap spins. The rest are buttons along the bottom.', ''],
+  ['One thumb', 'With Tap sides to steer turned off in Settings, and the phone upright. Drag anywhere to steer and push up to sprint. Flick left or right to juke, up to hurdle, down to slide. A tap spins him round. The rest are buttons along the bottom.', ''],
   ['Tilt', 'Turn it on in Settings. Tip the phone to steer and hold a thumb anywhere to sprint. Swipe left or right to juke, up to hurdle, down to slide.', ''],
   ['Two thumbs', 'With Tap sides to steer turned off in Settings, and the phone sideways. Steer and sprint with the left, and use the buttons on the right.', 'A D steer, W sprints'],
   ['Sprint', 'The faster you go, the harder it is to change direction. Ease off before you cut.', ''],
@@ -230,8 +231,7 @@ $('howBody').innerHTML = [
   ['Teamwork', 'From level 4 they talk to each other. A trap herds you to one side, where a second man is waiting: cut back inside early. High and low means two in a row, so do not spend everything on the first.', ''],
   ['Locker room', 'Every medal counts towards new kits, helmets, celebrations and jukes. They change how you look, never how well you play.', ''],
   ['Replays', 'Tap Save clip during a replay to film it. After a touchdown, tap Watch it back.', ''],
-  ['Break free', 'When someone has hold of you, the stiff arm button turns into Break free. Tap it fast: each tap is a shove, and a few throw him off. Giants take more. Fighting back also keeps you on your feet for longer.', 'F'],
-  ['Spin', 'The other way out of a grab, for more stamina. Juke while someone has hold of you and this is always what you get.', 'R'],
+  ['Break free', 'When someone has hold of you, tap anywhere on the screen, as fast as you can. Each tap is a shove, and a few throw him off. Giants take more, and a sore arm shoves weaker. Fighting back also keeps you on your feet for longer.', 'any key'],
   ['Hurdle', 'Over obstacles, and over blue-helmet divers.', 'Space'],
   ['Slide', 'Goes under high tacklers and hurdles, and takes the legs from anyone standing. Blue helmets are already down there waiting.', 'C'],
   ['Stiff arm', 'Shoves off one upright defender. Useless against divers, risky on linemen.', 'F'],
@@ -354,9 +354,9 @@ function hud(w) {
   set('pw', Math.round(w.power * 50), (v) => { $('pow').style.width = v * 2 + '%'; }); set('tk', w.power >= 1, (v) => (document.querySelector('.tk').hidden = !v));
   // facing away from the end zone, a pointer to it
   const lost = w.state === 'live' && !p.body.limp && Math.cos(G.camYaw) < (S.bk ? 0.72 : 0.6); set('bk', lost, (v) => ($('back').hidden = !v)); if (lost) set('bt', Math.round(-G.camYaw * 180 / Math.PI), (v) => ($('back').firstElementChild.style.transform = `rotate(${v}deg)`));
-  // somebody has hold of him: the buttons turn into one big one
+  // somebody has hold of him: the buttons make way, and the whole screen is one to hammer
   const held = w.state === 'live' && !p.body.limp && w.grips.length > 0, k = held ? Math.max(...w.grips.map((g) => g.d.loose || 0)) : 0;
-  set('held', held, (v) => { $('pad').classList.toggle('grab', v); document.querySelector('.md em').textContent = v ? 'Break free!' : 'Stiff arm'; for (const e of document.querySelectorAll('.lf em,.rt em')) e.textContent = v ? 'Spin' : 'Juke'; }); set('loose', Math.round(k * 20), (v) => $('pad').style.setProperty('--k', v * 5 + '%'));
+  set('held', held, (v) => { input.grabbed(v); $('hud').classList.toggle('held', v); $('grab').hidden = !v; if (v) $('grab').firstElementChild.textContent = touchy() ? 'Tap anywhere!' : 'Hammer any key!'; }); set('loose', Math.round(k * 20), (v) => $('grab').style.setProperty('--k', v * 5 + '%'));
   arrows(w);
   { const h = w.state === 'down' || w.state === 'oob' ? Math.max(0, Math.round(hp(w.injuries))) : shown(hp(w.injuries)); set('hp', h, (v) => { const e = $('life'); e.className = tone(v); e.children[0].style.width = e.children[2].style.width = v + '%'; e.children[1].textContent = v; }); }
   for (const k in w.injuries) set(k, grade(w.injuries[k]), (v) => $('b-' + k).setAttribute('class', 'g' + v));

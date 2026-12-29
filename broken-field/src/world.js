@@ -106,6 +106,8 @@ class Actor {
   at(j) { const x = this.body.x, i = j * 3; return [x[i], x[i + 1], x[i + 2]]; }
 }
 
+// Being held: he keeps at least this much balance to begin with, and loses no more than this a second however many hands are on him.
+const FOOTING = 0.6, DRAG = 0.65;
 export class World {
   constructor(level = {}) {
     this.level = level;
@@ -255,7 +257,8 @@ export class World {
     const live = this.state === 'live';
     p.cool -= dt; p.lastT += dt; p.bufT -= dt;
     const held = this.grips.length;
-    if (!held) p.balance = Math.min(1, p.balance + dt * 0.4);
+    if (!held) p.balance = Math.min(1, p.balance + dt * 0.4); else if (!p.caught) p.balance = Math.max(p.balance, FOOTING); // however hard he was hit, time to notice and start hammering
+    p.caught = held > 0;
 
     if (inp.act === 'stiff' && live && (held || this.t - p.fight < 0.45)) { if (held) this.shove(); } // the last of the hammering is not a stiff arm
     else if (inp.act) { p.buffer = inp.act; p.bufT = 0.18; }
@@ -430,11 +433,11 @@ export class World {
     const n = new Map(); for (const g of this.grips) n.set(g.d, (n.get(g.d) || 0) + 1);
     const d = p.foe = n.has(p.foe) ? p.foe : [...n].sort((a, b) => b[1] - a[1])[0][0];
     let side = -p.hand; if (!this.canStiff(side)) side = -side;
-    if (!this.canStiff(side)) { if (!p.gassed && !p.move) this.startMove('spin'); else this.emit('noArm', { side }); return; } // no arms left to do it with
-    if (this.canStiff(-side)) p.hand = -side;
+    const none = !this.canStiff(side); // no arms left to do it with: he has only his shoulders
+    if (!none && this.canStiff(-side)) p.hand = -side;
     const big = d.kind === 'big', x = d.x - p.x, z = d.z - p.z, r = Math.hypot(x, z) || 1, rx = x / r, rz = z / r, push = (f) => { for (let i = 0; i < N; i++) { const top = i < 9 ? 0.4 : 0.14; d.body.knockOn(i, rx * f * top, 0, rz * f * top); } d.px += rx * f; d.pz += rz * f; };
     p.fight = this.t; p.shoveSide = side; p.stamina = Math.max(0, p.stamina - 0.03); p.balance = Math.min(1, p.balance + 0.05);
-    d.loose = (d.loose || 0) + (big ? 0.26 : 0.36) * (p.gassed ? 0.65 : 1) * (1 - 0.4 * this.sev(side < 0 ? 'armL' : 'armR'));
+    d.loose = (d.loose || 0) + (big ? 0.26 : 0.36) * (p.gassed ? 0.65 : 1) * (none ? 0.5 : 1 - 0.4 * this.sev(side < 0 ? 'armL' : 'armR'));
     this.emit('shove', { d, k: Math.min(1, d.loose) }); if (d.loose < 1) { push(big ? 0.4 : 0.8); return; }
     this.grips = this.grips.filter((g) => g.d !== d); p.foe = null; d.loose = 0; d.judged = d.stiffed = true; d.letGo = this.t + 1; push(big ? 2.6 : 4.5);
     this.stats.evades++; this.bump(); this.power = Math.min(1, this.power + 0.15); const h = J.CHEST * 3, b = d.body.x;
@@ -690,6 +693,7 @@ export class World {
       if (o.body.limp) dmg *= 0.55;
       if (a === p) {
         if (o.st === 'wrap' && dv < 6) dmg *= 0.25; // a giant holding on is wrestling you, not hitting you
+        else if (dv < 5 && this.grips.some((g) => g.d === o && g.t > 0.05)) dmg *= 0.35; // and so is anyone else who already has you
         if (p.move === 'spin') dmg *= o.rear ? 0.15 : 0.4; // slips off his back
         if (p.move === 'truck') dmg *= 0.12;
         if (o.stiffed && p.move === 'stiff') dmg *= 0.15;
@@ -745,6 +749,7 @@ export class World {
     }
   }
 
+  tug(g) { return (this.grips.some((q) => q !== g && q.d === g.d) ? 0.4 : 0.6) * g.hold; } // a second hand helps him, but not twice over
   pullGrip(g, dt, first) {
     const p = this.player, A = g.d.body, B = p.body, a = g.h * 3, b = g.j * 3;
     const dx = B.x[b] - A.x[a], dy = B.x[b + 1] - A.x[a + 1], dz = B.x[b + 2] - A.x[a + 2], d = Math.hypot(dx, dy, dz) || 1e-6;
@@ -752,7 +757,7 @@ export class World {
       g.t += dt;
       if (g.hug ? d > 1.1 || g.t > g.hug : d > 0.65 * g.hold || g.t > 3.5) { g.broken = true; if (!p.body.limp && this.grips.length === 1) this.emit('breakFree'); return; }
       if (!p.body.limp && this.state === 'live') {
-        p.balance -= dt * (this.grips.some((q) => q !== g && q.d === g.d) ? 0.4 : 0.6) * g.hold * (this.t - p.fight < 0.35 ? 0.5 : 1); // a second hand helps him, but not twice over
+        p.balance -= dt * this.tug(g) * Math.min(1, DRAG / this.grips.reduce((a, q) => a + this.tug(q), 0)) * (this.t - p.fight < 0.35 ? 0.5 : 1);
         p.body.muscle = Math.min(p.body.muscle, 0.8);
         if (p.balance <= 0) this.tackled(4, g.d);
       }

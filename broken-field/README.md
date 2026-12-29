@@ -19,8 +19,7 @@ and after a touchdown the trainer will patch him up for points.
 | Juke: one of the moves you have earned, picked at random | swipe left or right | corner buttons | flick left or right | arrow buttons | Q / E |
 | Hurdle | swipe up | swipe up anywhere | flick up | up button | Space |
 | Slide | swipe down | swipe down anywhere | flick down | down button | C |
-| Break free when grabbed | hammer the big button | hammer the big button | hammer the big button | hammer the big button | F, fast |
-| Or spin out of the grab | swipe left or right | corner buttons | flick left or right, or tap | arrow or circling-arrow buttons | Q / E / R |
+| Break free when grabbed | tap anywhere, fast | tap anywhere, fast | tap anywhere, fast | tap anywhere, fast | any key, fast |
 | Stiff arm | button | button | button | hand button | F |
 | Showboat | hold the star | hold the star | hold the star | hold the star | V |
 | Truck (when the meter is full) | yellow button | yellow button | yellow button | yellow button | T |
@@ -34,8 +33,8 @@ Beaten defenders get up and chase; a steady run just holds them off, showboating
 
 - **Cut it fine.** Dodge in the last quarter of a second and time slows, the crowd gasps, and you
   get bonus points and half a truck meter.
-- **Fight out of a grab.** When somebody has hold of you, the stiff arm button turns into
-  *Break free*. Each tap is a shove: three or so throw a man off, a giant takes more, and a sore
+- **Fight out of a grab.** When somebody has hold of you the buttons clear away, and every tap,
+  anywhere on the screen, is a shove: three or so throw a man off, a giant takes more, and a sore
   arm shoves weaker. Fighting back also keeps you on your feet for longer.
 - **Watch for pairs.** From level 4 on, defenders work together: one herds you at the touchline
   where another waits, or two come in high and low. The call flashes up as they start.

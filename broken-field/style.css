@@ -137,9 +137,13 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 #feed{margin-top:108px}
 #ready{bottom:calc(var(--b) + 92px)}
 }
-/* somebody has hold of you: one big button to hammer, filling up as his grip goes */
-#pad.grab .sp,#pad.grab .up,#pad.grab .sb{display:none}
-#pad.grab .md{left:0;right:auto;width:100%;border-radius:26px;opacity:1;background:linear-gradient(90deg,var(--hot) var(--k,0%),var(--sun) var(--k,0%));animation:beat .42s infinite;filter:none}#pad.grab .md em{font:400 25px/1 "Lilita One",sans-serif}#pad.grab .md svg{display:none}#pad.grab .md:active{transform:scale(.96);animation:none}
+/* somebody has hold of you: the buttons make way, and a tap anywhere is a shove. The bar fills as his grip goes */
+#grab{position:absolute;left:50%;bottom:calc(var(--b) + 11vh);width:min(300px,72vw);transform:translateX(-50%);text-align:center;pointer-events:none}#grab[hidden]{display:none}
+#grab b{display:block;font:400 min(44px,10.5vw)/1 "Lilita One",sans-serif;white-space:nowrap;color:var(--sun);-webkit-text-stroke:.18em var(--ink);paint-order:stroke fill;animation:beat .34s infinite;margin-bottom:10px}
+#grab div{height:22px;border-radius:12px;border:4px solid var(--ink);background:rgba(26,20,51,.75);overflow:hidden}#grab i{display:block;height:100%;width:var(--k,0%);background:var(--hot);transition:width .08s}
+@media(orientation:landscape){#grab{bottom:calc(var(--b) + 4px)}#grab b{font-size:32px;margin-bottom:6px}#grab div{height:18px}}
+.held #pad button,.held #pad .tk{visibility:hidden}.held .box{opacity:0}.rep #grab,.won #grab,.test #grab{display:none}
+.tap{position:absolute;width:92px;height:92px;margin:-46px;border-radius:50%;border:7px solid var(--sun);pointer-events:none;animation:tap .32s ease-out forwards}@keyframes tap{from{transform:scale(.35);opacity:1}to{transform:scale(1.25);opacity:0}}
 /* tilt: the whole screen takes swipes, so only what cannot be swiped is a button */
 .tilting #pad .sp,.tilting #pad .up,.tilting #pad .lf,.tilting #pad .rt,.tilting #pad .dn{display:none}
 @media(orientation:landscape){.tilting #pad{height:76px}.tilting #pad .sb{left:82px;top:0;height:76px}.tilting #pad .tk{top:-78px}}
@@ -154,12 +158,10 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 .sides #pad .lf{left:0;right:auto;width:var(--j)}.sides #pad .rt{left:auto;right:0;width:var(--j)}
 .sides #pad .md{left:calc(var(--j) + var(--g));right:auto}.sides #pad .sb{left:auto;right:calc(var(--j) + var(--g))}
 .sides #pad .tk{left:auto;right:calc(var(--j) + var(--m) + 2*var(--g));width:104px}
-.sides #pad.grab .sb{display:none}.sides #pad.grab .md{width:min(240px,calc(50% - var(--j) - var(--g) - 44px))}
 @media(orientation:portrait){
 .box{top:40vh;bottom:calc(var(--b) + 98px);width:25vw}
 .sides #pad{--g:8px;--j:calc((100% - 24px)/4);--m:calc((100% - 24px)/4)}
 .sides #pad .tk{left:calc(25vw + 10px);right:calc(25vw + 10px);bottom:92px;width:auto;height:66px}
-.sides #pad.grab .md{width:calc((100% - 8px)/2)}.sides #pad.grab .md em{font-size:23px}
 }
 @media(orientation:portrait){ /* menus within a thumb's reach, and the runner left in view */
   #paused,#result{justify-content:flex-end;padding-bottom:calc(var(--b) + 5vh);background:linear-gradient(rgba(26,20,51,.1) 20%,rgba(26,20,51,.86) 58%)}
@@ -176,4 +178,4 @@ kbd{font:900 14px Nunito,sans-serif;background:#fff;color:var(--ink);border-radi
 @media(orientation:portrait){#trainer{justify-content:flex-end;padding-bottom:calc(var(--b) + 3vh);background:linear-gradient(rgba(26,20,51,0) 8%,rgba(26,20,51,.88) 42%)}}
 @media(max-height:460px){#trainer{gap:7px}#trainer h2{font-size:30px}#trainer p{font-size:14px}#trainer .fix{grid-template-columns:repeat(2,1fr);width:min(700px,100%)}#trainer .fix button{min-height:44px;padding:2px 12px;font-size:16px;gap:8px}#trainer .purse b{display:inline;font-size:20px;margin-right:6px}#trainer .go{min-height:46px;font-size:22px}#trainer .hb{height:26px}#trainer .hb b{font-size:16px;line-height:20px}}
 @media(max-height:460px){#result{gap:9px}#result .meds .med{width:32px;height:32px}#result h2{font-size:38px}#result .big{font-size:36px}#result .go{min-height:50px;font-size:24px}#grid button{min-height:112px}#grid b{font-size:32px}#title{gap:8px}#title button{min-height:44px;padding:4px 20px;font-size:18px}#title .go{font-size:26px;min-height:54px}h1{margin-bottom:4px}}
-@media(prefers-reduced-motion:reduce){#life.low,.pop,#ready span,#pad .tk,#pad.grab .md,#medic .g2,#arrows .now svg{animation-name:none}#wipe.on{animation:none}}
+@media(prefers-reduced-motion:reduce){#life.low,.pop,#ready span,#pad .tk,#grab b,#medic .g2,#arrows .now svg{animation-name:none}#wipe.on{animation:none}}
