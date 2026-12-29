@@ -175,7 +175,7 @@ class Meter {
                     .put("motor", motor.present()).put("motorStrength", motor.strength()).put("topMhz", tops);
             if (Build.VERSION.SDK_INT >= 31) o.put("chip", Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL);
             PackageInfo me = app.getPackageManager().getPackageInfo(app.getPackageName(), 0), w = WebView.getCurrentWebViewPackage();
-            o.put("app", me.versionName).put("build", me.getLongVersionCode());
+            o.put("app", me.versionName).put("build", Build.VERSION.SDK_INT >= 28 ? me.getLongVersionCode() : (long) me.versionCode);
             if (w != null) o.put("webview", w.versionName);
             if (display != null) { JSONArray a = new JSONArray(); for (Display.Mode d : display.getSupportedModes()) a.put(d.getPhysicalWidth() + "x" + d.getPhysicalHeight() + "@" + Math.round(d.getRefreshRate())); o.put("modes", a); }
             JSONObject can = new JSONObject().put("cpuClock", !clocks.isEmpty()).put("cpuHeat", !cpuHeat.isEmpty()).put("gpuHeat", !gpuHeat.isEmpty()).put("gpuBusy", gpuBusyOk).put("gpuClock", gpuClockOk).put("headroom", !Double.isNaN(headroom));
