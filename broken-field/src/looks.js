@@ -37,7 +37,7 @@ export const KITS = {
   silver: { jersey: 0xdfe5ee, trim: 0x23283a, helmet: 0x9aa6b8, stripe: 0x23283a, pants: 0x3a4258, sock: 0xdfe5ee, glove: 0x23283a, shoe: 0x23283a, edge: 0x23283a },
   plum:   { jersey: 0x9c1458, trim: 0xffe3f0, helmet: 0xf6cfe2, stripe: 0x9c1458, pants: 0xf0dce8, sock: 0x7a0e46, glove: 0xffe3f0, shoe: 0x9c1458, edge: 0x2c0418, under: 1 },
   forest: { jersey: 0x0b4a3a, trim: 0xffcf4a, helmet: 0xffcf4a, stripe: 0x0b4a3a, pants: 0xffcf4a, sock: 0x0b4a3a, glove: 0xffcf4a, shoe: 0xffcf4a, edge: 0x04211a },
-  slate:  { jersey: 0x2c3446, trim: 0x3fe0d0, helmet: 0x2c3446, stripe: 0x3fe0d0, pants: 0x1e2432, sock: 0x3fe0d0, glove: 0x3fe0d0, shoe: 0x3fe0d0, edge: 0x0c1018 },
+  slate:  { jersey: 0x4a5a80, trim: 0x3fe0d0, helmet: 0x4a5a80, stripe: 0x3fe0d0, pants: 0xb8c6d8, sock: 0x3fe0d0, glove: 0x3fe0d0, shoe: 0x3fe0d0, edge: 0x0c1018 },
 };
 // Helmet colour tells you what a defender will do.
 export const TELLS = { diver: 0x1fe4ff, missile: 0xff1c40, big: 0x20242f };
