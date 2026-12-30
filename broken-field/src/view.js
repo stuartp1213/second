@@ -35,7 +35,7 @@ export class View {
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(60, 1, 0.12, 700); this.eye = new T.PerspectiveCamera(); this.eye.isMirror = true; this.eye.layers.set(1);
     this.camPos = new T.Vector3(0, 3, 8); this.camAt = new T.Vector3(0, 1, -5); this.shake = 0; this.fov = 60; this.dirX = 0; this.dirZ = -1;
     this.sun = new T.DirectionalLight(0xffffff, 2); this.sun.castShadow = true; const s = this.sun.shadow; s.camera.left = -15; s.camera.right = 15; s.camera.top = 20; s.camera.bottom = -14; s.camera.near = 1; s.camera.far = 90; s.bias = -0.0006; s.normalBias = 0.02;
-    this.back = new T.DirectionalLight(0xffffff, 1); this.hemi = new T.HemisphereLight(0xffffff, 0x88cc88, 0.4); for (const l of [this.sun, this.back, this.hemi]) l.layers.enable(1); this.scene.add(this.sun, this.sun.target, this.back, this.back.target, this.hemi);
+    this.back = new T.DirectionalLight(0xffffff, 1); this.hemi = new T.HemisphereLight(0xffffff, 0x88cc88, 0.4); for (const l of [this.sun, this.back, this.hemi]) l.layers.enable(1); this.scene.add(this.sun, this.sun.target, this.back, this.back.target, this.hemi); Object.assign(this.scene.userData, { sun: this.sun, back: this.back, hemi: this.hemi });
     this.uHype = HYPE; this.focus = 0; this.gore = true; this.calm = false; this.time = 0; this.set = new T.Group(); this.scene.add(this.set); this.wasAt = new T.Vector3(); this.feet = new Float32Array(MAX * 2);
     this.sky = new Sky(r); this.sky.dome.layers.enable(1); this.scene.add(this.sky.dome); this.post = new Post(r); this.players = new Players(this.scene); this.buildProps(); this.buildFx(); this.scene.add(this.post.tail); this.quality = quality;
   }

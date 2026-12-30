@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { GOAL } from './world.js';
-import { lit, rim, cut, canvas } from './materials.js';
+import { matte, rim, cut, canvas } from './materials.js';
 
 const U = (value) => ({ value }), MID = -GOAL / 2, C = new T.Color(), M = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), S = new T.Vector3(), AXIS = new T.Vector3(0, 1, 0);
 // up: how many are on their feet. down: heads in hands. wave: how far round the ground a Mexican wave has got, below 0 for none.
@@ -36,25 +36,25 @@ const SIGNS = ['GO 22 GO', 'RUN 22 RUN', 'HI MUM', 'STAY UP!', 'STICK TO HIM', '
 // seats: [{ x, y, z, ry, sec, away }], where y is the hips of someone sitting down.
 export function buildCrowd(seats, squad, { home, away, night, q }) {
   const g = new T.Group(), spark = U(night ? 1 : 0), by = new Map();
-  const mat = (m, soft) => (soft ? rim : lit)({ roughness: 0.9 }, { ...folk(soft), uniforms: { ...portraits(), uHype: HYPE, uWave: WAVE, uSpark: spark, ...m } }), mats = [mat(HOME), mat(AWAY)], rims = q.samples ? [mat(HOME, true), mat(AWAY, true)] : null;
+  const mat = (m, soft) => (soft ? rim : matte)({ roughness: 0.9 }, { ...folk(soft), uniforms: { ...portraits(), uHype: HYPE, uWave: WAVE, uSpark: spark, ...m } }), mats = [mat(HOME), mat(AWAY)], rims = q.samples ? [mat(HOME, true), mat(AWAY, true)] : null;
   for (const s of seats) { const k = s.sec + (s.away ? 'a' : 'h'); if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
   const mix = [0xffffff, 0xe8e8f0, 0x24263a, 0xffc414, 0x14b8a8, 0x5a6a88, 0xb8472e, 0x3f7f4f, 0x6d3aa0, 0xd8c8a8];
   let n = 0; const seat = (list, shirt) => {
     const geo = new T.InstancedBufferGeometry().copy(card), who = new Float32Array(list.length * 4), m = new T.InstancedMesh(geo, mats[list[0].away ? 1 : 0], list.length), c = new T.Vector3();
     list.forEach((s, i) => { const h = (n * 2654435761 >>> 0) / 4294967296, k = (n * 1597334677 >>> 0) / 4294967296; n++; who.set([s.pro ? 12 + n % 4 : Math.floor(k * 12), h, k * 7 % 1, s.pro ? 2 : s.stand ? 1 : 0], i * 4); m.setMatrixAt(i, M.makeScale(1, s.pro ? 1.04 : 0.93 + h * 0.14, 1).setPosition(s.x, s.y, s.z)); m.setColorAt(i, shirt(s, h)); c.add(P.set(s.x, s.y, s.z)); });
     geo.setAttribute('card', new T.InstancedBufferAttribute(who, 4)); c.divideScalar(list.length); let r = 0; for (const s of list) r = Math.max(r, Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z)); m.boundingSphere = new T.Sphere(c, r + 2); m.matrixAutoUpdate = false; g.add(m);
-    if (rims) { const e = new T.InstancedMesh(geo, rims[list[0].away ? 1 : 0], list.length); e.instanceMatrix = m.instanceMatrix; e.instanceColor = m.instanceColor; e.boundingSphere = m.boundingSphere; e.matrixAutoUpdate = false; e.renderOrder = 1; g.add(e); }
+    if (rims) { const e = new T.InstancedMesh(geo, rims[list[0].away ? 1 : 0], list.length); e.instanceMatrix = m.instanceMatrix; e.instanceColor = m.instanceColor; e.boundingSphere = m.boundingSphere; e.matrixAutoUpdate = false; e.renderOrder = 1; g.add(e); (g.userData.rims ||= []).push(e); }
   };
   for (const list of by.values()) { const team = list[0].away ? away : home; seat(list, (s, h) => C.setHex(h * 10 % 1 < 0.62 ? team[h * 100 % 1 < 0.72 ? 0 : 1] : mix[Math.floor(h * 1000 % 1 * mix.length)]).multiplyScalar(0.8 + 0.2 * (h * 37 % 1))); }
   for (const away_ of [false, true]) { const l = squad.filter((s) => s.away === away_); if (l.length) seat(l, () => C.setHex((away_ ? away : home)[0])); }
   // every so often, somebody with a flag
   const holders = seats.filter((_, i) => i % q.flags === 7), cloth = new T.PlaneGeometry(1.5, 0.95, 6, 2).translate(0.75, 1.35, 0), pole = new T.CylinderGeometry(0.018, 0.022, 1.9, 4, 1, true).translate(0, 0.9, 0), white = (o, v) => { o.setAttribute('color', new T.BufferAttribute(new Float32Array(o.attributes.position.count * 3).fill(v), 3)); return o; };
-  for (const side of [0, 1]) { const h = holders.filter((s) => !!s.away === !!side); if (!h.length) continue; const fm = new T.InstancedMesh(mergeGeometries([white(cloth.clone(), 1), white(pole.clone(), 0.12)]), lit({ vertexColors: true, roughness: 0.7, side: T.DoubleSide }, { ...FLAG, uniforms: { uHype: HYPE, ...(side ? AWAY : HOME) } }), h.length); h.forEach((s, i) => { Q.setFromAxisAngle(AXIS, s.ry + (i % 2 ? 0 : Math.PI)); fm.setMatrixAt(i, M.compose(P.set(s.x, s.y + 0.2, s.z), Q, S.setScalar(0.9 + (i % 3) * 0.16))); fm.setColorAt(i, C.setHex((side ? away : home)[i % 3 === 1 ? 1 : 0]).multiplyScalar(0.9)); }); fm.frustumCulled = false; g.add(fm); }
+  for (const side of [0, 1]) { const h = holders.filter((s) => !!s.away === !!side); if (!h.length) continue; const fm = new T.InstancedMesh(mergeGeometries([white(cloth.clone(), 1), white(pole.clone(), 0.12)]), matte({ vertexColors: true, roughness: 0.7, side: T.DoubleSide }, { ...FLAG, uniforms: { uHype: HYPE, ...(side ? AWAY : HOME) } }), h.length); h.forEach((s, i) => { Q.setFromAxisAngle(AXIS, s.ry + (i % 2 ? 0 : Math.PI)); fm.setMatrixAt(i, M.compose(P.set(s.x, s.y + 0.2, s.z), Q, S.setScalar(0.9 + (i % 3) * 0.16))); fm.setColorAt(i, C.setHex((side ? away : home)[i % 3 === 1 ? 1 : 0]).multiplyScalar(0.9)); }); fm.frustumCulled = false; g.add(fm); }
   // bedsheets with something to say, held up along the front
   const front = seats.filter((s) => s.front && !s.away), step = Math.max(1, Math.floor(front.length / 12)), signs = []; for (let i = step >> 1; i < front.length; i += step) signs.push(front[i]);
   if (signs.length) { const map = canvas(1024, 512, (c, w, h) => { SIGNS.forEach((t, i) => { const x = i % 2 * 512, y = (i >> 1) * 128; c.fillStyle = i % 3 ? '#fbf8ee' : '#ffd84a'; c.fillRect(x, y, 512, 128); c.save(); c.translate(x + 256, y + 68); c.rotate((i % 3 - 1) * 0.02); c.fillStyle = ['#d4381a', '#1a1433', '#1c52e0'][i % 3]; c.font = '92px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 0, 0, 480); c.restore(); }); }); map.anisotropy = 4;
     const l = signs.map((s, i) => { const p = new T.PlaneGeometry(2.7, 0.68, 6, 1), k = i % SIGNS.length, uv = p.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, (uv.getX(j) + k % 2) / 2, 1 - (Math.floor(k / 2) + 1 - uv.getY(j)) / 4); return p.rotateY(Math.PI).rotateY(s.ry).translate(s.x, s.y + 0.42, s.z).translate(-Math.sin(s.ry) * 0.62, 0, -Math.cos(s.ry) * 0.62); });
-    const m = new T.Mesh(mergeGeometries(l), lit({ map, roughness: 0.8, side: T.DoubleSide }, { key: 'sheet', vs: 'uniform float uTime, uHype;', uniforms: { uHype: HYPE }, v: [['begin_vertex', 'vec3 transformed = position; transformed.y += .16 * uHype * sin(uTime * 5. + position.z * .4 + position.x * .4) + .02 * sin(uTime * 3. + position.z * 3. + position.x * 3.);']] })); m.frustumCulled = false; g.add(m); }
+    const m = new T.Mesh(mergeGeometries(l), matte({ map, roughness: 0.8, side: T.DoubleSide }, { key: 'sheet', vs: 'uniform float uTime, uHype;', uniforms: { uHype: HYPE }, v: [['begin_vertex', 'vec3 transformed = position; transformed.y += .16 * uHype * sin(uTime * 5. + position.z * .4 + position.x * .4) + .02 * sin(uTime * 3. + position.z * 3. + position.x * 3.);']] })); m.frustumCulled = false; g.add(m); }
   g.userData.count = seats.length;
   return g;
 }

@@ -18,7 +18,7 @@ vec3 air(vec3 c, vec3 p) { return mix(airLight(normalize(p - cameraPosition)), c
 float stillness() { return clamp(.06 + .94 / (gl_FragCoord.w * 400.), 0., 1.); }
 `;
 // The picture's alpha channel carries distance, for motion blur; 0 marks things the camera keeps up with.
-const END = { still: 'gl_FragColor = vec4(air(gl_FragColor.rgb, vAir), stillness());', moving: 'gl_FragColor = vec4(air(gl_FragColor.rgb, vAir), 0.);', clear: 'gl_FragColor.rgb = air(gl_FragColor.rgb, vAir);', add: 'gl_FragColor.rgb *= airGone(vAir);', raw: '' };
+const END = { still: 'gl_FragColor = vec4(air(gl_FragColor.rgb, vAir), stillness());', moving: 'gl_FragColor = vec4(air(gl_FragColor.rgb, vAir), 0.);', clear: 'gl_FragColor.rgb = air(gl_FragColor.rgb, vAir);', held: 'gl_FragColor.a = stillness();', add: 'gl_FragColor.rgb *= airGone(vAir);', raw: '' };
 
 // mod: { key, end, uniforms, vs, fs: declarations, v, f: [[chunk, replacement]] }
 export function weave(m, mod = {}) {
@@ -31,12 +31,15 @@ export function weave(m, mod = {}) {
   m.customProgramCacheKey = () => 'bf' + (mod.key || '') + (mod.end || ''); return m;
 }
 export const lit = (o = {}, mod) => weave(new T.MeshStandardMaterial({ roughness: 0.75, metalness: 0, ...o }), mod);
+// For cloth, leaves, concrete and grass: they mirror nothing, so the sky is looked up once, not three times.
+export const DULL = ['lights_fragment_maps', '#ifdef USE_ENVMAP\n iblIrradiance += getIBLIrradiance(geometryNormal); radiance += iblIrradiance * RECIPROCAL_PI;\n#endif'];
+export const matte = (o, mod = {}) => lit(o, { ...mod, f: [...(mod.f || []), DULL] });
 export const flat = (o = {}, mod) => weave(new T.MeshBasicMaterial(o), mod);
 // See-through things leave the alpha channel alone.
 export const sheer = (o = {}, mod = {}, add = false) => { const m = flat({ transparent: true, depthWrite: false, ...o }, { end: add ? 'add' : 'clear', ...mod }); m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = add ? T.OneFactor : T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; return m; };
 
 // The soft rim of a picture cut out of the scene: the solid middle is drawn first by lit(), then this lays the fading edge over what is behind it.
-export const rim = (o = {}, mod = {}) => { const m = lit({ transparent: true, depthWrite: false, ...o }, { ...mod, end: 'clear' }); m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; return m; };
+export const rim = (o = {}, mod = {}) => { const m = matte({ transparent: true, depthWrite: false, ...o }, { ...mod, end: 'clear' }); m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; return m; };
 // Cut-out test for both halves; m is how solid the picture is here.
 export const cut = (soft, m) => soft ? `if (${m} > .62) discard; diffuseColor.a = smoothstep(.12, .62, ${m}); if (diffuseColor.a < .02) discard;` : `if (${m} < .62) discard;`;
 

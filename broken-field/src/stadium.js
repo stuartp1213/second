@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { HALF_W, GOAL, YD, BANDS } from './world.js';
 import { HERO, KITS } from './looks.js';
-import { AIR, lit, flat, sheer, canvas } from './materials.js';
+import { AIR, lit, matte, flat, sheer, canvas } from './materials.js';
 import { buildCrowd, HYPE, HOME } from './crowd.js';
 import { TOWN, buildTown, plant, woods, dice } from './town.js';
 import { gear, dress, airship } from './gear.js';
@@ -32,7 +32,7 @@ export function buildStadium(L, q, venue = 'bowl', colours = {}) {
   const W = VENUES[venue] || VENUES.bowl, home = colours.home || [HERO.jersey, HERO.trim], away = colours.away || [KITS.violet.jersey, KITS.violet.trim], town = venue === 'town';
   const g = new T.Group(), out = { g }, night = L.night || L.storm, add = (geo, mat, x = 0, y = 0, z = 0, mirror = false) => { if (geo.isObject3D) { g.add(geo); return geo; } const m = new T.Mesh(geo, mat); m.position.set(x, y, z); if (mirror) m.layers.enable(1); g.add(m); return m; };
   // pitch
-  const map = paintTurf(L, q.big, venue), turf = add(new T.PlaneGeometry(WD, 124 * YD).rotateX(-Math.PI / 2), lit({ map }, { ...TURF, key: 'turf' + (L.weather === 'snow' ? 's' : '') }), 0, 0, MID); if (L.weather === 'snow') turf.material.defines.SNOWY = ''; turf.receiveShadow = true; turf.renderOrder = 4;
+  const map = paintTurf(L, q.big, venue), turf = add(new T.PlaneGeometry(WD, 124 * YD).rotateX(-Math.PI / 2), lit({ map }, { ...TURF, key: 'turf' + (L.weather === 'snow' ? 's' : '') }), 0, 0, MID); if (L.weather === 'snow') turf.material.defines.SNOWY = ''; turf.renderOrder = 4; /* after everything that stands on it, so that nothing hidden is worked out */ turf.receiveShadow = true; turf.renderOrder = 4;
   if (q.grass) { out.grass = grass(L, map, L.weather === 'snow' ? q.grass * 0.22 | 0 : q.grass); g.add(out.grass); }
   // the surround has a hole where the pitch goes, so it can never show through
   const hw = WD / 2 - 0.05, hl = 62 * YD - 0.05, strip = (x0, x1, z0, z1) => new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
@@ -57,7 +57,7 @@ export function buildStadium(L, q, venue = 'bowl', colours = {}) {
       }
       const m = Math.floor(l / SPACE); for (let i = 0; i < m; i++) {
         const x = -l / 2 + (i + 0.5) * l / m, h = Math.abs(Math.sin(i * 127.1 + t * 311.7 + len) * 43758.5453) % 1; if (h > full || Math.abs(((x + 400) % BAY) - BAY / 2) > BAY / 2 - 0.75 || gate(x, t)) continue; // gangways and the ways in
-        V.copy(at.o).addScaledVector(at.x, x + (h * 7 % 1 - 0.5) * 0.12).addScaledVector(at.z, z + 0.2); people.push({ x: V.x, y: V.y + y + 0.54, z: V.z, ry, sec: id + Math.floor((x + 400) / BAY), away: id === 'R' && x > 8 && x < 36, front: t === 0 });
+        V.copy(at.o).addScaledVector(at.x, x + (h * 7 % 1 - 0.5) * 0.12).addScaledVector(at.z, z + 0.2); people.push({ x: V.x, y: V.y + y + 0.54, z: V.z, ry, sec: id + Math.floor((x + 400) / BAY / 2), away: id === 'R' && x > 8 && x < 36, front: t === 0 });
       }
     }
     // the ways in from behind: a dark mouth with a concrete collar and its number over it
@@ -79,7 +79,7 @@ export function buildStadium(L, q, venue = 'bowl', colours = {}) {
     if (W.upper) { const z0 = tiers * RUN - 3.4, u = { tiers: 8, rise: 1.05, y0: TOP + 3.2, z0, grow, roof: 4.6, full: q.upper }; for (const [k, l, f] of [['UL', sides, left], ['UR', sides, right], ['UF', ends, endFar], ['UN', ends, endNear]]) { bank_(k, l + z0 * 2, f, u); piece(box(l + z0 * 2 - 2, 1.7, 0.4, 0, TOP + 3.2, z0 - 0.95), wall, 'stone', f); } }
   }
   // concrete with stains and joints, plastic seats, ribbed sheet, a back wall with lit doorways, painted steel
-  const stand = add(merge(solid), lit({ vertexColors: true, roughness: 0.8 }, { key: 'stand' + (night ? 'n' : ''), vs: 'attribute vec3 lay; varying vec3 vLay;', v: [['begin_vertex', 'vec3 transformed = position; vLay = lay;']], fs: 'varying vec3 vLay; uniform sampler2D uStone; float gR = .8, gM = 0.; vec3 gLit = vec3(0.);', f: [['color_fragment', `#include <color_fragment>
+  const stand = add(merge(solid), matte({ vertexColors: true, roughness: 0.8 }, { key: 'stand' + (night ? 'n' : ''), vs: 'attribute vec3 lay; varying vec3 vLay;', v: [['begin_vertex', 'vec3 transformed = position; vLay = lay;']], fs: 'varying vec3 vLay; uniform sampler2D uStone; float gR = .8, gM = 0.; vec3 gLit = vec3(0.);', f: [['color_fragment', `#include <color_fragment>
     { int k = int(vLay.z + .5); vec3 fn = abs(normalize(cross(dFdx(vAir), dFdy(vAir)))); vec2 p = fn.y > .6 ? vAir.xz : vec2(vLay.x, vAir.y); vec3 st = texture2D(uStone, p * .23).rgb - .5, big = texture2D(uStone, p * vec2(.061, .037) + .2).rgb - .5; float far = clamp(1.4 - 1. / gl_FragCoord.w / 60., 0., 1.);
       if (k == 1 || k == 4) { float joint = smoothstep(.02, .005, abs(fract(vLay.x / 4.8667) - .5) * 4.8667) * far; diffuseColor.rgb *= 1. + .55 * st.r + .7 * big.g + .16 * st.b * far; diffuseColor.rgb *= 1. - .45 * joint; if (fn.y < .6) diffuseColor.rgb *= .82; }
       if (k == 4) { float bay = abs(fract(vLay.x / 7.3) - .5) * 7.3, door = smoothstep(.02, .0, max(bay - 1.1, abs(vLay.y - ${(TOP + 2.2).toFixed(2)}) - 1.1)), band = step(abs(vLay.y - ${(TOP + 3.9).toFixed(2)}), .16); diffuseColor.rgb = mix(diffuseColor.rgb * .8, vec3(${[seats.r, seats.g, seats.b].map((v) => v.toFixed(3)).join(', ')}), band); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03), door); gLit += door * vec3(1., .72, .42) * ${night ? '1.1' : '.34'} * (.5 + .5 * smoothstep(1.1, -1.1, vLay.y - ${(TOP + 2.2).toFixed(2)})); }
@@ -132,4 +132,5 @@ export function buildStadium(L, q, venue = 'bowl', colours = {}) {
   const bl = out.blimp = airship(night); bl.position.set(-40, 44, -170); g.add(bl);
   return out;
 }
-export const follow = (s, x, z, fx, fz) => { if (s.grass) s.grass.userData.at.value.set(x + fx * TILE * 0.42, 0, z + fz * TILE * 0.42); if (s.led) s.led.offset.x = (AIR.uTime.value * 0.018) % 1; };
+export const follow = (s, x, z, fx, fz) => { for (const e of s.crowd.userData.rims || []) { const c = e.boundingSphere.center; e.visible = Math.hypot(c.x - x, c.z - z) - e.boundingSphere.radius < 38; } // soft edges only on people big enough to have edges
+  if (s.grass) s.grass.userData.at.value.set(x + fx * TILE * 0.42, 0, z + fz * TILE * 0.42); if (s.led) s.led.offset.x = (AIR.uTime.value * 0.018) % 1; };

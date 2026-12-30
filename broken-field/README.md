@@ -44,7 +44,7 @@ Beaten defenders get up and chase; a steady run just holds them off, showboating
 - **Mind the red.** On many drives red ground funnels the field, bends it or splits it in two. A foot
   in it is out of bounds, though you can hurdle a corner. Painted panels pay 200, 400 or 800 times
   your multiplier, and the big ones are in awkward places.
-- **Locker room.** Medals (three hundred in all) unlock outfits (a rugby player, a soccer player), kits,
+- **Locker room.** *You* sets who you are: man or woman, five builds, skin, face, hair, beard, eyes and face paint. Medals (three hundred in all) unlock outfits (a rugby player, a soccer player), kits,
   helmets, celebrations and new jukes.
   None of them make you faster.
 - **Replays.** Tackles replay from several cameras, and *Watch it back* does the same after a
@@ -65,9 +65,10 @@ wrapper that copies the game into the app and runs it full screen, offline.
 - `src/health.js` – what a tackle costs and what the trainer charges. `src/routes.js` – the red ground and the panels.
 - `src/props.js` – rigid-body obstacles. `src/levels.js` – the patterns levels are made of.
   `src/campaign.js` – the hundred levels, as lists of those patterns. `src/progress.js` – what is won and what is open.
+- `src/audio.js` – every sound, cut from real recordings (`snd/`), and the crowd that follows the play.
 - `src/view.js` – the camera, and the order everything is drawn in (Three.js). It uses:
   - `tools/figure/` – makes the players in Blender (a CC0 body, clothes hung on him by a cloth simulation, folds baked into two pictures a suit); `src/figure.js` loads what it made, `src/rig.js` and `src/paint.js` pose and paint it, `src/players.js` draws everybody, `src/person.js` holds the choices for his looks, `src/after.js` what they all do once the whistle has gone.
-  - `src/stadium.js` – pitch, grass, stands, lights, and the four grounds. `src/crowd.js` – the people in them. `src/town.js` – the small-town ground.
+  - `src/stadium.js` – stands, lights, and the four grounds. `src/turf.js` – pitch and grass. `src/crowd.js` – the people. `src/town.js` – houses and trees. `src/gear.js` – obstacles, posts and pads. `src/balls.js` – the three balls.
   - `src/replay.js` – picks the replay cameras. `src/clip.js` – records and saves them.
   - `src/weather.js` – rain, snow, lightning and so on.
   - `src/sky.js` – scatters sunlight through the air; lights the sky, the haze and the reflections.
@@ -99,6 +100,7 @@ versions can be compared. Nothing leaves the phone unless you share the file.
 - `npm run balance` – a bot plays every drive and prints win rates and scores (`npm run balance 20 41 50` for levels 41 to 50 only).
 - `node tools/injuries.mjs` – how often hits cause injuries.
 - `python tools/sounds.py RAWDIR` – cuts the sounds in `snd/` again from the original recordings listed in `snd/SOURCES.md`, and rewrites `src/sounds.js` (needs numpy and ffmpeg). `tools/sounds.txt` says which seconds of which recording become which sound.
+- `node tools/crowd.mjs` – photographs the game's characters for the crowd. `tools/skies.py`, `tools/ground.py` and `tools/trees.py` make the skies, lawn, concrete and trees from the downloads named at the top of each.
 - `node tools/listen.cjs out.wav` – records the game's sound for a short made-up match, to listen to or measure.
 - `node tools/film.cjs 5 15` – films the bot playing level 5 for 15 seconds (`TALL=1` for upright, `DPR=2` for sharper).
 - `node tools/gait.cjs` and `node tools/moves.cjs` – contact sheets of the run and every move,
@@ -119,4 +121,5 @@ Builds are signed with the checked-in `sideload.keystore`, which is public and o
 testing. For a store release, set the `BF_*` variables listed in `android/app/build.gradle`
 to use a private key.
 
-Three.js (MIT) is in `vendor/`; Lilita One and Nunito (OFL) are in `fonts/`.
+Three.js (MIT) is in `vendor/`; Lilita One and Nunito (OFL) are in `fonts/`. Pictures and sounds are all CC0:
+[art/SOURCES.md](art/SOURCES.md) and [snd/SOURCES.md](snd/SOURCES.md) say where each came from.
