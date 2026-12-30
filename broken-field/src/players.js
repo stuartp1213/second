@@ -12,24 +12,27 @@ import { ready, fetchSuit } from './figure.js';
 import { HERO, KITS, TELLS } from './looks.js';
 
 export const MAX = 32; const NEAREST = 6, FAR = 10.5; // how many get the detailed body, and out to what distance
-const KW = 20, BW = BONES * 3;
+const ONE = [1, 1, 1, 1], KW = 20, BW = BONES * 3;
 export const NEAR = { value: 0 }; // anyone closer to the camera than this dissolves; 0 is off
 const RIM = { value: new T.Vector3() }; export const SNOW = { value: 0 };
 
-const f = (v) => v.toFixed(5), aD = `vec2(${f(REST.arm[0])}, ${f(REST.arm[1])})`, SH = `vec2(${f(REST.shoulder[0])}, ${f(REST.shoulder[1])})`;
+const f = (v) => v.toFixed(5), aD = `vec2(${f(REST.arm[0])}, ${f(REST.arm[1])})`, SH = `vec2(${f(REST.shoulder[0])}, ${f(REST.shoulder[1])})`, lD = `vec2(${f(REST.leg[0])}, ${f(REST.leg[1])})`, HP = 'vec2(.1, -.04)';
 const VS = `attribute float who; attribute vec4 bone, weight, info, s0, s1, s2, s3, t0, t1; uniform highp sampler2D uBones, uKit; uniform vec4 uFar; uniform float uFace;
 varying vec3 vRest, vB0, vB1, vB2; varying vec2 vUv2; varying float vOpen; flat varying float vWho, vPart, vDrawn, vKind; varying vec3 vTurn;
 vec4 b0, b1, b2, me; vec4 kit_(int i) { return texelFetch(uKit, ivec2(i, int(who + .5)), 0); }
 void pose() { int r = int(who + .5); me = kit_(16); b0 = b1 = b2 = vec4(0.); for (int k = 0; k < 3; k++) { float w = weight[k]; if (w <= 0.) continue; int b = int(bone[k] + .5) * 3; b0 += w * texelFetch(uBones, ivec2(b, r), 0); b1 += w * texelFetch(uBones, ivec2(b + 1, r), 0); b2 += w * texelFetch(uBones, ivec2(b + 2, r), 0); } }
 // kit(16): how much of a woman, how heavy, how lean, which hair. kit(17): his face, mixed from two others.
 vec3 shaped(vec3 p) { vec2 fc = kit_(17).xy; return p + s0.xyz * (me.x * uFar.x) + s1.xyz * (me.y * uFar.y) + s2.xyz * (me.z * uFar.z) + s3.xyz * (fc.x * uFar.w) + vec3(s0.w, s1.w, s2.w) * (fc.y * uFace); }
+// kit(19): how thick his arms and legs are. Each limb swells or shrinks about its own bone and is back to size at the wrist and the ankle.
+vec3 limbs(vec3 p) { vec2 g = kit_(19).xy; if (abs(g.x - 1.) + abs(g.y - 1.) < .004) return p; float arm = 0., leg = 0., m = p.x < 0. ? -1. : 1.; for (int k = 0; k < 3; k++) { arm += weight[k] * step(2.5, bone[k]) * step(bone[k], 6.5); leg += weight[k] * step(6.5, bone[k]) * step(bone[k], 10.5); }
+  vec2 q = vec2(p.x * m, p.y), a = q - ${SH}, l = q - ${HP}; float ta = dot(a, ${aD}), tl = dot(l, ${lD}); a -= ta * ${aD}; l -= tl * ${lD}; int part_ = int(info.x + .5); if (part_ == ${PART.ARM} || part_ == ${PART.LEG}) g = min(g, 1. + (g - 1.) * .8); float ka = (g.x - 1.) * arm * smoothstep(-.02, .13, ta) * smoothstep(.565, .47, ta), kl = (g.y - 1.) * leg * smoothstep(-.1, .1, tl) * smoothstep(.84, .7, tl); vec2 d = a * ka + l * kl; return p + vec3(d.x * m, d.y, p.z * (ka + kl)); }
 vec3 leaning() { return t0.xyz * me.x + t1.xyz * me.y; } // how that turns the surface
 // Loose cloth lifts off him when he moves: a little across the back and belly, more at the sleeves.
 uniform float uTime;
 vec3 flap(vec3 p) { float go = kit_(14).z; if (go < .02 || int(info.x + .5) != ${PART.BODY} || position.y < .05 || position.y > .5) return p; vec3 q = position; float ax = abs(q.x), ta = dot(vec2(ax, q.y) - ${SH}, ${aD}), sleeve = smoothstep(.05, .12, ta) * (1. - step(.21, ta)), t = uTime * (9. + 9. * go) + who * 2.1;
   float body = smoothstep(.05, .13, q.y) * smoothstep(.36, .26, q.y) * (.55 + .45 * step(0., q.z)); return p + normal * (go * (.0085 * body * (sin(q.y * 34. + q.x * 11. + t) + .6 * sin(q.y * 61. - q.x * 23. + t * 1.7)) + .009 * sleeve * sin(ta * 60. + q.z * 30. + t * 1.3))); }
 const vec3 GONE = vec3(0., -9., 0.);
-vec3 posed(vec3 p) { int k = int(info.x + .5); p = flap(shaped(p));
+vec3 posed(vec3 p) { int k = int(info.x + .5); p = flap(limbs(shaped(p)));
   if (k == ${PART.HAIR} || k == ${PART.STRAP}) { if (info.y > .5 && abs(me.w - info.y) > .5) return GONE; if (k == ${PART.HAIR}) { float go = kit_(14).z, dn = smoothstep(.66, .5, position.y); p += dn * go * vec3(.012 * sin(uTime * 11. + who * 3. + p.x * 20.), .01 + .008 * sin(uTime * 13. + p.x * 31.), .02 + .012 * sin(uTime * 9. + who + p.x * 9.)); } } // one head of hair out of several
   if (k == ${PART.GLOVE} && info.y > .5 && abs(kit_(p.x > 0. ? 7 : 6).a + 1. - info.y) > .5) return GONE; // and one hand out of three
   vec4 q = vec4(p, 1.); return vec3(dot(b0, q), dot(b1, q), dot(b2, q)); }
@@ -88,11 +91,11 @@ export class Players {
   rim(v) { RIM.value.fromArray(v); }
 
   paint(world, foe, hero = HERO) {
-    this.repaint = () => this.paint(world, foe, hero); this.wear(hero.fit); const all = this.crew = [world.player, ...world.defenders], k = this.kit.image.data, C = this.C; this.scales = all.map((a) => a.body.scale); this.wide = all.map((a) => (a.kind === 'big' ? 1.14 : a.kind === 'backer' ? 1.04 : 1)); this.glow.fill(0);
+    this.repaint = () => this.paint(world, foe, hero); this.wear(hero.fit); const all = this.crew = [world.player, ...world.defenders], k = this.kit.image.data, C = this.C; this.scales = all.map((a) => a.body.scale); this.wide = all.map((a) => (a.kind === 'big' ? 1.14 : a.kind === 'backer' ? 1.04 : 1)); this.glow.fill(0); this.girth = [];
     all.forEach((a, i) => {
       const kit = i ? KITS[foe] : hero, raw = (c, x, y, z, w) => k.set([x, y, z, w], (i * KW + c) * 4), set = (c, hex, w = 0) => { C.setHex(hex); raw(c, C.r, C.g, C.b, w); }, tell = i && TELLS[a.kind], n = i ? { big: 40, backer: 20, diver: 10, missile: 30 }[a.kind] + (i * 3) % 10 : 21, m = i ? stranger(i * 7 + foe.length * 5 + a.kind.length, a.kind) : person(hero.me), fit = i || this.worn !== (hero.fit || 'football') ? 0 : FITS[this.worn].id;
       set(0, kit.jersey, n % 10); set(1, kit.trim, Math.floor(n / 10)); set(2, tell || kit.helmet, kit.metal ?? 0.12); set(3, tell ? kit.jersey : kit.stripe, kit.decal || 0); set(4, kit.pants, fit); set(5, kit.sock); set(6, kit.glove); set(7, kit.shoe); set(8, m.skin); set(9, m.tint, kit.under || 0); k.fill(0, (i * KW + 10) * 4, (i * KW + 15) * 4); set(15, kit.edge ?? 0x15161c);
-      raw(16, m.woman, m.heavy, m.lean, m.hair); raw(17, m.face[0], m.face[1], m.beard, m.paint); set(18, m.eyes);
+      raw(16, m.woman, m.heavy, m.lean, m.hair); raw(19, m.girth[2], m.girth[3], 0, 0); this.girth[i] = m.girth; raw(17, m.face[0], m.face[1], m.beard, m.paint); set(18, m.eyes);
     });
   }
 
@@ -116,7 +119,7 @@ export class Players {
     const n = meta.n, inj = meta.injuries || {}, G = (k) => (gore ? inj[k] || 0 : 0), K = this.kit.image.data, [sA, cA] = [REST.arm[0], -REST.arm[1]], [sL, cL] = [REST.leg[0], -REST.leg[1]], o = [0, 0, 0], u = [0, 0, 0], v = [0, 0, 0], h = [0, 0, 0], sh = [0, 0, 0], hp = [0, 0, 0], sp = [0, 0, 0], hd = [0, 0, 0], near = [], far = [], hid = [];
     const fx = -cam.matrixWorld.elements[8], fy = -cam.matrixWorld.elements[9], fz = -cam.matrixWorld.elements[10], cp = cam.position; let blob = 0;
     for (let i = 0; i < n; i++) {
-      const b = i * N * 3, s = this.scales[i], w = this.wide[i], at = (j, t) => { t[0] = snap[b + j * 3]; t[1] = snap[b + j * 3 + 1]; t[2] = snap[b + j * 3 + 2]; return t; }, dir = (a, e, t) => { a = b + a * 3; e = b + e * 3; const x = snap[a] - snap[e], y = snap[a + 1] - snap[e + 1], z = snap[a + 2] - snap[e + 2], l = Math.hypot(x, y, z) || 1; t[0] = x / l; t[1] = y / l; t[2] = z / l; return t; };
+      const b = i * N * 3, s = this.scales[i], w = this.wide[i], [gc, gh] = this.girth?.[i] || ONE, at = (j, t) => { t[0] = snap[b + j * 3]; t[1] = snap[b + j * 3 + 1]; t[2] = snap[b + j * 3 + 2]; return t; }, dir = (a, e, t) => { a = b + a * 3; e = b + e * 3; const x = snap[a] - snap[e], y = snap[a + 1] - snap[e + 1], z = snap[a + 2] - snap[e + 2], l = Math.hypot(x, y, z) || 1; t[0] = x / l; t[1] = y / l; t[2] = z / l; return t; };
       dir(J.SHR, J.SHL, sh); dir(J.HPR, J.HPL, hp); dir(J.CHEST, J.PELVIS, sp); dir(J.HEAD, J.CHEST, hd);
       const up = Math.max(0, Math.min(1, (sp[1] - 0.5) / 0.35)) * 0.6; // on his feet he keeps his eyes level
       at(J.HEAD, o); for (let c = 0; c < 3; c++) o[c] += (snap[b + J.CHEST * 3 + c] - o[c]) * 0.17; // chin over the collar
@@ -124,17 +127,17 @@ export class Players {
         this.bone(i, 0, o, ux, uy, uz, sh[0] * c + fx_ * q, sh[1] * c + fy_ * q, sh[2] * c + fz_ * q, s, 1); }
       { // the back is not a plank: the ribs follow the neck a little and the hips follow the thighs, and the hips keep their own tilt
         dir(J.HPL, J.KNL, u); dir(J.HPR, J.KNR, v); const c = [0, 1, 2].map((q) => sp[q] + 0.22 * hd[q]), l = [0, 1, 2].map((q) => sp[q] * 0.8 + 0.11 * (u[q] + v[q])), t = l[0] * hp[0] + l[1] * hp[1] + l[2] * hp[2];
-        this.bone(i, 1, at(J.CHEST, o), ...c, ...sh, s, w); this.bone(i, 2, at(J.PELVIS, o), l[0] - t * hp[0], l[1] - t * hp[1], l[2] - t * hp[2], ...hp, s, w); }
+        this.bone(i, 1, at(J.CHEST, o), ...c, ...sh, s, w * gc); this.bone(i, 2, at(J.PELVIS, o), l[0] - t * hp[0], l[1] - t * hp[1], l[2] - t * hp[2], ...hp, s, w * gh); }
       for (let k = 0; k < 2; k++) { // k: 0 left, 1 right. Limbs roll so that elbows and knees bend the way they are built to
-        const m = k ? 1 : -1; let r = sh; dir(J.SHL + k, J.ELL + k, u); dir(J.ELL + k, J.HAL + k, v); h[0] = u[1] * v[2] - u[2] * v[1] + r[0] * 0.3; h[1] = u[2] * v[0] - u[0] * v[2] + r[1] * 0.3; h[2] = u[0] * v[1] - u[1] * v[0] + r[2] * 0.3;
-        this.bone(i, 3 + k, at(J.SHL + k, o), ...u, ...h, s, w, m * sA, cA); this.bone(i, 5 + k, at(J.ELL + k, o), ...v, ...h, s, w, m * sA, cA);
+        const m = k ? 1 : -1, ia = m * (gc - 1) * REST.shoulder[0] * s, il = m * (gh - 1) * 0.1 * s, inn = (j, t, r, e) => { at(j, t); t[0] += r[0] * e; t[1] += r[1] * e; t[2] += r[2] * e; return t; }; let r = sh; dir(J.SHL + k, J.ELL + k, u); dir(J.ELL + k, J.HAL + k, v); h[0] = u[1] * v[2] - u[2] * v[1] + r[0] * 0.3; h[1] = u[2] * v[0] - u[0] * v[2] + r[1] * 0.3; h[2] = u[0] * v[1] - u[1] * v[0] + r[2] * 0.3;
+        this.bone(i, 3 + k, inn(J.SHL + k, o, sh, ia), ...u, ...h, s, w, m * sA, cA); this.bone(i, 5 + k, inn(J.ELL + k, o, sh, ia), ...v, ...h, s, w, m * sA, cA);
         const holds = !i && meta.held && (meta.hand < 0 ? 0 : 1) === k; if (holds) this.tuck(k, snap, n); K[(i * KW + 6 + k) * 4 + 3] = holds ? 1 : u[0] * v[0] + u[1] * v[1] + u[2] * v[2] > 0.72 && -(u[0] * sp[0] + u[1] * sp[1] + u[2] * sp[2]) > -0.35 ? 2 : 0; // fingers: round the ball, spread to shove or grab, or easy
         r = hp; dir(J.HPL + k, J.KNL + k, u); dir(J.KNL + k, J.FTL + k, v); h[0] = -(u[1] * v[2] - u[2] * v[1]) + r[0] * 0.5; h[1] = -(u[2] * v[0] - u[0] * v[2]) + r[1] * 0.5; h[2] = -(u[0] * v[1] - u[1] * v[0]) + r[2] * 0.5;
         { const c = Math.cos(OUT), q = Math.sin(OUT) * m, zx = h[1] * u[2] - h[2] * u[1], zy = h[2] * u[0] - h[0] * u[2], zz = h[0] * u[1] - h[1] * u[0]; h[0] = h[0] * c - zx * q; h[1] = h[1] * c - zy * q; h[2] = h[2] * c - zz * q; } // knees and toes point a little outwards
-        this.bone(i, 7 + k, at(J.HPL + k, o), ...u, ...h, s, w, m * sL, cL); this.bone(i, 9 + k, at(J.KNL + k, o), ...v, ...h, s, w, m * sL, cL);
+        this.bone(i, 7 + k, inn(J.HPL + k, o, hp, il), ...u, ...h, s, w, m * sL, cL); this.bone(i, 9 + k, inn(J.KNL + k, o, hp, il), ...v, ...h, s, w, m * sL, cL);
         if (!i && G(k ? 'legR' : 'legL') === 2) { const c = Math.cos(TWIST), q = Math.sin(TWIST) * m, zx = h[1] * v[2] - h[2] * v[1], zy = h[2] * v[0] - h[0] * v[2], zz = h[0] * v[1] - h[1] * v[0]; h[0] = h[0] * c - zx * q; h[1] = h[1] * c - zy * q; h[2] = h[2] * c - zz * q; }
         { // the foot: heel first, flat, then up on the toes with the heel peeling off them; in the air it trails
-          at(J.FTL + k, o); let fx_ = h[2], fz_ = -h[0]; const l = Math.hypot(fx_, fz_) || 1; fx_ /= l; fz_ /= l; const high = Math.max(0, o[1] / s - 0.09), lead = v[0] * fx_ + v[2] * fz_, e = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+          inn(J.FTL + k, o, hp, il); let fx_ = h[2], fz_ = -h[0]; const l = Math.hypot(fx_, fz_) || 1; fx_ /= l; fz_ /= l; const high = Math.max(0, o[1] / s - 0.09), lead = v[0] * fx_ + v[2] * fz_, e = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
           const tip = lead > 0 ? Math.asin(Math.min(0.85, high / 0.17)) * Math.min(1, lead * 4) : -0.24 * Math.min(1, -lead * 2.2), g = (1 - e(0.1, 0.32, high)) * e(0.35, 0.7, v[1]), c = Math.cos(tip) * g, q = Math.sin(tip) * g, a = 1 - g;
           this.bone(i, 11 + k, o, (v[0] + 0.35 * fx_) * a + q * fx_, (v[1] + 0.25) * a + c, (v[2] + 0.35 * fz_) * a + q * fz_, ...h, s, Math.sqrt(w)); }
         const y = o[1]; if (y < 0.55) { M.makeScale(0.34 * s, 1, 0.42 * s).setPosition(o[0], 0.016 + blob * 0.00004, o[2]); this.blobs.setMatrixAt(blob, M); this.C.setScalar(0); blob++; }

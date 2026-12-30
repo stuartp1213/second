@@ -123,8 +123,11 @@ export const hurdle = (u = 0.5) => {
   const down = [0.34, 0, 0, 0.5, 1.15, 0.35, 1.75, 0.04, 0.1, 0.5, 0.2, 0.5, 0.12, 1.0, 1.95, 0.8];
   return u < 0.5 ? mix(off, over, ease(u / 0.42)) : mix(over, down, ease((u - 0.55) / 0.4));
 };
-// Feet first, flat on the back hip, ball tucked.
-export const slide = () => [-1.28, -0.12, 0.15, 1.56, 1.92, 0.06, 0.9, 0.05, 0.16, -0.7, 0.2, 0.75, 0.12, 0.3, 1.95, 0.2];
+// Feet first: he sits down into it, one leg out in front and the other knee up, a hand trailing on the
+// grass behind, and gathers his feet at the end so that the speed stands him up again.
+const LONG = [-1.08, -0.2, 0.26, 1.55, 2.14, 0.05, 1.42, 0.03, 0.2, -0.62, 0.22, 0.6, 0.12, 0.5, 1.95, 0.72], GATHER = [-0.42, -0.1, 0.14, 1.42, 1.05, 1.02, 2.3, 0.03, 0.24, -0.35, 0.22, 0.5, 0.12, 0.9, 1.95, 0.7];
+export const slide = (u = 0.5) => { const a = [...mix([-0.2, -0.05, 0.1, 0.95, 0.75, 0.7, 1.7, 0.03, 0.2, 0.5, 0.22, 0.4, 0.12, 1.1, 1.95, 0.8], LONG, ease(u / 0.24))]; a[5] += 0.1 * sin(u * 9); a[2] += 0.12 * sin(u * 5); a[9] -= 0.18 * sin(u * 6); return mix(a, GATHER, ease((u - 0.74) / 0.26)); };
+export const popUp = (u, on) => { const g = mix(GATHER.concat(0, 0, 0, 0, 0, 0).slice(0, on.length), on, ease(u)); g[0] += 0.34 * sin(Math.PI * min(1, u)); return g; }; // over the planted foot, chest first
 export const truck = (ph) => { const r = run(ph, 1, true); r[0] = 0.78; r[2] = 0.45; r[9] = 0.9; r[12] = 0.05; r[13] = 1.6; r[15] = 0.6; return r; };
 export const showboat = (ph) => { const r = run(ph, 0.85, true); r[0] = -0.14 + 0.05 * cos(ph * 2); r[1] = sin(ph) * 0.13; r[3] += 0.3 * max(0, r[3]); r[4] += 0.3 * max(0, r[4]); r[16] += 0.04; r[10] = 2.35 + 0.25 * sin(ph * 2); r[12] = 0.9; r[14] = 0.3; r[9] = 1.4; r[11] = 0.9; r[13] = 0.4; r[15] = 0; return r; };
 // Calling the play: one arm out, showing his mate where to be.

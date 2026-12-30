@@ -371,7 +371,7 @@ export class World {
       else if (p.move === 'left' || p.move === 'right') { const S = JUKES[p.style]; g = S.pose((p.move === 'left') !== m ? -1 : 1, Math.min(1, p.moveT / S.T)); kind = p.style; }
       else if (p.move === 'spin') g = Pose.spin(p.moveT / 0.56);
       else if (p.move === 'jump') g = Pose.hurdle(p.moveT / 0.75);
-      else if (p.move === 'slide') g = Pose.slide();
+      else if (p.move === 'slide') g = Pose.slide(p.moveT / p.slideT);
       else if (p.move === 'truck') g = Pose.truck(ph);
       else if (p.move === 'stiff') g = Pose.stiff(ph, m ? -p.stiffSide : p.stiffSide);
       else if (this.t - p.fight < 0.2) { g = Pose.stiff(ph, m ? -p.shoveSide : p.shoveSide); kind = 'shove'; }
@@ -379,6 +379,7 @@ export class World {
       else if (p.balance < 0.7) { g = Pose.stumble(ph, Math.min(1, sp / 9)); kind = 'stumble'; }
       else if (p.showing) { g = Pose.showboat(ph); kind = 'showboat'; }
       else g = p.flair(Pose.run(ph, clamp(sp / 9, 0.1, 1), true), 1);
+      if (p.last === 'slide' && !p.move && p.lastT < 0.34) g = Pose.popUp(p.lastT / 0.34, g);
       if (m) { g = Pose.mirror(g); kind += '-'; }
     }
     if (p.move !== 'jump' && p.move !== 'slide' && this.state !== 'ready') for (const [k, sd] of [['legL', -1], ['legR', 1]]) if (this.sev(k)) Pose.limpOn(g, sd, this.sev(k), p.phase);

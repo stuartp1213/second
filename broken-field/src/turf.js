@@ -48,7 +48,8 @@ export const TURF = { key: 'turf2', uniforms: MIRROR, fs: `uniform sampler2D uRe
     #endif
     gPud = puddle(g) * uWet; diffuseColor.rgb *= 1. - .3 * uWet - .28 * gPud; gR = mix(gR, .55, uWet); gR = mix(gR, .09, gPud);`],
   ['roughnessmap_fragment', 'float roughnessFactor = gR;'],
-  ['normal_fragment_maps', `{ vec2 g = vAir.xz; float c = 1. - gPud * .93; vec2 q = gLean * c + (texture2D(uNoise, g * .8 + uTime * vec2(.21, .13)).rg - .5) * .07 * gPud; normal = normalize((viewMatrix * vec4(normalize(vec3(q.x, 1., -q.y)), 0.)).xyz); }`],
+  ['lights_fragment_maps', '#include <lights_fragment_maps>\n iblIrradiance = mix(iblIrradiance, vec3(dot(iblIrradiance, vec3(.33, .47, .2))), .6);'], // white paint stays white in the shade
+    ['normal_fragment_maps', `{ vec2 g = vAir.xz; float c = 1. - gPud * .93; vec2 q = gLean * c + (texture2D(uNoise, g * .8 + uTime * vec2(.21, .13)).rg - .5) * .07 * gPud; normal = normalize((viewMatrix * vec4(normalize(vec3(q.x, 1., -q.y)), 0.)).xyz); }`],
   ['opaque_fragment', `{ vec3 v = normalize(cameraPosition - vAir); float low = 1. - clamp(v.y, 0., 1.); outgoingLight *= 1. + .3 * low * low * (1. - gPaint) * (1. - uWet); // seen from low down you see lit tips and no gaps
     if (uGloss > 0.) { vec2 wob = (texture2D(uNoise, vAir.xz * 1.7 + uTime * vec2(.11, .17)).rg - .5); vec4 q = uMirror * vec4(vAir, 1.); vec2 uv = q.xy / q.w * .5 + .5 + wob * mix(vec2(.03, .11), vec2(.006, .012), gPud); float lod = mix(3., .6, gPud), F = .04 + .96 * pow(low, 4.); vec3 r = textureLod(uReflect, uv, lod).rgb * .5 + .25 * textureLod(uReflect, uv + vec2(0., .02), lod + .8).rgb + .25 * textureLod(uReflect, uv - vec2(0., .02), lod + .8).rgb; outgoingLight = mix(outgoingLight, r, clamp(F * uGloss * mix(.42, 1.3, gPud), 0., .9)); } }
     #ifdef SNOWY
