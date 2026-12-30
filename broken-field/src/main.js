@@ -114,6 +114,8 @@ function pop(text, pts, cls = '') { view.screen(text.replace(/!$/, '').toUpperCa
 // Running list of tricks in the current combo.
 function feed(name, pts) { const e = document.createElement('div'); e.innerHTML = `<span>${name}</span><b>${pts}</b>`; const f = $('feed'); f.append(e); while (f.children.length > 5) f.firstChild.remove(); }
 const HOW = { cut: 'Juked!', hop: 'Jump cut!', fake: 'Sold the fake!', cross: 'Crossed over!', spin: 'Spun out!', stutter: 'Froze him!', swim: 'Swam past!', whirl: 'Flying spin!', jump: 'Hurdled!', slide: 'Slid under!' };
+// How loud somebody is from here, and on which side.
+function near(d) { const p = G.world.player, dx = d.x - p.x, dz = d.z - p.z, r = Math.hypot(dx, dz) || 1; return [clamp(1 - (r - 1.5) / 11, 0, 1), clamp((dx * Math.cos(p.yaw) + dz * Math.sin(p.yaw)) / r, -1, 1)]; }
 function handle(e, w) {
   const p = w.player, dirt = LOOKS[w.level.look].weather === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a];
   switch (e.type) {
@@ -122,7 +124,8 @@ function handle(e, w) {
       e.muddy ? snd.splash() : snd.step(e.hard); if (e.muddy || e.hard) view.burst(e.x, 0.05, e.z, { n: e.muddy ? 14 : 5, v: 2.6, r: e.muddy ? 0.026 : 0.014, cols: e.muddy ? [0x2e1c0e, 0x4a3019] : dirt, life: 0.45, up: 1.3 }); break;
     case 'move': snd.whoosh(e.move); feel('move'); if (e.move === 'left' || e.move === 'right' || e.move === 'spin') view.mark('skid', p.x, p.z, 0.75, Math.atan2(p.vx, -p.vz)); if (e.move !== 'jump') view.burst(p.x, 0.06, p.z, { n: 16, v: 2.4, cols: dirt, r: 0.018 }); if (e.move === 'truck') pop('Truck stick!'); if (e.move === 'slide') snd.slide(); break;
     case 'winded': snd.puff(); pop('Out of breath', 0, 'bad'); feel('winded'); break;
-    case 'commit': if (e.d.rear) feel('behind'); break;
+    case 'commit': if (e.d.rear) feel('behind'); { const [k, pan] = near(e.d); if (k > 0.3) snd.lunge(k, pan); } break; // you can hear him go for you, and from which side
+    case 'crash': { const k = clamp(e.v / 6.5, 0.25, 1), [q, pan] = e.d ? near(e.d) : [1, 0]; snd.crash(k * q * (e.d ? 0.7 : 1), pan); if (!e.d && G.mode === 'play') { feel('land', k); view.shake = Math.max(view.shake, 0.1 * k); } break; }
     case 'land': snd.step(true); view.mark('divot', p.x, p.z, 0.26, p.yaw); view.burst(p.x, 0.05, p.z, { n: 14, v: 2, cols: dirt, r: 0.018 }); break;
     // left it to the last blink: the world stops to watch, and pays up once he is past
     case 'nick': G.scale = 0.16; G.slow = 0.34; view.focus = 1; view.react('up', 1.6); snd.still(); feel('nick'); break;
@@ -130,7 +133,7 @@ function handle(e, w) {
     case 'handDown': snd.step(true); snd.fall(0.35); feel('hand'); view.burst(e.x, 0.05, e.z, { n: 18, v: 2.4, cols: dirt, r: 0.02 }); view.mark('divot', e.x, e.z, 0.3, p.yaw); break;
     case 'saved': pop('Kept his feet!', e.pts); feed('Balance', e.pts); snd.ding(w.combo); snd.cheer(); break;
     case 'spiked': snd.hit(5); feel('spike'); view.burst(p.x, 0.05, p.z, { n: 20, v: 3, cols: dirt, r: 0.02 }); snd.cheer(); break;
-    case 'evade': if (e.fine) { snd.ding(w.combo + 4); snd.roar(); pop('Cut it fine!', e.pts, 'fine'); feed('Last second', e.pts); G.scale = 0.4; G.slow = 0.3; view.focus = Math.max(view.focus, 0.7); view.burst(p.x, 1, p.z, { n: 18, v: 4.5, cols: [0x7df9ff, 0xffffff, 0xffd21f], r: 0.04, g: 2 }); feel('fine'); G.hype = 1; break; }
+    case 'evade': if (e.fine) { snd.ding(w.combo + 4); snd.phew(); pop('Cut it fine!', e.pts, 'fine'); feed('Last second', e.pts); G.scale = 0.4; G.slow = 0.3; view.focus = Math.max(view.focus, 0.7); view.burst(p.x, 1, p.z, { n: 18, v: 4.5, cols: [0x7df9ff, 0xffffff, 0xffd21f], r: 0.04, g: 2 }); feel('fine'); G.hype = 1; break; }
       snd.ding(w.combo); snd.cheer(); pop(e.rear ? 'Shaken off!' : HOW[e.style || e.how] || (e.close ? 'Too close!' : 'Beaten!'), e.pts); feed({ cut: 'Juke', hop: 'Jump cut', fake: 'Fake', cross: 'Crossover', spin: 'Spin', stutter: 'Stutter step', swim: 'Swim move', whirl: 'Flying spin', jump: 'Hurdle', slide: 'Slide' }[e.style || e.how] || 'Dodge', e.pts); if (e.close) { G.scale = 0.45; G.slow = 0.22; } G.hype = 1; break;
     case 'stiffed': snd.hit(6); snd.ding(w.combo); view.pow(e.x, e.y, e.z, 0.7); view.shake = 0.12; feel('stiff'); pop('Stiff arm!', e.pts); { const [x, y, z] = e.d.at(J.HEAD); view.blood(x, y, z, 7, 3.5); view.teeth(x, y, z, 5); } feed('Stiff arm', e.pts); G.scale = 0.35; G.slow = 0.25; G.hype = 1; break;
     case 'swept': { view.react('up', 1.2); const [x, y, z] = e.d.at(J.KNL); snd.hit(7); snd.ding(w.combo); view.pow(x, y + 0.2, z, 0.7); view.shake = 0.16; feel('swept'); pop('Swept!', e.pts); feed('Slide tackle', e.pts); view.blood(x, y, z, 12, 4); view.teeth(e.d.x, 1.4, e.d.z, 4); G.scale = 0.3; G.slow = 0.35; G.hype = 1; break; }
@@ -311,7 +314,7 @@ $('help').onclick = () => { snd.unlock(); snd.tap(); show('how'); };
 $('opts').onclick = () => { snd.unlock(); snd.tap(); settings(); show('settings'); };
 for (const b of document.querySelectorAll('.back')) b.onclick = () => { snd.tap(); G.screen === 'locker' ? leaveLocker() : show('title'); };
 function pause() { if (G.bench) return endTest(true); if (G.mode !== 'play' && G.mode !== 'replay') return; perf.stash(); if (G.clip) { const c = G.clip; G.clip = null; c.stop(); $('hud').classList.remove('rec'); $('skipNote').textContent = 'tap to skip'; } /* a recording cannot be paused */ G.from = G.mode; G.mode = 'paused'; G.still = 0; hap.stop(); input.enabled = false; input.reset(); show('paused'); snd.suspend(true); }
-function resume() { if (G.mode !== 'paused') return; G.mode = G.from; input.enabled = true; show(null); snd.suspend(false); last = performance.now(); }
+function resume() { if (G.mode !== 'paused') return; G.mode = G.from; input.enabled = true; input.recentre(); /* the phone has been put down and picked up again */ show(null); snd.suspend(false); last = performance.now(); }
 $('pauseBtn').onclick = pause; $('resume').onclick = resume; $('restart').onclick = () => { snd.suspend(false); tapGo(() => startLevel(G.li)); }; $('quit').onclick = () => { snd.suspend(false); tapGo(toTitle); };
 addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyP') G.mode === 'paused' ? resume() : pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); perf.stash(); snd.suspend(true); } else if (G.mode !== 'paused') snd.suspend(false); });
@@ -439,7 +442,8 @@ function tick(real) {
       if (R.cut) { view.fxClear(); if (!G.clip) $('angle').textContent = R.name; }
       Object.assign(meta, R.tape.read(R.t, G.snap)); cam = R.camera;
       view.mk.count = Math.min(view.mkN, R.td || R.t >= R.hit ? view.mkI : G.marked); // the hole he made is not there until he makes it
-      if (!R.thump && !R.td && R.t >= R.hit) { R.thump = true; snd.hit(8); feel('slam', 0.4); view.shake = 0.12; const s = G.snap, i = J.CHEST * 3; view.pow(s[i], s[i + 1], s[i + 2], 0.6); view.blood(s[i], s[i + 1], s[i + 2], 34, 5); view.teeth(s[i], s[i + 1] + 0.35, s[i + 2], 8); snd.squelch(); }
+      if (R.thump && !R.crash && Math.min(G.snap[J.CHEST * 3 + 1], G.snap[J.PELVIS * 3 + 1]) < 0.3) { R.crash = true; snd.crash(0.8); feel('land', 0.5); }
+      if (!R.thump && !R.td && R.t >= R.hit) { R.thump = true; snd.slam(0.7); feel('slam', 0.4); view.shake = 0.12; const s = G.snap, i = J.CHEST * 3; view.pow(s[i], s[i + 1], s[i + 2], 0.6); view.blood(s[i], s[i + 1], s[i + 2], 34, 5); view.teeth(s[i], s[i + 1] + 0.35, s[i + 2], 8); snd.squelch(); }
     }
   } else fx = 0;
   if (G.mode === 'title') cam = G.screen === 'locker' ? lockerCam : titleCam;

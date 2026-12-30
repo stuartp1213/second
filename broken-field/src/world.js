@@ -180,6 +180,11 @@ export class World {
 
   // Turn this step's joint contacts into lasting damage. One tackle, however long it lasts and however
   // often he is thrown about, hurts one part of him, and makes it one step worse.
+  // Whoever has been knocked off his feet meets the ground once, and that is a sound of its own, a moment after the hit.
+  landings() {
+    for (const a of [this.player, ...this.defenders]) { const b = a.body, c = J.CHEST * 3 + 1, h = J.PELVIS * 3 + 1; if (!b.limp) { a.fell = false; a.drop = 0; continue; } if (a.fell) continue;
+      a.drop = Math.max(a.drop || 0, -b.v[c], -b.v[h]); if (Math.min(b.x[c], b.x[h]) < 0.27 * b.scale) { a.fell = true; this.emit('crash', { d: a === this.player ? null : a, v: a.drop, x: b.x[h - 1], z: b.x[h + 1] }); } }
+  }
   wear() {
     const p = this.player, kn = p.body.knock;
     if (this.state === 'live' || (this.state === 'down' && this.stateT < 0.4)) {
@@ -253,7 +258,7 @@ export class World {
     for (const d of this.defenders) this.stepDefender(d, dt);
     this.eyes(dt);
     this.physics(dt);
-    this.wear();
+    this.wear(); this.landings();
     this.soil(dt);
     this.stepBall(dt);
     this.judge(dt);
@@ -537,7 +542,7 @@ export class World {
       d.x += (d.vx + d.px) * dt; d.z += (d.vz + d.pz) * dt;
       d.aim(Pose.dive(T.low, !T.low && !d.rear), 'dive'); d.rate = 15; d.drive(dt);
       this.tryGrab(d);
-      if (d.y <= 0 && d.diveT > (skims ? 0.45 : 0.18)) { d.goLimp(); this.emit('thud', { x: d.x, z: d.z, v: 3 }); }
+      if (d.y <= 0 && d.diveT > (skims ? 0.45 : 0.18)) { d.goLimp(); d.fell = true; this.emit('thud', { x: d.x, z: d.z, v: 3 }); }
       return;
     }
 
@@ -786,7 +791,7 @@ export class World {
     const dx = B.x[b] - A.x[a], dy = B.x[b + 1] - A.x[a + 1], dz = B.x[b + 2] - A.x[a + 2], d = Math.hypot(dx, dy, dz) || 1e-6;
     if (first) {
       g.t += dt;
-      if (g.hug ? d > 1.1 || g.t > g.hug : d > 0.65 * g.hold || g.t > 3.5) { g.broken = true; if (!p.body.limp && this.grips.length === 1) this.emit('breakFree'); return; }
+      if (g.hug ? d > 1.1 || g.t > g.hug : d > 0.65 * g.hold || g.t > 3.5) { g.broken = true; if (!p.body.limp && this.grips.every((q) => q.broken)) this.emit('breakFree'); return; }
       if (!p.body.limp && this.state === 'live') {
         p.balance -= dt * this.tug(g) * Math.min(1, DRAG / this.grips.reduce((a, q) => a + this.tug(q), 0)) * (this.t - p.fight < 0.35 ? 0.5 : 1);
         p.body.muscle = Math.min(p.body.muscle, 0.8);

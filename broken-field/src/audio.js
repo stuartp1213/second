@@ -79,8 +79,11 @@ export class Sound {
   groan() { this.all('boo', 0.6, 0.25); }
   roar() { this.all('roar', 0.8); }
   cheer() { this.all('cheer', 0.55, 0.05); }
-  // Two big men meeting: the crack of the pads, the weight behind it, and the air leaving both of them.
-  slam(k = 1) { this.play('clash', 1.05 * k, { far: 0.7 }); this.play('smack', 0.75 * k); this.play('thump', 1.05 * k, { rate: 0.9 }); this.oof(0.6 * k, 0.03); this.hurt(0.65 * k, 0.12); this.fall(0.6 * k); }
+  phew() { this.all('cheer', 0.6, 0.25); } // the breath was drawn as time stood still; now they let it go
+  // Two big men meeting: the crack of the pads, the weight a moment behind it, and the air leaving both of them. The ground comes later, when they reach it.
+  slam(k = 1) { this.play('clash', 1.05 * k, { far: 0.7 }); this.play('smack', 0.75 * k); this.play('thump', 1.1 * k, { rate: 0.9, at: 0.035 }); this.oof(0.6 * k, 0.05); this.hurt(0.65 * k, 0.13); }
+  crash(k, pan = 0) { this.play('fall', 0.85 * k, { pan }); this.play('thump', 0.5 * k, { pan, rate: 1.05 }); this.play('grit', 0.45 * k, { pan, at: 0.03 }); }
+  lunge(k, pan) { this.play('oof', 0.5 * k, { pan, rate: 0.9 + R() * 0.12 }); this.play('cloth', 0.4 * k, { pan }); }
   whistle() { this.play('whistle', 0.34, { far: 0.8, free: true }); }
   ding(k) { this.play('bell', 0.26, { rate: 2 ** (Math.min(k, 12) / 12), free: true }); }
   tap() { this.play('tap', 0.5, { free: true }); }

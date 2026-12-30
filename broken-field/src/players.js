@@ -11,7 +11,7 @@ import { makeBalls } from './balls.js';
 import { ready, fetchSuit } from './figure.js';
 import { HERO, KITS, TELLS } from './looks.js';
 
-export const MAX = 32; const NEAREST = 6, FAR = 10.5; // how many get the detailed body, and out to what distance
+export const MAX = 32; const NEAREST = 6, FAR = 7; // how many get the detailed body, and out to what distance
 const ONE = [1, 1, 1, 1], KW = 20, BW = BONES * 3;
 export const NEAR = { value: 0 }; // anyone closer to the camera than this dissolves; 0 is off
 const RIM = { value: new T.Vector3() }; export const SNOW = { value: 0 };
@@ -147,7 +147,7 @@ export class Players {
       { const a = this.crew?.[i], g = a?.grime, W = this.windy ||= new Float32Array(MAX * 3), dt = Math.max(0.004, meta.real || 0.016), v = Math.min(14, Math.hypot(o[0] - W[i * 3], o[2] - W[i * 3 + 1]) / dt); W[i * 3] = o[0]; W[i * 3 + 1] = o[2]; if (v < 13.9) W[i * 3 + 2] += (Math.min(1, v / 9.5) - W[i * 3 + 2]) * Math.min(1, dt * 5); if (g) { K[e + 12] = g[0]; K[e + 13] = g[1]; K[e + 14] = g[2]; K[e + 15] = g[3]; K[e + 16] = g[4]; K[e + 17] = g[5]; } K[e + 18] = W[i * 3 + 2]; }
       const z = (o[0] - cp.x) * fx + (o[1] - cp.y) * fy + (o[2] - cp.z) * fz; if (i && z < -1) hid.push(i); else near.push([z, i]);
     }
-    near.sort((a, b) => a[0] - b[0]); while (near.length && (near.length > NEAREST || near[near.length - 1][0] > FAR)) { const q = near.pop(); far.push(q[1]); } // sorted far to near; the runner is always close
+    near.sort((a, b) => a[0] - b[0]); while (near.length && (near.length > NEAREST || near[near.length - 1][0] > (globalThis.FARX || FAR))) { const q = near.pop(); far.push(q[1]); } // sorted far to near; the runner is always close
     for (const name in this.suits) { // he may be dressed differently from everybody else
       const S = this.suits[name], mine = (i) => (i ? name === 'football' : name === this.worn), a = near.map((q) => q[1]).filter(mine), b = far.filter(mine), c = [...b, ...a, ...hid.filter(mine)], A = S.fine.geometry, B = S.coarse.geometry; A.attributes.who.array.set(a); B.attributes.who.array.set(c); A.attributes.who.needsUpdate = B.attributes.who.needsUpdate = true; A.instanceCount = a.length; S.far = b.length; S.all = c.length; S.fine.visible = a.length > 0; S.coarse.visible = c.length > 0;
     }
