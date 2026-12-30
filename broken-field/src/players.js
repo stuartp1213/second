@@ -7,6 +7,7 @@ import { FITS, BIND, BONES, REST, PART } from './rig.js';
 import { PAINT, numerals } from './paint.js';
 import { person, stranger } from './person.js';
 import { lit, weave, sheer, canvas, AIR } from './materials.js';
+import { makeBalls } from './balls.js';
 import { ready, fetchSuit } from './figure.js';
 import { HERO, KITS, TELLS } from './looks.js';
 
@@ -37,7 +38,8 @@ const BEGIN = 'vec3 transformed = posed(position); vRest = position; vWho = who;
 const FRAG = [
   ['clipping_planes_fragment', 'if (uNear < 0. || (vWho > .5 && uNear > 0.)) { float d = 1. / gl_FragCoord.w, nr = abs(uNear); if (d < nr && fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .005837)))) > smoothstep(nr * .5, nr, d)) discard; }'],
   ['color_fragment', 'diffuseColor.rgb = dressed();'], ['roughnessmap_fragment', 'float roughnessFactor = clamp(gRough, .04, 1.);'], ['metalnessmap_fragment', 'float metalnessFactor = gMetal;'],
-  ['normal_fragment_maps', 'vec3 form_ = texture2D(uForm, vUv2).xyz * 2. - 1. + vTurn; if (vDrawn > .5) normal = normalize(vB0 * form_.x + vB1 * form_.y + vB2 * form_.z); normal = bump(normal, -vViewPosition, gBump);'],
+  // between the fingers the picture was taken edge-on and cannot be trusted; there the plain shape of the hand decides
+  ['normal_fragment_maps', 'vec3 form_ = texture2D(uForm, vUv2).xyz * 2. - 1. + vTurn; if (vDrawn > .5) { vec3 told = normalize(vB0 * form_.x + vB1 * form_.y + vB2 * form_.z); normal = int(vPart + .5) == 1 ? normalize(mix(normal, told, smoothstep(.5, .8, dot(normal, told)))) : told; } normal = bump(normal, -vViewPosition, gBump);'],
   ['lights_fragment_maps', '#include <lights_fragment_maps>\n iblIrradiance = mix(iblIrradiance, vec3(dot(iblIrradiance, vec3(.33, .47, .2))), .55);'], // white kits stay white under a blue sky
   // a cool light over one shoulder and a fainter one over the other pick him out from the background
   ['emissivemap_fragment', 'float fr = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), kick = smoothstep(.05, .95, dot(normal, vec3(.82, .5, 0.))) + .55 * smoothstep(.2, 1., dot(normal, vec3(-.9, .35, 0.))); totalEmissiveRadiance += gGlow + uRim * (.22 * (1. - gMud) + diffuseColor.rgb) * fr * fr * (.18 + 1.5 * kick) * (.4 + .6 * gOpen); vec4 lt = kit(12); totalEmissiveRadiance += lt.rgb * lt.a * (.06 + fr * fr * 1.4);'],
@@ -74,19 +76,13 @@ export class Players {
     this.suits = { football: this.make('football') }; this.worn = 'football';
     this.blobs = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), sheer({ color: 0x000000, map: canvas(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.62)'); r.addColorStop(0.5, 'rgba(255,255,255,.24)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }) }, { key: 'blob' }), MAX * 3); this.blobs.frustumCulled = false; this.blobs.renderOrder = 6; scene.add(this.blobs);
     // the football
-    const pts = Array.from({ length: 19 }, (_, i) => { const u = i / 18 * 2 - 1; return new T.Vector2(0.086 * Math.pow(1 - Math.abs(u) ** 2.1, 0.72), u * 0.15); }), box = (x, y, z, px, py, pz) => new T.BoxGeometry(x, y, z).translate(px, py, pz), ringAt = (y, a, b) => new T.CylinderGeometry(a, b, 0.017, 20, 1, true).translate(0, y, 0);
-    const bg = mergeGeometries([tint(new T.LatheGeometry(pts, 20), 0x7a3415), tint(box(0.008, 0.09, 0.008, 0, 0, 0.0865), 0xffffff), ...[-3, -2, -1, 0, 1, 2, 3].map((k) => tint(box(0.03, 0.006, 0.009, 0, k * 0.012, 0.0862), 0xffffff)), tint(ringAt(0.085, 0.0655, 0.0725), 0xffffff), tint(ringAt(-0.085, 0.0725, 0.0655), 0xffffff)]);
-    this.ball = new T.Mesh(bg, lit({ vertexColors: true, roughness: 0.5 }, { key: 'ball', end: 'moving' })); this.ball.castShadow = true; scene.add(this.ball);
+    this.balls = makeBalls(); this.ball = new T.Mesh(this.balls[''].geometry, this.balls[''].material); this.ball.castShadow = true; scene.add(this.ball);
     const vm = lit({ vertexColors: true, roughness: 0.18 }, { key: 'ball', end: 'moving' }), sn = snapped(), lp = lump(); this.wounds = WOUNDS.map((w) => { const m = new T.Mesh(w.bruise ? lp : sn, vm); m.castShadow = true; m.visible = false; m.matrixAutoUpdate = false; m.frustumCulled = false; scene.add(m); return { ...w, m }; });
-    // what he carries when he is not dressed for football
-    const ends = (u) => (Math.abs(u) > 0.72 ? 0x18a4d8 : Math.abs(u) > 0.6 ? 0x14264e : 0xf4f4f0), egg = new T.LatheGeometry(Array.from({ length: 25 }, (_, i) => { const u = i / 24 * 2 - 1; return new T.Vector2(0.098 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.2)), u * 0.148); }), 24).toNonIndexed(), paint = (g, pick) => { const p = g.attributes.position, a = new Float32Array(p.count * 3), c = new T.Color(); for (let i = 0; i < p.count; i += 3) { c.setHex(pick((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, Math.min(p.getY(i), p.getY(i + 1), p.getY(i + 2)), Math.max(p.getY(i), p.getY(i + 1), p.getY(i + 2)))); for (let k = 0; k < 9; k += 3) a.set([c.r, c.g, c.b], i * 3 + k); } g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
-    const q = (1 + Math.sqrt(5)) / 2, fives = [[0, 1, q], [0, -1, q], [0, 1, -q], [0, -1, -q], [1, q, 0], [-1, q, 0], [1, -q, 0], [-1, -q, 0], [q, 0, 1], [-q, 0, 1], [q, 0, -1], [-q, 0, -1]].map((v) => new T.Vector3(...v).normalize()), V_ = new T.Vector3();
-    this.balls = { rugby: paint(egg, (x, y, z, a, b) => ends((a + b) / 2 / 0.148)), soccer: paint(new T.IcosahedronGeometry(0.104, 7), (x, y, z) => { V_.set(x, y, z).normalize(); return Math.max(...fives.map((v) => v.dot(V_))) > 0.945 ? 0x16161c : 0xf6f6f4; }) }; this.balls[''] = bg;
     this.C = new T.Color(); this.glow = new Float32Array(MAX * 4);
   }
   // The body for a costume is fetched the first time somebody puts it on; until it is here he wears his pads.
   wear(fit) {
-    this.fit = fit; this.ball.geometry = this.balls[fit || '']; const name = fit || 'football'; if (this.suits[name]) { this.worn = name; return; }
+    this.fit = fit; Object.assign(this.ball, this.balls[fit || '']); const name = fit || 'football'; if (this.suits[name]) { this.worn = name; return; }
     if (ready[name]) { this.suits[name] = this.make(name); this.worn = name; return; } this.worn = 'football'; fetchSuit(name).then(() => { if (this.fit === fit) this.repaint?.(); }).catch(() => {});
   }
   rim(v) { RIM.value.fromArray(v); }
