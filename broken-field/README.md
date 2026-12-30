@@ -98,7 +98,7 @@ versions can be compared. Nothing leaves the phone unless you share the file.
   running straight.
 - `npm run balance` – a bot plays every drive and prints win rates and scores (`npm run balance 20 41 50` for levels 41 to 50 only).
 - `node tools/injuries.mjs` – how often hits cause injuries.
-- `node tools/crowd.mjs` – sings the crowd again and rewrites `src/crowd-data.js` (needs ffmpeg).
+- `python tools/sounds.py RAWDIR` – cuts the sounds in `snd/` again from the original recordings listed in `snd/SOURCES.md`, and rewrites `src/sounds.js` (needs numpy and ffmpeg). `tools/sounds.txt` says which seconds of which recording become which sound.
 - `node tools/listen.cjs out.wav` – records the game's sound for a short made-up match, to listen to or measure.
 - `node tools/film.cjs 5 15` – films the bot playing level 5 for 15 seconds (`TALL=1` for upright, `DPR=2` for sharper).
 - `node tools/gait.cjs` and `node tools/moves.cjs` – contact sheets of the run and every move,
