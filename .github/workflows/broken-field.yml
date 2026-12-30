@@ -1,0 +1,32 @@
+name: Broken Field
+on:
+  push:
+    paths: ['broken-field/**', '.github/workflows/broken-field.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: broken-field
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew assembleRelease lintRelease
+        working-directory: broken-field/android
+        env: { VERSION_CODE: "${{ github.run_number }}" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: broken-field-apk
+          path: broken-field/android/app/build/outputs/apk/release/app-release.apk

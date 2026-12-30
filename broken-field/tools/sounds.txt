@@ -1,0 +1,52 @@
+# Which recording, from where to where (seconds). Read by tools/sounds.py.
+P = 'Football_grunts_and_hits'; D = 'Body_falls_on_dirt'
+SHEETS = {
+  'play': ('128k', {
+    'clash': [take(P, *t, lo=90, out=.2, to=-10) for t in ((17.6, 18.15), (18.4, 18.95), (23.65, 24.2), (25.85, 26.3), (29.65, 30.1), (36.1, 36.5), (41.0, 41.4), (42.75, 43.1))],
+    'thump': [take(D, *t, lo=45, to=-11) for t in ((1.6, 2.3), (3.05, 3.8), (3.86, 4.5), (8.02, 8.72), (10.24, 10.95))],
+    'smack': [take('R15-20', *t, lo=80, to=-11) for t in ((3.05, 3.6), (4.9, 5.4), (5.72, 6.2), (8.7, 9.2), (12.46, 13), (13.3, 13.8))],
+    'fall': [take('R28-56', *t, lo=50, to=-12) for t in ((7.68, 8.6), (9.25, 10.2), (10.57, 11.6))] + [take('Tent_or_Tarp', 4.5, 5.45, lo=50, to=-12)],
+    'bone': [take('R27-09', 2.04, 2.45, lo=200, to=-11), take('R27-09', 4.9, 5.3, lo=200, to=-11), take('R04-32', 2.0, 2.75, lo=200, to=-11), take('R04-32', 3.78, 4.3, lo=200, to=-11), take('R27-08', 9.68, 10.1, lo=200, to=-11)],
+    'crunch': [take('R04-38', 8.82, 9.3, lo=200, to=-13), take('R04-38', 7.36, 7.75, lo=200, to=-13), take('R27-08', 12.85, 13.4, lo=200, to=-13)],
+    'mud': [take('R25-21', *t, lo=120, to=-15) for t in ((21.5, 21.85), (17.1, 17.45), (22.95, 23.3), (28.95, 29.2), (30.12, 30.4))],
+    'step': steps('R11-11', 4.6, 10.2, 8, lo=60),
+    'grit': steps('R10-48', 1, 7.2, 8, lo=250, to=-16),
+    'swish': [take('Processed_swishes', *t, lo=150, snap=False, out=.2, to=-15) for t in ((8.72, 9.24), (11.9, 12.44), (13.92, 14.4), (17.02, 17.6))],
+    'cloth': [take('R18-13', *t, lo=200, to=-17) for t in ((3.85, 4.35), (15.28, 15.9), (14.6, 15.2), (5.55, 5.85))],
+    'slide': [take('R09-55', 7.4, 8.5, lo=150, snap=False, out=.4, to=-15), take('R23-18', 13.1, 14, lo=150, snap=False, out=.4, to=-15)],
+    'cone': [take('R16-39', *t, lo=150, to=-14) for t in ((4.87, 5.18), (7.4, 7.6), (8.13, 8.42))],
+    'rail': [take('R27-05', *t, lo=90, to=-13) for t in ((2.36, 2.7), (4.53, 4.9), (14.0, 14.3))],
+    'bag': steps('Hitting_punching_bag', 20, 38, 4, lo=60, dur=.42, gap=.5, to=-12),
+    'wood': [take('Wooden_barrel', *t, lo=70, to=-13) for t in ((1.33, 1.75), (18.54, 19), (30.94, 31.4))],
+    'heart': [take('Human_heartbeat', .79, 1.4, lo=30, to=-11)],
+    'bell': [take('R04-62', 4.64, 6.3, lo=300, out=.8, to=-17)],
+    'tap': [take('R15-80', 2.48, 2.72, lo=150, to=-18)],
+    'whistle': [take(P, 107.05, 108.15, lo=1200, snap=False, out=.05, to=-15)],
+    'thunder': [take('R22-13', .05, 7, lo=30, out=3, to=-13), take('R30-28', .1, 9.5, lo=30, out=3, to=-13), take('Thunder_claps_with_long', .1, 8, lo=30, out=3, to=-13)],
+  }),
+  'voice': ('112k', {
+    'effort': [take('R19-16', *t, to=-13) for t in ((.3, .75), (4.42, 4.95), (7.1, 7.45), (9.08, 9.45))] + [take('R26-08', *t, to=-13) for t in ((12.94, 13.5), (18.2, 18.75))] + [take('R21-12', 7.38, 7.65, to=-13)],
+    'hurt': [take('R21-08', 2.85, 3.95, to=-13), take('R21-08', 9.5, 10.5, to=-13)] + [take('R26-08', *t, to=-13) for t in ((26.4, 27.3), (28.68, 29.85), (45.2, 46.15), (49.48, 50.7), (61.25, 62.05))],
+    'oof': [take('R19-16', 1.95, 2.65, to=-12), take('R21-12', 15.1, 15.45, to=-12), take('R15-27', 2.6, 2.95, to=-12), take('R15-27', 5.48, 5.75, to=-12), take('R15-27', 7.17, 7.55, to=-12), take('R26-08', 47.82, 48.5, to=-12)],
+    'effortw': [take('R21-15', *t, to=-13) for t in ((16.8, 17.3), (19.1, 19.8), (17.88, 18.4))],
+    'hurtw': [take('R21-15', *t, to=-13) for t in ((9.45, 10.1), (20.28, 21.3), (21.9, 22.4), (8.04, 8.8))],
+    'pant': [take('R15-47', 1.6, 2.6, lo=200, to=-17), take('R15-47', 3.6, 4.6, lo=200, to=-17), take('R15-52', 2.78, 3.6, lo=200, to=-17), take('R15-52', 6.1, 7, lo=200, to=-17), take('R15-52', 9.6, 10.7, lo=200, to=-17)],
+    'pantw': [take('R15-54', 6.4, 7.8, lo=200, to=-17), take('R15-55', 4.9, 6.35, lo=200, to=-17), take('R15-55', 9.3, 10.9, lo=200, to=-17)],
+    'call': [take(P, 70.36, 71.0, lo=150, to=-14)],
+    'yell': [take(P, 71.02, 71.6, lo=120, to=-13), take(P, 32.68, 33.55, lo=120, to=-13), take(P, 15.4, 16.2, lo=120, to=-13)],
+  }),
+  'stand': ('112k', {
+    'roar': [take('cheers_huge', 4.7, 18.4, snap=False, out=5, to=-12)],
+    'horn': [take('CRWDSprt_Football_crowd', 81.4, 88.45, snap=False, out=1, to=-13)],
+    'ooh': [take('Crowd_reactions_oohs', *t, snap=False, out=.8, to=-13) for t in ((5.55, 8.3), (60.75, 63.3), (45.0, 47), (51.15, 53.6))],
+    'gasp': [take('Horrified', 1.9, 4.6, snap=False, out=.8, to=-13)],
+    'boo': [take('Unhappy_baseball', .3, 4.2, snap=False, out=1.5, to=-14), take('Unhappy_baseball', 5, 9, snap=False, out=1.5, to=-14), take('R08-34', 5, 9.5, snap=False, out=1.5, to=-14)],
+    'cheer': [take('CRWDSprt_Football_crowd', 22.1, 26.4, snap=False, out=2, to=-13), take('R07-09', 17.3, 20.3, snap=False, out=1.5, to=-13), take('R07-09', 28.3, 31, snap=False, out=1.5, to=-13), take('Crowd_reactions_oohs', 13.55, 15.9, snap=False, out=1, to=-13)],
+  }),
+}
+BEDS = {
+  'murmur': ('64k', loop('CRWDSprt_Football_crowd', 28.5, 64, lo=90)),
+  'crowd': ('64k', loop('cheers_huge', 73, 108, lo=90)),
+  'rain': ('64k', loop('R23-32', 1.5, 20, lo=150)),
+  'wind': ('48k', loop('R22-15', 5, 36, lo=40)),
+}

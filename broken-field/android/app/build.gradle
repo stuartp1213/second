@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+// The game itself lives one level up; copy it into the app's assets at build time.
+def webOut = layout.buildDirectory.dir('generated/web')
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from(rootProject.file('..')) { include 'index.html', 'style.css', 'src/**', 'art/**', 'snd/*.mp3', 'vendor/**', 'fonts/**' }
+    into webOut.map { it.dir('www') }
+}
+
+android {
+    namespace 'com.brokenfield.game'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.brokenfield.game'
+        minSdk 26
+        targetSdk 36
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName '0.8.0'
+    }
+    signingConfigs {
+        // Test key only, checked in so every build installs over the last one.
+        // Set BF_KEYSTORE, BF_KEYSTORE_PASSWORD, BF_KEY_ALIAS and BF_KEY_PASSWORD for a store build.
+        release {
+            def ks = System.getenv('BF_KEYSTORE')
+            storeFile ks ? file(ks) : rootProject.file('sideload.keystore')
+            storePassword System.getenv('BF_KEYSTORE_PASSWORD') ?: 'sideload'
+            keyAlias System.getenv('BF_KEY_ALIAS') ?: 'sideload'
+            keyPassword System.getenv('BF_KEY_PASSWORD') ?: 'sideload'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.release }
+        release { signingConfig signingConfigs.release; minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDir webOut
+}
+tasks.named('preBuild') { dependsOn copyWeb }

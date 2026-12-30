@@ -1,0 +1,32 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { World } from '../src/world.js'; import { J } from '../src/body.js'; import { Haptics, FEELS, plain } from '../src/haptics.js'; import { Perf, Tally, VERSION, COLS } from '../src/perf.js';
+
+// ---- vibration
+const motor = () => { const log = []; return { log, h: new Haptics({ buzz: (f) => log.push(f) }) }; };
+test('a big hit is never cut short by the scrapes that follow it', () => { const { log, h } = motor(); assert.ok(h.feel('slam', 1, 0)); for (let t = 5; t < 90; t += 8) assert.ok(!h.feel('hit', 0.1, t), `cut at ${t}`); assert.ok(h.feel('snap', 1, 100), 'something as strong gets through'); assert.ok(h.feel('hit', 0.1, 900), 'and so does anything once it is over'); assert.equal(log.length, 3); });
+test('harder hits feel harder, and off means off', () => { const s = (k) => FEELS.hit(k).reduce((a, [ms, v]) => a + ms * v, 0); assert.ok(s(1) > 2.5 * s(0.1)); const { log, h } = motor(); h.on = false; h.feel('slam', 1, 0); assert.equal(log.length, 0); });
+test('every feel is something a phone can play', () => { for (const k in FEELS) for (const v of [0, 0.5, 1]) { const f = FEELS[k](v), p = plain(f); assert.ok(f.every(([ms, s]) => ms > 0 && ms < 400 && s >= 0 && s <= 1), k); assert.ok(p.length % 2 === 1 && p.every((ms) => Number.isInteger(ms) && ms >= 0) && p[0] >= 10, `${k} ${p}`); } });
+
+// ---- breaking free
+const held = (kind = 'backer', hands = 1, o = {}) => { const w = new World({ items: [{ k: kind, x: 0.6, y: 12 }], ...o }), p = w.player, d = w.defenders[0]; w.step({ go: true, steer: 0 }); for (let i = 0; i < 60; i++) { d.z = p.z - 9; w.step({ steer: 0 }); } d.st = 'wrap'; d.judged = true; w.events.length = 0; const put = () => { d.x = p.x + 0.75; d.z = p.z - 0.1; }; put(); w.contactOff = true; for (let i = 0; i < hands; i++) w.grips.push({ d, h: J.HAL + i, j: J.CHEST, len: 9, t: 0, hold: d.T.wrap ? 1.5 : 1, hug: 9 }); return { w, p, d }; };
+const shoves = (h, gap = 0.18) => { let n = 0, next = h.w.t; const t0 = h.w.t; while (h.w.grips.length && h.w.t - t0 < 3 && n < 12) { if (h.w.t >= next) { h.w.shove(); n++; next = h.w.t + gap; } h.w.t += 1 / 120; if (h.d.loose) h.d.loose = Math.max(0, h.d.loose - 0.4 / 120); } return n; };
+test('a few quick shoves throw a man off, and a giant takes more', () => { const a = shoves(held('backer')), b = shoves(held('big', 2)); assert.ok(a === 3 || a === 4, `backer took ${a}`); assert.ok(b > a && b <= 6, `giant took ${b}`); });
+test('shoving somebody off puts him down, pays, and leaves you on your feet', () => { const h = held('backer'); shoves(h); assert.ok(h.d.body.limp && h.d.stiffed); assert.ok(!h.p.body.limp); assert.ok(h.w.events.some((e) => e.type === 'shovedOff' && e.pts > 0 && e.free)); assert.equal(h.p.move, null); });
+test('dawdling lets him get his grip back', () => { const h = held('backer'); h.w.shove(); const l = h.d.loose; for (let i = 0; i < 60; i++) { h.w.t += 1 / 120; h.d.loose = Math.max(0, h.d.loose - 0.4 / 120); } assert.ok(h.d.loose < l); });
+test('the button shoves while held, and stray taps afterwards do not throw a stiff arm', () => { const h = held('backer'); for (let k = 0; k < 8 && h.w.grips.length; k++) { h.w.step({ steer: 0, act: 'stiff' }); for (let i = 0; i < 14; i++) h.w.step({ steer: 0 }); } assert.equal(h.w.grips.length, 0); assert.ok(h.w.events.some((e) => e.type === 'shove')); const s = h.p.stamina; h.w.step({ steer: 0, act: 'stiff' }); h.w.step({ steer: 0 }); assert.notEqual(h.p.move, 'stiff'); assert.ok(h.p.stamina >= s - 0.01); });
+test('with both arms broken he can still get free, but it takes longer', () => { const h = held('backer'); h.w.injuries.armL = h.w.injuries.armR = 1.2; const n = shoves(h, 0.13); assert.equal(h.w.grips.length, 0); assert.ok(n >= 6 && n <= 9, `took ${n}`); });
+test('one broken arm: the other does the work, and a sore one is weaker', () => { const a = held('backer'); a.w.injuries[a.p.hand > 0 ? 'armL' : 'armR'] = 1.2; a.w.shove(); assert.ok(a.d.loose > 0.3); const b = held('backer'); b.w.injuries.armL = b.w.injuries.armR = 0.7; b.w.shove(); assert.ok(b.d.loose < 0.36); });
+
+// ---- the performance report
+test('the tally agrees with sorting them', () => { const t = new Tally(), a = Array.from({ length: 5000 }, () => 10 + Math.random() * 30); a.forEach((v) => t.add(v)); a.sort((x, y) => x - y); for (const q of [0.5, 0.95, 0.99]) assert.ok(Math.abs(t.at(q) - a[Math.ceil(5000 * q) - 1]) <= 0.26); assert.ok(Math.abs(t.mean - a.reduce((x, y) => x + y) / 5000) < 1e-9); });
+test('a report can be written, read back, and names nobody', () => {
+  const box = {}, store = { getItem: (k) => box[k] ?? null, setItem: (k, v) => (box[k] = v) }, phone = { vitals: () => JSON.stringify({ bat: 30, room: 0.5, status: 0, mv: 4000, ma: 500, mhz: [1000, 2000] }), about: () => JSON.stringify({ model: 'X' }) }, p = new Perf({ phone, store }); assert.ok(p.empty); p.scene('L1 high'); const info = { mode: 'play', calls: 50, tris: 5e5, scale: 1, men: 2 };
+  for (let i = 0; i < 200; i++) p.frame(i % 50 ? 16.7 : 60, 4, 0.3, info); p.second(1000, info); p.mark('tackled'); p.frame(80, 5, 0.3, info); assert.ok(!p.empty); const t = p.text(), r = JSON.parse(t.split('\nDATA\n')[1]); assert.equal(r.cols.length, r.rows[0].length); assert.deepEqual(r.cols, COLS); assert.equal(r.table[0].scene, 'L1 high'); assert.ok(r.table[0].long >= 4); assert.match(r.worst[0].after, /tackled/); assert.match(t, /54>54|50>50%/);
+  p.stash(); assert.ok(JSON.parse(box['gridblocked-perf']).rows.length); assert.match(new Perf({ phone, store }).before, /L1 high/);
+});
+test('the speed test works out what each thing costs', () => {
+  const p = new Perf({ store: null, phone: null }), info = { mode: 'play', calls: 1, tris: 1, scale: 2, men: 1 };
+  for (const [n, ms] of [['nothing', 26], ['reflections', 22], ['nothing, again', 28]]) { p.scene('Cost 1: ' + n); for (let i = 0; i < 60; i++) p.frame(ms, 4, 0.3, info); }
+  assert.deepEqual(p.costs(1), [{ without: 'nothing', ms: 13, saves: null }, { without: 'reflections', ms: 11, saves: 2.5 }, { without: 'nothing, again', ms: 14, saves: null }]); p.cost = p.costs(1); assert.match(p.text(), /without reflections +11 +saves 2\.5/);
+});
+test('the version is the same everywhere', () => { const at = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.equal(JSON.parse(at('package.json')).version, VERSION); assert.ok(at('android/app/build.gradle').includes(`versionName '${VERSION}'`)); });
