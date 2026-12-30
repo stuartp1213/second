@@ -3,7 +3,7 @@ plugins { id 'com.android.application' }
 // The game itself lives one level up; copy it into the app's assets at build time.
 def webOut = layout.buildDirectory.dir('generated/web')
 def copyWeb = tasks.register('copyWeb', Sync) {
-    from(rootProject.file('..')) { include 'index.html', 'style.css', 'src/**', 'vendor/**', 'fonts/**' }
+    from(rootProject.file('..')) { include 'index.html', 'style.css', 'src/**', 'art/**', 'vendor/**', 'fonts/**' }
     into webOut.map { it.dir('www') }
 }
 

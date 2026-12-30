@@ -18,12 +18,12 @@ function plant(f) {
 const AIR = [[0.32, -0.46, 1.2], [0.44, 0.06, 2.2], [0.56, 0.86, 2.2], [0.68, 1.46, 1.62], [0.8, 1.36, 0.82], [0.91, 0.94, 0.36]];
 const KEYS = [...[0, 0.05, 0.1, 0.15, 0.2, PLANT].map((f) => [f, ...plant(f)]), ...AIR];
 
-const N = 96, TABLE = [1, 2].map((c) => Float64Array.from({ length: N }, (_, i) => {
+const N = 96, bake = (KEYS) => [1, 2].map((c) => Float64Array.from({ length: N }, (_, i) => {
   const f = i / N, n = KEYS.length, at = (k) => { const w = Math.floor(k / n), q = KEYS[k - w * n]; return [q[0] + w, q[c]]; };
   let k = n - 1; while (k > 0 && KEYS[k][0] > f) k--;
   const [a, b, d, e] = [at(k - 1), at(k), at(k + 1), at(k + 2)], h = d[0] - b[0], u = (f - b[0]) / h, m1 = (d[1] - a[1]) / (d[0] - a[0]) * h, m2 = (e[1] - b[1]) / (e[0] - b[0]) * h;
   return b[1] * (2 * u ** 3 - 3 * u * u + 1) + m1 * (u ** 3 - 2 * u * u + u) + d[1] * (3 * u * u - 2 * u ** 3) + m2 * (u ** 3 - u * u);
-}));
+})), TABLE = bake(KEYS);
 const MEAN = TABLE.map((t) => t.reduce((a, b) => a + b) / N);
 const look = (t, f) => { const x = (f - Math.floor(f)) * N, i = x | 0; return t[i] + (t[(i + 1) % N] - t[i]) * (x - i); };
 
@@ -44,3 +44,10 @@ export function legs(ph, s) {
 export const cadence = (v, scale = 1) => 1.5 * max(0, 1 - v / 3) + 2 * PI * v / (STRIDE * open(max(0.1, min(1, v / 9))) * scale);
 // True on the step where either foot lands.
 export const landed = (a, b) => sin(a + PLANT * PI) * sin(b + PLANT * PI) < 0;
+
+// Walking: heel down on a nearly straight leg, over the top of it, and the next one swings through from the hip.
+const WALK = bake([[0, 0.42, 0.06], [0.1, 0.37, 0.27], [0.25, 0.12, 0.16], [0.44, -0.2, 0.08], [0.56, -0.3, 0.36], [0.64, -0.16, 0.82], [0.74, 0.18, 1.08], [0.86, 0.46, 0.7], [0.95, 0.5, 0.18]]);
+const span = (v) => min(1.1, max(0.3, Math.sqrt(max(0, v) / 1.35)));
+// Radians of phase per second at walking speed v, and the legs at that point of it: [thighL, thighR, kneeL, kneeR].
+export const amble = (v) => 2 * PI * v / (1.27 * span(v));
+export function walk(ph, v) { const k = span(v), f = (ph - PI) / (2 * PI) + 0.27, o = [0, 0, 0, 0]; for (let i = 0; i < 2; i++) { o[i] = look(WALK[0], f + i / 2) * k; o[2 + i] = 0.06 * (1 - k) + look(WALK[1], f + i / 2) * k; } return o; }

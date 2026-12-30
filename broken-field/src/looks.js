@@ -41,5 +41,3 @@ export const KITS = {
 };
 // Helmet colour tells you what a defender will do.
 export const TELLS = { diver: 0x1fe4ff, missile: 0xff1c40, big: 0x20242f };
-export const SKINS = [0x8a563a, 0xe8b894, 0x4f3020, 0xbe8058, 0xd89c70, 0x68432c];
-export const HAIR = [0x120c0a, 0x4a2f1a, 0x0c0908, 0x1c1210, 0x6a4a28, 0x100b0a];

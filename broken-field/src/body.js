@@ -22,8 +22,10 @@ const G = 9.81;
 export const P = {
   LEAN: 0, ROLL: 1, TWIST: 2, THL: 3, THR: 4, KNL: 5, KNR: 6, SPL: 7, SPR: 8,
   ARL: 9, ARR: 10, ABL: 11, ABR: 12, ELL: 13, ELR: 14, LOOK: 15, LIFT: 16, // lift: metres of air under the lower foot
+  HIPT: 17, HIPR: 18, SWAY: 19, // hips: turned about the upright, right side up, whole body over to the right (metres)
+  INL: 20, INR: 21, // forearm turned in across him
 };
-export const NP = 17;
+export const NP = 22;
 
 const len2 = (a, b) => Math.hypot(a, b);
 const RIGID = [
@@ -41,8 +43,33 @@ const MIN = [
 ];
 const MAX = [[3, 9, 0.62], [4, 10, 0.62], [1, 9, 0.56], [1, 10, 0.56]];
 
+// How high his hips are in a pose, with whatever is lowest on the turf. The arms are left out of it.
+export function seat(q) {
+  const cl = Math.cos(q[0]), cr = Math.cos(q[1]), hh = q[18] || 0; let low = -0.15; low = Math.min(low, cr * cl * SPINE - 0.19);
+  for (let k = 0; k < 2; k++) { const y = (k ? 1 : -1) * HIPW * Math.sin(hh) - 0.04 * Math.cos(hh), sp = q[7 + k], ky = y - THIGH * Math.cos(q[3 + k]) * Math.cos(sp), so = sp < 0 ? sp : Math.max(sp * 0.25, sp - 0.15); low = Math.min(low, ky - ANKLE, ky - SHIN * Math.cos(q[3 + k] - q[5 + k]) * Math.cos(so) - ANKLE); }
+  return -low + (q[16] || 0);
+}
+// Put a hand somewhere: k 0 left, 1 right; the place is measured from his hips, right, up and forward, in his own size.
+// `el` is which way the elbow points. Changes the arm in the pose and gives the pose back.
+export function hand(q, k, [px, py, pz], el = [k ? 1 : -1, -0.3, -0.6]) {
+  const m = k ? 1 : -1, sl = Math.sin(q[0]), cl = Math.cos(q[0]), sr = Math.sin(q[1]), cr = Math.cos(q[1]), ux = sr, uy = cr * cl, uz = cr * sl;
+  let rx = Math.cos(q[2]), ry = 0, rz = Math.sin(q[2]); const d = rx * ux + rz * uz; rx -= d * ux; ry -= d * uy; rz -= d * uz; const rl = Math.hypot(rx, ry, rz) || 1, w = m * SHW / rl;
+  const sx = ux * SPINE + rx * w, sy = uy * SPINE + ry * w, sz = uz * SPINE + rz * w;
+  let x = px - (q[19] || 0) - sx, y = py - sy, z = pz - sz; const far = Math.hypot(x, y, z) || 1e-6, r = Math.max(0.12, Math.min(UARM + FARM - 0.004, far)); x /= far; y /= far; z /= far;
+  const c = (UARM * UARM + r * r - FARM * FARM) / (2 * UARM * r), s = Math.sqrt(Math.max(0, 1 - c * c)); let [ex, ey, ez] = el; const e = ex * x + ey * y + ez * z; ex -= e * x; ey -= e * y; ez -= e * z; const n = Math.hypot(ex, ey, ez) || 1;
+  const ax = x * c + ex / n * s, ay = y * c + ey / n * s, az = z * c + ez / n * s, fx = (x * r - ax * UARM) / FARM, fy = (y * r - ay * UARM) / FARM, fz = (z * r - az * UARM) / FARM, one = (v) => Math.max(-1, Math.min(1, v));
+  const ab = Math.asin(one(m * ax)), a = Math.atan2(az, -ay); let b = Math.atan2(fz, -fy) - a; if (b < -Math.PI) b += 2 * Math.PI; if (b > Math.PI) b -= 2 * Math.PI;
+  q[9 + k] = a; q[11 + k] = ab; q[13 + k] = b; q[20 + k] = ab * 0.35 - Math.asin(one(m * fx)); return q;
+}
+
+// Where a pose has one arm, from the hips: shoulder, elbow, hand.
+export function arm(q, k) {
+  const m = k ? 1 : -1, b = new Body(); b.pose(q, 0, 0, 0, 0); const L = b._l, at = (i) => [L[i * 3], L[i * 3 + 1], L[i * 3 + 2]], w = q[19] || 0, r = [at(3 + k), at(5 + k), at(7 + k)]; for (const v of r) v[0] += w; return r;
+}
+
 export class Body {
   constructor(scale = 1, massMul = 1) {
+    this.arms = new Float64Array(12); this.armFrom = new Float64Array(12); this.armK = 0; // which way upper arms and forearms point; where they are coming from, and how much of that is left
     this.scale = scale;
     this.x = new Float64Array(N * 3);
     this.v = new Float64Array(N * 3);
@@ -74,6 +101,7 @@ export class Body {
     const d = rx * ux + ry * uy + rz * uz;
     rx -= d * ux; ry -= d * uy; rz -= d * uz;
     const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+    const w = q[19] || 0, ht = q[17] || 0, hh = q[18] || 0, ch = Math.cos(hh), sh_ = Math.sin(hh), ct = Math.cos(ht), st = Math.sin(ht);
     set(2, 0, 0, 0);
     set(1, ux * SPINE, uy * SPINE, uz * SPINE);
     const hl = q[0] * (1 - q[15]), hr = q[1] * 0.4;
@@ -82,21 +110,25 @@ export class Body {
       const m = k ? 1 : -1;
       const sx = L[3] + m * SHW * rx, sy = L[4] + m * SHW * ry, sz = L[5] + m * SHW * rz;
       set(3 + k, sx, sy, sz);
-      const a = q[9 + k], ab = q[11 + k], e = a + q[13 + k], ab2 = ab * 0.35;
-      const ex = sx + UARM * m * Math.sin(ab), ey = sy - UARM * Math.cos(a) * Math.cos(ab), ez = sz + UARM * Math.sin(a) * Math.cos(ab);
-      set(5 + k, ex, ey, ez);
-      set(7 + k, ex + FARM * m * Math.sin(ab2), ey - FARM * Math.cos(e) * Math.cos(ab2), ez + FARM * Math.sin(e) * Math.cos(ab2));
-      const hx = m * HIPW, hy = -0.04, t = q[3 + k], sp = q[7 + k], sh = t - q[5 + k];
-      set(9 + k, hx, hy, 0);
-      const kx = hx + THIGH * m * Math.sin(sp), ky = hy - THIGH * Math.cos(t) * Math.cos(sp), kz = THIGH * Math.sin(t) * Math.cos(sp);
+      const a = q[9 + k], ab = q[11 + k], e = a + q[13 + k], ab2 = ab * 0.35 - (q[20 + k] || 0);
+      const A = this.arms, B = this.armFrom, K = this.armK, u = k * 3, f = 6 + u;
+      A[u] = m * Math.sin(ab); A[u + 1] = -Math.cos(a) * Math.cos(ab); A[u + 2] = Math.sin(a) * Math.cos(ab); A[f] = m * Math.sin(ab2); A[f + 1] = -Math.cos(e) * Math.cos(ab2); A[f + 2] = Math.sin(e) * Math.cos(ab2);
+      if (K > 1e-3) for (const i of [u, f]) { let n = 0; for (let j = i; j < i + 3; j++) { A[j] += (B[j] - A[j]) * K; n += A[j] * A[j]; } n = Math.sqrt(n) || 1; for (let j = i; j < i + 3; j++) A[j] /= n; } // arms swing from one pose to the next the short way round, whatever the angles say
+      const ex = sx + UARM * A[u], ey = sy + UARM * A[u + 1], ez = sz + UARM * A[u + 2];
+      set(5 + k, ex, ey, ez); set(7 + k, ex + FARM * A[f], ey + FARM * A[f + 1], ez + FARM * A[f + 2]);
+      const hx = m * HIPW * ct * ch + 0.04 * sh_ * ct, hy = m * HIPW * sh_ - 0.04 * ch, hz = m * HIPW * st * ch + 0.04 * sh_ * st, t = q[3 + k], sp = q[7 + k], sh = t - q[5 + k];
+      set(9 + k, hx, hy, hz);
+      const kx = hx + THIGH * m * Math.sin(sp), ky = hy - THIGH * Math.cos(t) * Math.cos(sp), kz = hz + THIGH * Math.sin(t) * Math.cos(sp);
       set(11 + k, kx, ky, kz);
-      set(13 + k, kx + SHIN * m * Math.sin(sp), ky - SHIN * Math.cos(sh) * Math.cos(sp), kz + SHIN * Math.sin(sh) * Math.cos(sp));
+      const so = sp < 0 ? sp : Math.max(sp * 0.25, sp - 0.15); // the shins hang straighter than the thighs, or he looks knock-kneed
+      set(13 + k, kx + SHIN * m * Math.sin(so), ky - SHIN * Math.cos(sh) * Math.cos(so), kz + SHIN * Math.sin(sh) * Math.cos(so));
     }
-    const low = Math.min(L[40], L[43], L[34], L[37]);
-    const base = this.hang != null ? this.hang * s + py : (ANKLE - low + q[16]) * s + py; // hang: held in the air by the hips
+    let low = Math.min(L[40], L[43], L[34], L[37]) - ANKLE; // whatever is lowest rests on the turf: his feet, or whatever he is lying on
+    if (low > -0.6) low = Math.min(low, L[7] - 0.15, L[4] - 0.19, L[1] - 0.15, L[10] - 0.13, L[13] - 0.13);
+    const base = this.hang != null ? this.hang * s + py : (q[16] - low) * s + py; // hang: held in the air by the hips
     const c = Math.cos(yaw), sn = Math.sin(yaw), T = this.target;
     for (let i = 0; i < N; i++) {
-      const lx = L[i * 3] * s, lz = L[i * 3 + 2] * s;
+      const lx = (L[i * 3] + w) * s, lz = L[i * 3 + 2] * s;
       T[i * 3] = px + lx * c + lz * sn;
       T[i * 3 + 1] = base + L[i * 3 + 1] * s;
       T[i * 3 + 2] = pz + lx * sn - lz * c;
@@ -203,7 +235,7 @@ export class Body {
 const hit = { vn: 0, raw: 0, nx: 0, ny: 0, nz: 0, x: 0, y: 0, z: 0 };
 // Resolve every joint-vs-joint overlap between two bodies. Returns the hardest
 // (vital-weighted) closing speed, or null when nothing touches.
-export function collide(A, B, first) {
+export function collide(A, B, first, most = 0.03) {
   const ax = A.x, bx = B.x;
   let best = -1;
   for (let i = 0; i < N; i++) {
@@ -215,7 +247,7 @@ export function collide(A, B, first) {
       const dz = ax[a + 2] - bx[b + 2], d2 = dx * dx + dy * dy + dz * dz;
       if (d2 >= R * R || d2 < 1e-9) continue;
       const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d;
-      const push = Math.min(R - d, 0.03) / (A.inv[i] + B.inv[j]);
+      const push = Math.min(R - d, most) / (A.inv[i] + B.inv[j]);
       const pa = push * A.inv[i], pb = push * B.inv[j];
       ax[a] += nx * pa; ax[a + 1] += ny * pa; ax[a + 2] += nz * pa;
       bx[b] -= nx * pb; bx[b + 1] -= ny * pb; bx[b + 2] -= nz * pb;

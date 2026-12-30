@@ -3,6 +3,7 @@ import { CHAPTERS, LEVELS, WAVES, waveSetup, medals } from './levels.js';
 import * as Progress from './progress.js';
 import { LOOKS, KITS } from './looks.js';
 import { View } from './view.js';
+import { fetchSuit } from './figure.js';
 import { Tape, capture, sizeOf } from './snapshot.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
@@ -10,6 +11,7 @@ import { J } from './body.js';
 import { Replay } from './replay.js';
 import * as Reel from './clip.js';
 import * as Locker from './locker.js';
+import { PANEL, ME, anyone } from './person.js';
 import { PARTY } from './poses.js';
 import { landed } from './gait.js';
 import { Haptics } from './haptics.js';
@@ -21,12 +23,13 @@ const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math
 
 // ---- saved progress
 const KEY = 'broken-field-1'; // the game's first name; changing it would lose everyone's progress
-const save = { best: {}, all: false, outfit: 'football', tint: 'own', kit: 'blaze', helmet: 'wing', party: 'mix', off: [], seen: 0, sound: true, tilt: false, sides: true, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
+const save = { best: {}, all: false, outfit: 'football', tint: 'own', kit: 'blaze', helmet: 'wing', party: 'mix', me: {}, off: [], seen: 0, sound: true, tilt: false, sides: true, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
 try { const was = localStorage.getItem(KEY); Object.assign(save, JSON.parse(was || '{}')); if (was && !(save.v >= 2)) localStorage.setItem(KEY + '-ten', was); } catch {} // the game as it was with ten levels is kept, just in case
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 const { medalFor } = Progress, won = () => Progress.won(save); if (!(save.v >= 2)) { Progress.update(save); store(); }
 
 await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+await Promise.all(['football', ...(save.outfit !== 'football' ? [save.outfit] : [])].map((n) => fetchSuit(n).catch(() => fetchSuit(n)))).catch(() => fetchSuit('football')); // a second go, in case the line dropped
 let view; try { view = new View($('view'), save.gfx); } catch (e) { $('nogl').hidden = false; throw e; }
 const snd = new Sound(), input = new Input({ view: $('view'), pad: $('pad'), stick: $('stick'), boxes: [...document.querySelectorAll('.box')] });
 view.gore = save.gore; view.blur = save.blur; snd.on = save.sound; input.tiltOn = save.tilt; input.taps = save.sides; view.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; view.onThunder = (at) => G.mode !== 'title' && snd.thunder(at);
@@ -56,7 +59,7 @@ function startWave(again) {
   loadWorld({ ...s, injuries: G.inj, power: G.power, grime: G.grime, worn: 0.12 + 0.2 * G.wi + 0.1 * Math.min(5, G.tries) }); // everybody gets muckier as it goes on
   $('again2').hidden = true; G.blow = null;
   G.intro = again === true ? 1 : 0; $('feed').textContent = '';
-  G.mode = 'play'; input.reset(); input.live = false; input.enabled = true; show(null);
+  G.tale = false; G.mode = 'play'; input.reset(); input.live = false; input.enabled = true; show(null);
   $('hud').hidden = false; $('hud').className = G.bench ? 'test' : ''; $('pops').textContent = '';
   $('rWave').textContent = `Level ${G.li + 1}, drive ${G.wi + 1} of ${WAVES}`; $('rTip').textContent = tip(s.tip);
   $('rGo').textContent = document.body.classList.contains('touch') ? 'Tap to hike' : 'Press space to hike'; $('ready').style.display = '';
@@ -99,7 +102,7 @@ input.onTap = (x, y) => { if (x === undefined || $('hud').querySelectorAll('.tap
 input.onGo = () => {
   snd.unlock();
   if (G.mode === 'replay') { if (!G.clip) endReplay(); return; }
-  if (G.mode === 'play' && G.world.state === 'td' && G.pend && G.world.stateT > 1.4) { G.pend.t = 0; return; }
+  if (G.mode === 'play' && G.pend && ((G.world.state === 'td' && G.world.stateT > 1.4) || G.tale || (G.world.state === 'oob' && G.world.stateT > 0.7))) { G.pend.t = 0; return; }
   if (G.mode === 'play' && G.world.state === 'ready' && G.world.stateT > 0.35) { G.go = true; input.recentre(); setTimeout(() => (input.live = true), 250); }
 };
 
@@ -144,9 +147,9 @@ function handle(e, w) {
     case 'prop': snd.clunk(e.kind); view.burst(e.x, e.y, e.z, { n: 6, v: 2.5, cols: [0xffffff, 0xffd21f], r: 0.05 }); if (e.player && e.kind !== 'cone') { view.shake = Math.max(view.shake, Math.min(0.2, e.v * 0.03)); feel('prop'); } break;
     case 'thud': snd.n(0.12, 400, 90, 0.2); view.mark('divot', e.x, e.z, 0.65); view.burst(e.x, 0.05, e.z, { n: 16, v: 2, cols: dirt, r: 0.02 }); break;
     case 'tackled': { G.blow = { v: e.v, clash: e.clash }; G.marked = view.mkI; G.hitBy = e.d ? 1 + w.defenders.indexOf(e.d) : 0; view.mark('divot', p.x, p.z, 0.9); const k = clamp((e.clash || e.v) / 15, 0.35, 1); G.stop = 0.05 + 0.06 * k; G.scale = 0.28; G.slow = 0.55; snd.slam(k); snd.gasp(k); view.shake = Math.max(view.shake, 0.16 + 0.3 * k); feel('slam', k); break; } // everything stops for a blink as it lands
-    case 'down': snd.whistle(); snd.groan(); view.react('down', 3); pop(e.yards < 99.5 ? `Down at the ${Math.round(e.yards)}` : 'Inches short!', G.bench ? 0 : toll(w, G.blow || {}), 'bad'); G.pend = { t: 0.9, f: () => failed() }; break;
-    case 'oob': snd.whistle(); view.react('down', 1.6); pop(e.red ? 'In the red' : 'Out of bounds', G.bench ? 0 : toll(w, G.blow), 'bad'); G.pend = { t: 1.3, f: () => failed(true) }; break;
-    case 'td': snd.roar(); view.react('up', 6); snd.fanfare(); pop('Touchdown!', 0, 'huge'); setTimeout(() => G.mode === 'play' && pop(e.band === 500 ? 'Dead centre' : 'End zone', e.band), 500); feel('score'); if (e.dive) { G.scale = 0.35; G.slow = 0.6; } for (let i = 0; i < 6; i++) view.burst(p.x + (i - 2.5) * 1.5, 2.5, p.z - 2, { n: 26, v: 5, cols: [0xffc414, 0xff2f74, 0x14c4b4, 0xffffff], g: 3, life: 1.8, r: 0.04 }); G.pend = { t: 3.3, f: scored }; $('hud').classList.add('won'); setTimeout(() => { if (G.mode === 'play' && G.world === w) $('again2').hidden = false; }, 900); G.tdAt = G.tape.count; break;
+    case 'down': snd.whistle(); snd.groan(); view.react('down', 3); pop(e.yards < 99.5 ? `Down at the ${Math.round(e.yards)}` : 'Inches short!', G.bench ? 0 : toll(w, G.blow || {}), 'bad'); w.stay = hp(w.injuries) <= 0 || Math.max(grade(w.injuries.legL), grade(w.injuries.legR)) === 2; G.pend = { t: 0.9, f: () => failed() }; break;
+    case 'oob': snd.whistle(); view.react('down', 1.6); pop(e.red ? 'In the red' : 'Out of bounds', G.bench ? 0 : toll(w, G.blow), 'bad'); G.pend = { t: 2.6, f: () => failed(true) }; break;
+    case 'td': snd.roar(); view.react('up', 6); snd.fanfare(); pop('Touchdown!', 0, 'huge'); setTimeout(() => G.mode === 'play' && pop(e.band === 500 ? 'Dead centre' : 'End zone', e.band), 500); feel('score'); if (e.dive) { G.scale = 0.35; G.slow = 0.6; } for (let i = 0; i < 6; i++) view.burst(p.x + (i - 2.5) * 1.5, 2.5, p.z - 2, { n: 26, v: 5, cols: [0xffc414, 0xff2f74, 0x14c4b4, 0xffffff], g: 3, life: 1.8, r: 0.04 }); G.pend = { t: 6, f: scored }; $('hud').classList.add('won'); setTimeout(() => { if (G.mode === 'play' && G.world === w) $('again2').hidden = false; }, 900); G.tdAt = G.tape.count; break;
   }
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -164,7 +167,11 @@ function failed(noReplay) {
   const w = G.world; G.inj = { ...w.injuries }; G.power = w.power * 0.5; G.grime = [...w.player.grime];
   if (save.replays && !noReplay && G.tape.length > 1) startReplay(); else afterFail();
 }
-function afterFail() { if (hp() > 0) wipe(() => startWave(true)); else gameOver(); }
+// Back to the field for a moment after the tackle: he picks himself up, or cannot, and the others have their say. A tap moves on.
+function afterFail() {
+  if (G.world.state === 'down' && !G.tale) { G.tale = true; G.mode = 'play'; G.slow = G.stop = 0; G.scale = 1; G.cut = true; G.taleAn = Math.random() < 0.5 ? 2.2 : -2.2; $('hud').className = 'tale'; input.enabled = true; G.pend = { t: G.world.stay ? 3 : 4.4, f: afterFail }; return; }
+  G.tale = false; $('hud').className = ''; if (hp() > 0) wipe(() => startWave(true)); else gameOver();
+}
 
 // Between drives, points from this level buy health back. What is spent no longer counts towards a medal.
 function trainer(fixed) {
@@ -269,14 +276,15 @@ function settings(note) {
 }
 // ---- the locker room: tap to wear it, tap a locked one to try it on
 const ALL = 1e4; // more medals than there are: for trying on what is still locked
-function locker(tab = G.tab || 'kit') {
-  G.tab = tab; const n = won(), wear = (o = {}) => view.paint(G.world, 'violet', Locker.dress({ ...save, ...(tab === 'helmet' ? { outfit: 'football' } : {}), ...o }, o.kit || o.tint || o.helmet || o.outfit ? ALL : n)), hex = css; $('purse').innerHTML = `<span class="med m3"></span>${n} / ${LEVELS.length * 3}`;
-  $('tabs').innerHTML = Object.entries({ outfit: 'Outfits', kit: 'Kits', helmet: 'Helmets', party: 'Party', moves: 'Jukes' }).map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('');
+function locker(tab = G.tab || 'you') {
+  G.tab = tab; const n = won(), wear = (o = {}) => view.paint(G.world, 'violet', Locker.dress({ ...save, ...(tab === 'helmet' ? { outfit: 'football' } : tab === 'you' ? { outfit: 'soccer', tint: save.outfit === 'football' ? save.kit : save.tint } : {}), ...o }, tab === 'you' || o.kit || o.tint || o.helmet || o.outfit ? ALL : n)), hex = css; $('purse').innerHTML = `<span class="med m3"></span>${n} / ${LEVELS.length * 3}`;
+  $('tabs').innerHTML = Object.entries({ you: 'You', outfit: 'Outfits', kit: 'Kits', helmet: 'Helmets', party: 'Party', moves: 'Jukes' }).map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('');
+  for (const b of $('tabs').children) b.onclick = () => { snd.tap(); G.world.demo = null; G.near = false; locker(b.dataset.t); };
+  $('rack').className = tab === 'you' ? 'you' : ''; if (tab === 'you') { you(wear); return; }
   const suit = Locker.dress(save, n).fit, key = tab === 'kit' && suit ? 'tint' : tab, mine = Locker.moveset(save, n), list = key === 'tint' ? [{ id: 'own', name: 'Its own', need: 0 }, ...Locker.KITS] : tab === 'party' ? [{ id: 'mix', name: 'Mix it up', need: 0 }, ...Locker.PARTIES.map((o) => ({ ...o, name: PARTY[o.id].name }))] : Locker.SHELVES[tab];
   $('rack').innerHTML = list.map((o) => { const shut = !Locker.has(save, tab, o, n), on = !shut && (tab === 'moves' ? mine.includes(o.id) : save[key] === o.id), k = tab === 'kit' ? Locker.dress({ outfit: save.outfit, tint: o.id, kit: o.id }, ALL) : tab === 'helmet' ? Locker.dress({ ...save, helmet: o.id }, ALL) : null; return `<button data-i="${o.id}" class="${shut ? 'shut' : on ? 'on' : ''}">${k ? `<span class="sw ${tab === 'helmet' ? 'round' : ''}" style="--a:${hex(tab === 'kit' ? k.jersey : k.helmet)};--b:${hex(tab === 'kit' ? k.pants : k.stripe)}"></span>` : ''}<span>${o.name}<small>${shut ? `${o.need} medals` : on ? (tab === 'moves' ? 'In use' : 'Wearing it').replace('Wearing it', tab === 'party' ? 'Chosen' : 'Wearing it') : tab === 'moves' ? 'Switched off' : ''}</small></span></button>`; }).join('');
   if (G.fitted !== tab) { G.fitted = tab; wear(); }
   $('note').textContent = { outfit: 'Tap a locked one to try it on. Kits gives an outfit other colours.', kit: suit ? 'Colours for the outfit he has on.' : 'Win medals by scoring well on each level. Tap a locked one to try it on.', helmet: 'Helmets go with the football outfit. Tap a locked one to try it on.', party: 'What he does when he scores.', moves: 'He picks from these each time you juke. They all work equally well.' }[tab];
-  for (const b of $('tabs').children) b.onclick = () => { snd.tap(); G.world.demo = null; locker(b.dataset.t); };
   for (const b of $('rack').children) b.onclick = () => {
     const id = b.dataset.i, o = list.find((q) => q.id === id), shut = !Locker.has(save, tab, o, n); snd.tap();
     if (tab === 'moves' && !shut) { const off = new Set(save.off); if (off.has(id)) off.delete(id); else if (mine.length > 2) off.add(id); save.off = [...off]; } else if (!shut) save[key] = id;
@@ -284,7 +292,16 @@ function locker(tab = G.tab || 'kit') {
     if (tab === 'kit' || tab === 'helmet' || tab === 'outfit') wear({ [key]: id }); else if (id === 'mix') G.world.demo = null; else { const w = G.world; w.demo = { t: 0, move: tab === 'moves' ? id : null }; if (tab === 'party') w.party = PARTY[id]; }
   };
 }
-$('kitroom').onclick = () => { snd.unlock(); snd.tap(); save.seen = won(); store(); G.fitted = null; $('fresh').hidden = true; G.world.player.look = 0; locker(); show('locker'); G.cut = true; };
+// Who he, or she, is. Helmet off, so there is something to see.
+function you(wear) {
+  if (G.fitted !== 'you') { G.fitted = 'you'; wear(); } const me = { ...ME, ...save.me };
+  $('rack').innerHTML = PANEL.map((o) => `<div class="opt" role="group" aria-label="${o.name}"><b>${o.name}</b><div class="${o.swatch ? 'dots' : 'chips'}">${(o.swatch || o.list).map((v, i) => `<button data-o="${o.id}" data-v="${i}" aria-pressed="${me[o.id] === i}" ${o.swatch ? `aria-label="${o.name} ${i + 1}" style="--a:${css(v)}"` : ''}>${o.swatch ? '' : v}</button>`).join('')}</div></div>`).join('') + '<button id="chance">Surprise me</button>';
+  $('note').textContent = save.outfit === 'football' ? 'Looks only. In a game the helmet covers most of the hair.' : 'Looks only: nothing here changes how you play.';
+  const put = (m) => { save.me = m; store(); const y = $('rack').scrollTop; wear(); you(wear); $('rack').scrollTop = y; };
+  for (const b of $('rack').querySelectorAll('[data-o]')) b.onclick = () => { snd.tap(); const o = PANEL.find((q) => q.id === b.dataset.o); G.near = !!o.near; put({ ...me, ...(o.id === 'body' ? { beard: +b.dataset.v ? 0 : ME.beard } : {}), [o.id]: +b.dataset.v }); };
+  $('chance').onclick = () => { snd.tap(); G.near = false; put(anyone()); };
+}
+$('kitroom').onclick = () => { snd.unlock(); snd.tap(); save.seen = won(); store(); G.fitted = null; G.near = false; $('fresh').hidden = true; G.world.player.look = 0; locker(); show('locker'); G.cut = true; };
 function leaveLocker() { G.world.demo = null; view.paint(G.world, 'violet', Locker.dress(save, won())); show('title'); G.cut = true; }
 $('play').onclick = () => tapGo(() => startLevel(Progress.onward(save)));
 $('pick').onclick = () => { snd.unlock(); snd.tap(); levelGrid(Math.floor(Progress.onward(save) / 10)); show('levels'); };
@@ -313,6 +330,8 @@ const chase = (v, dt) => {
     v.camPos.set(0, lerp(11, H, e), lerp(-62, z + D, e)); v.camAt.set(0, lerp(-3, aim, e), v.camPos.z - 10 - D); v.fov = fov; if (G.cut) v.cam.fov = v.fov - 0.1; G.cut = false; return;
   }
   G.sx = lerp(G.sx, x, ease(10)); G.sz = lerp(G.sz, z, ease(15));
+  w.eye = [v.camPos.x, v.camPos.z];
+  if (w.state === 'down' && G.tale) { const an = G.camYaw + G.taleAn + (still ? 0 : w.stateT * 0.1 * Math.sign(G.taleAn)), d = P ? 4.6 : 4; v.camPos.set(x - Math.sin(an) * d, 1.45, z + Math.cos(an) * d); v.camAt.set(x, 0.72, z); v.fov = 54; v.rush = 0; v.roll = 0; G.cut = false; return; }
   if (w.state === 'td') { const k = ease(9), t = Math.min(1, w.stateT / 1.15), an = Math.PI * 0.86 * t * t * (3 - 2 * t); v.camPos.set(lerp(v.camPos.x, x + Math.sin(an) * 5, k), lerp(v.camPos.y, 2.75 - t * 1.2, k), lerp(v.camPos.z, z + Math.cos(an) * 5, k)); v.camAt.set(x, 1.1, z - 5 * (1 - t)); v.fov = 58; } else {
     const beat = still || p.y > 0.02 || p.move === 'slide' || down ? 0 : Math.cos(2 * p.phase) * (0.012 + 0.03 * R); // the camera takes each footfall too
     v.camPos.set(G.sx * 0.95 - Math.sin(a) * D, lerp(v.camPos.y, H + (y - 0.95) * 0.25 - beat, ease(14)), G.sz + Math.cos(a) * D);
@@ -323,7 +342,7 @@ const chase = (v, dt) => {
   G.cut = false;
 };
 const lockerCam = (v, dt) => {
-  const t = v.time, p = G.world.player, tab = G.tab, D = G.world.demo, head = tab === 'helmet', a = Math.PI + (D ? 0.35 : Math.sin(t * 0.5) * 0.75), P = v.portrait, k = G.cut ? 1 : 1 - Math.exp(-6 * dt), fov = head ? 40 : 46;
+  const t = v.time, p = G.world.player, tab = G.tab, D = G.world.demo, head = tab === 'helmet' || (tab === 'you' && G.near), a = Math.PI + (D ? 0.35 : Math.sin(t * 0.5) * (tab === 'you' ? 1 : 0.75)), P = v.portrait, k = G.cut ? 1 : 1 - Math.exp(-6 * dt), fov = head ? 40 : 46;
   // tall: how many metres of him must fit in the part of the screen the shelf leaves clear, which is `part` of it, centred `up` from the middle
   const tall = head ? 0.62 : tab === 'party' && D ? 3.1 : 2.15, mid = head ? 1.62 : tall / 2 - 0.05, part = P ? 0.37 : 0.72, up = P ? 0.21 : -0.04, H = tall / part, d = H / 2 / Math.tan(fov * Math.PI / 360), side = P ? 0 : H * v.cam.aspect * 0.25, rx = Math.cos(a) * side, rz = -Math.sin(a) * side; // right as the camera sees it
   const cx = p.x * 0.4 + rx, cz = p.z + rz; v.camPos.set(lerp(v.camPos.x, cx + Math.sin(a) * d, k), lerp(v.camPos.y, Math.max(0.5, mid + (head ? 0.05 : 0.1)), k), lerp(v.camPos.z, cz + Math.cos(a) * d, k)); v.camAt.set(lerp(v.camAt.x, cx, k), lerp(v.camAt.y, mid - up * H, k), lerp(v.camAt.z, cz, k)); v.fov = fov; if (G.cut) v.cam.fov = v.fov + 0.05; G.cut = false;
@@ -403,7 +422,7 @@ function tick(real) {
     if (G.mode === 'play' && w.state === 'ready' && G.intro < 1) G.intro = Math.min(1, G.intro + real / 2.6);
     const began = performance.now(); while (G.acc >= DT) {
       G.acc -= DT; w.step(inp); inp.act = null; inp.go = false;
-      if (w.state !== 'ready' && ++G.tick % 2 === 0 && G.mode === 'play') G.tape.push(w);
+      if (w.state !== 'ready' && ++G.tick % 2 === 0 && G.mode === 'play' && !(w.state !== 'live' && w.stateT > 1.6)) G.tape.push(w); // what comes after is not for the replay
       if (w.player.move === 'slide' && G.tick % 6 === 0 && G.mode === 'play' && !G.blind) view.burst(w.player.x, 0.06, w.player.z - 0.6, { n: 7, v: 2.6, r: 0.02, cols: LOOKS[w.level.look].weather === 'snow' ? [0xffffff, 0xcfe6fb] : [0x3a9a3d, 0x8a5a36, 0x62d65a], life: 0.5, up: 1.4 });
       for (const e of w.events) { if (e.type === 'tackled') G.hitCount = G.tape.count; if (NOTED.has(e.type)) perf.mark(e.type); if (G.mode === 'play') handle(e, w); } w.events.length = 0;
     }

@@ -66,7 +66,7 @@ wrapper that copies the game into the app and runs it full screen, offline.
 - `src/props.js` – rigid-body obstacles. `src/levels.js` – the patterns levels are made of.
   `src/campaign.js` – the hundred levels, as lists of those patterns. `src/progress.js` – what is won and what is open.
 - `src/view.js` – the camera, and the order everything is drawn in (Three.js). It uses:
-  - `src/sculpt.js` – models the player from blended solids at load; `src/players.js` dresses and moves him.
+  - `tools/figure/` – makes the players in Blender (a CC0 body, clothes hung on him by a cloth simulation, folds baked into two pictures a suit); `src/figure.js` loads what it made, `src/rig.js` and `src/paint.js` pose and paint it, `src/players.js` draws everybody, `src/person.js` holds the choices for his looks, `src/after.js` what they all do once the whistle has gone.
   - `src/stadium.js` – pitch, grass, stands, lights, and the four grounds. `src/crowd.js` – the people in them. `src/town.js` – the small-town ground.
   - `src/replay.js` – picks the replay cameras. `src/clip.js` – records and saves them.
   - `src/weather.js` – rain, snow, lightning and so on.

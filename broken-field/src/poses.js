@@ -1,27 +1,68 @@
 // Pose targets the muscles aim for. Order matches P in body.js:
 // lean roll twist | thighL thighR kneeL kneeR | splayL splayR | armL armR | abdL abdR | elbowL elbowR | look | lift
-import { legs } from './gait.js';
-const { sin, cos, max } = Math;
+// and, where they are wanted: hip turn, hip tilt, sway | forearm in L, R
+import { legs, walk } from './gait.js';
+import { hand, seat, arm } from './body.js';
+const hypot = Math.hypot;
+const { sin, cos, max, min } = Math;
 
 const ease = (u) => { const v = max(0, u < 1 ? u : 1); return v * v * (3 - 2 * v); };
 const mix = (a, b, k) => a.map((v, i) => v + ((b[i] || 0) - v) * k);
 // Swap the leg and splay columns, so a pose can be written for one side only.
-const flipLegs = (g) => { const o = [...g]; o[1] = -g[1]; o[2] = -g[2]; [o[3], o[4], o[5], o[6], o[7], o[8]] = [g[4], g[3], g[6], g[5], g[8], g[7]]; return o; };
+const flipLegs = (g) => { const o = [...g]; o[1] = -g[1]; o[2] = -g[2]; [o[3], o[4], o[5], o[6], o[7], o[8]] = [g[4], g[3], g[6], g[5], g[8], g[7]]; for (let i = 17; i < 20; i++) if (g[i]) o[i] = -g[i]; return o; };
 
-// Arms and shoulders swing against the legs.
+// Arms and shoulders swing against the legs, and the hips against the shoulders. The elbow opens as the hand
+// drops past the hip and closes at either end, a beat behind the shoulder; in front, the hands come in across him.
 export function run(ph, s, carry) {
-  const [tl, tr, kl, kr, lift] = legs(ph, s), a = cos(ph - 0.35), w = 0.35 + 0.65 * s;
+  const [tl, tr, kl, kr, lift] = legs(ph, s), c = cos(ph), a = cos(ph - 0.35), late = cos(ph - 0.8), w = 0.35 + 0.65 * s;
+  const el = (p) => 1.68 + 0.22 * p - 0.5 * w * (1 - p * p), out = (p) => 0.26 - 0.1 * p;
   return [
-    0.12 + 0.26 * s, a * 0.05 * s, a * 0.32 * w,
+    0.12 + 0.24 * s + 0.035 * s * cos(2 * ph - 0.7), a * 0.05 * s, a * 0.36 * w,
     tl, tr, kl, kr,
-    0.02, 0.02,
-    0.05 - a * 1.15 * w, carry ? 0.22 + a * 0.24 * w : 0.05 + a * 1.15 * w,
-    0.24, carry ? 0.12 : 0.24,
-    1.5 - a * 0.45, carry ? 1.95 : 1.5 + a * 0.45, 0.85, lift,
+    0.01, 0.01,
+    0.08 - a * 1.12 * w, carry ? 0.22 + a * 0.24 * w : 0.08 + a * 1.12 * w,
+    out(-a), carry ? 0.12 : out(a),
+    el(-late), carry ? 1.95 : el(late), 0.85, lift,
+    -c * 0.17 * w, c * 0.085 * w, c * 0.018 * w, 0.12 + 0.34 * w * max(0, -a), carry ? 0 : 0.12 + 0.34 * w * max(0, a),
   ];
 }
-export const idle = (t, carry) => [0.06, 0, 0, 0.1 + 0.02 * sin(t * 2), -0.06, 0.16, 0.12, 0.12, 0.12, 0.1, 0.12, 0.2, 0.15, 0.4, carry ? 1.95 : 0.4, 0.8];
-export const ready = (t) => [0.62 + 0.03 * sin(t * 3), 0, 0, 0.85, 0.75, 1.25, 1.2, 0.28, 0.28, 0.7, 0.7, 0.25, 0.25, 0.7, 0.7, 0.9];
+// ---- on his feet and in no hurry. Nobody stands square: the weight is on one leg, that hip rides up, the other
+// knee is easy, and every few seconds he changes over.
+const splay = (x) => (x <= 0 ? Math.asin(max(-0.8, x / 0.86)) : x < 0.109 ? x / 0.545 : (x + 0.063) / 0.86); // to put a foot x metres outside its hip
+const ankle = (knee, fore) => knee / 2 + Math.atan(fore / 0.85);
+export function stand(t, { w = 0, wide = 0.05, lean = 0.04, bend = 0.07, fore = 0.05, twist = 0 } = {}) {
+  const breath = sin(t * 1.9), kl = bend + 0.36 * max(0, w), kr = bend + 0.36 * max(0, -w), sway = 0.05 * w;
+  return [lean + 0.012 * breath, 0.05 * w, twist, ankle(kl, fore), ankle(kr, -fore), kl, kr, splay(wide + sway), splay(wide - sway), 0.06 + 0.03 * sin(t * 1.1), 0.02 + 0.03 * sin(t * 0.9 + 1), 0.17 + 0.015 * breath, 0.17 + 0.015 * breath, 0.32, 0.36, 0.7, 0, 0, 0.1 * w, sway, 0.05, 0.05];
+}
+// Which leg he is on: holds, then changes over in half a second or so.
+export const shift = (t, every = 3.4) => { const u = t / every, k = Math.floor(u), f = ease((u - k) / 0.22), side = (n) => (n % 2 ? 1 : -1) * (0.55 + 0.45 * Math.abs(sin(n * 12.9898))); return side(k) + (side(k + 1) - side(k)) * f; };
+export const idle = (t, carry) => { // before the snap: up on his toes, loose
+  const w = shift(t, 1.7), g = stand(t, { w: w * 0.8, wide: 0.07, lean: 0.12, bend: 0.2 }), b = Math.abs(sin(t * 3.6));
+  g[5] += 0.12 * b; g[6] += 0.12 * b; g[3] += 0.06 * b; g[4] += 0.06 * b; g[9] = 0.25 + 0.1 * sin(t * 3.6 + 0.6); g[13] = 0.75 + 0.15 * sin(t * 3.6 + 1.1); g[11] = 0.24;
+  if (carry) { g[10] = 0.2; g[12] = 0.15; g[14] = 1.95; g[21] = 0; } else { g[10] = 0.2 - 0.1 * sin(t * 3.6 + 0.6); g[14] = 0.7; g[12] = 0.24; } return g;
+};
+const onHips = (g, k) => { const m = k ? 1 : -1; return hand(g, k, [(g[19] || 0) + m * 0.19, 0.1, 0.05], [m, 0.15, -0.55]); };
+const onKnee = (g, k) => { const m = k ? 1 : -1, t = g[3 + k]; return hand(g, k, [m * (0.12 + 0.4 * sin(g[7 + k])), -0.0 - 0.4 * cos(t), 0.06 + 0.42 * sin(t)], [m, 0.1, -0.3]); };
+const onHead = (g, k) => { const m = k ? 1 : -1, y = cos(g[0]) * 0.75, z = sin(g[0]) * 0.75; return hand(g, k, [m * 0.1, y + 0.08, z + 0.02], [m, 0.55, 0.25]); };
+export const hips = (t, w) => { const g = stand(t, { w, wide: 0.09, lean: 0.02 }); g[15] = 0.3 + 0.25 * sin(t * 0.7); return onHips(onHips(g, 0), 1); };
+export const headHeld = (t, w) => { const g = stand(t, { w, wide: 0.06, lean: -0.08 }); g[15] = -0.5; return onHead(onHead(g, 0), 1); };
+export const slump = (t, w) => { const g = stand(t, { w, wide: 0.05, lean: 0.24 }); g[15] = -1.1; g[9] = g[10] = 0.26; g[13] = g[14] = 0.14; return g; };
+export const clap = (t, w) => { const g = stand(t, { w, wide: 0.08, lean: 0.12 }), o = 0.045 + 0.13 * Math.abs(sin(t * 8)); hand(g, 0, [-o, 0.36, 0.33]); return hand(g, 1, [o, 0.38, 0.34]); };
+// A step at a time. mood: 'easy', 'low' (head down), 'proud' (chest out), 'hips' (blowing)
+export function stroll(ph, v, mood = 'easy') {
+  const [tl, tr, kl, kr] = walk(ph, v), c = cos(ph), a = cos(ph - 0.3), k = min(1, v / 1.3), low = mood === 'low', proud = mood === 'proud', w = (low ? 0.3 : proud ? 0.75 : 0.5) * k;
+  const g = [low ? 0.2 : proud ? -0.03 : 0.07, c * 0.05 * k * (proud ? 2 : 1), a * 0.16 * k * (proud ? 1.8 : 1), tl, tr, kl, kr, 0.03, 0.03, 0.05 - a * w, 0.05 + a * w, proud ? 0.32 : 0.16, proud ? 0.32 : 0.16, 0.34 - 0.2 * a * k, 0.34 + 0.2 * a * k, low ? -1 : 0.6, 0, -c * 0.12 * k, c * 0.075 * k, c * 0.03 * k, 0.05, 0.05];
+  return mood === 'hips' ? onHips(onHips(g, 0), 1) : g;
+}
+// Waiting for him. n picks the man's own way of doing it; big men put a hand down.
+export const ready = (t, n = 0, big = false) => {
+  const w = shift(t + n * 1.7, 1.3 + n % 3 * 0.35), b = Math.abs(sin(t * (3.4 + n % 4 * 0.3) + n)), k = 1.1 + 0.16 * b, g = stand(t, { w: w * 0.6, wide: 0.2, lean: 0.58, bend: k, fore: n % 2 ? 0.07 : -0.07, twist: 0.08 * w });
+  g[15] = 0.9;
+  if (big) { g[0] = 1.02 + 0.03 * sin(t * 2.2); g[5] = g[6] = 1.5; g[3] = ankle(1.5, 0.12) + 0.05; g[4] = ankle(1.5, -0.1) + 0.05; g[8] = g[7] = splay(0.24); hand(g, 1, [0.16, 0.1 - seat(g), 0.62]); return onKnee(g, 0); }
+  if (n % 3 === 0) return onKnee(onKnee(g, 0), 1);
+  for (let i = 0; i < 2; i++) { const o = n % 3 === 1 ? 0.2 : 0.32; hand(g, i, [(i ? 1 : -1) * (o + 0.05 * sin(t * 2.7 + i * 2)), 0.12 + 0.05 * sin(t * 3.1 + i + n), 0.5], [i ? 1 : -1, -0.6, -0.5]); }
+  return g;
+};
 // Sell the fake off the outside foot, then burst across it. d: side he goes; u: 0..1 through the move.
 export const juke = (d, u = 0.6) => {
   //          lean roll twist | inside leg L, outside leg R, going left
@@ -117,10 +158,53 @@ export const PARTY = {
   bow: { name: 'Take a bow', pose: (t) => { const k = ease((t % 1.7) / 0.5) * (1 - ease(((t % 1.7) - 0.95) / 0.45)); return mix([-0.05, 0, 0, 0.05, 0.05, 0.12, 0.12, 0.08, 0.08, 1.2, 1.2, 1.3, 1.3, 0.2, 0.3, 0.2], [1.25, 0, 0, 0.3, -0.15, 0.35, 0.1, 0.08, 0.08, 0.9, -0.5, 0.2, 0.3, 1.4, 0.4, 0.2], k); } },
 };
 export const celebrate = UP;
-export const catchBreath = (t) => [0.75 + 0.04 * sin(t * 4), 0, 0, 0.3, 0.3, 0.4, 0.4, 0.15, 0.15, 0.75, 0.75, 0.1, 0.1, 0, 0, 0.2];
+export const catchBreath = (t) => { const g = stand(t, { w: shift(t, 2.6) * 0.5, wide: 0.1, lean: 0.86 + 0.05 * sin(t * 4), bend: 0.5 }); g[15] = 0.15 + 0.15 * sin(t * 0.8); return onKnee(onKnee(g, 0), 1); };
+// ---- getting up. Each step: when (0 to 1), and the shape he is in. He faces the way he will be facing when he stands.
+const floor = (g, k, x, z, el) => hand(g, k, [x, 0.05 - seat(g), z], el);
+const FACE_DOWN = [ // press up, a knee under him, foot flat, and drive
+  [0, floor(floor([1.47, 0, 0, -1.5, -1.42, 0.12, 0.25, 0.14, 0.2, 0, 0, 0, 0, 0, 0, 0.4], 0, -0.34, 0.4), 1, 0.36, 0.34)],
+  [0.24, floor(floor([1.16, 0, 0.05, -0.8, -0.7, 0.75, 0.85, 0.12, 0.14, 0, 0, 0, 0, 0, 0, 0.5], 0, -0.25, 0.5), 1, 0.25, 0.48)],
+  [0.5, floor([1.2, -0.08, 0.2, 1.35, 0.02, 1.95, 1.52, 0.16, 0.1, 0.9, 0, 0.4, 0, 0.9, 0, 0.6], 1, 0.24, 0.52)],
+  [0.74, onKnee([0.86, -0.05, 0.1, 1.0, 0.28, 1.25, 1.12, 0.16, 0.08, 0, 0.1, 0, 0.3, 0, 0.6, 0.6], 0)],
+  [1, [0.2, 0, 0, 0.24, 0.08, 0.36, 0.3, 0.08, 0.08, 0.15, 0.05, 0.25, 0.2, 0.5, 0.4, 0.7]],
+];
+const ON_HIS_BACK = [ // knees up, a hand behind him, rocks forward onto his feet
+  [0, floor(floor([-1.5, 0, 0, 1.5, 1.42, 0.1, 0.3, 0.14, 0.2, 0, 0, 0, 0, 0, 0, 0.8], 0, -0.46, -0.2), 1, 0.44, -0.3)],
+  [0.28, floor([-0.62, 0.1, 0.25, 2.05, 1.7, 1.2, 0.6, 0.12, 0.18, 1.3, 0, 0.3, 0, 0.4, 0, 0.6], 1, 0.34, -0.36, [0.8, 0.2, -0.8])],
+  [0.54, floor([0.6, 0.16, 0.2, 1.95, 1.62, 2.4, 2.3, 0.2, 0.26, 1.2, 0, 0.3, 0, 0.5, 0, 0.7], 1, 0.42, 0.12)],
+  [0.76, onKnee([0.8, 0, 0.05, 1.05, 0.7, 1.5, 1.35, 0.16, 0.14, 0.5, 0, 0.3, 0, 0.8, 0, 0.7], 1)],
+  [1, [0.2, 0, 0, 0.24, 0.08, 0.36, 0.3, 0.08, 0.08, 0.15, 0.05, 0.25, 0.2, 0.5, 0.4, 0.7]],
+];
+const LAG = (i) => (i === 15 ? -0.03 : i < 3 ? 0 : i < 9 ? -0.03 : 0.025); // head and legs first, hands last
+// The hands go from place to place, not from angle to angle, or a planted one would skate about. Heights are off the turf.
+for (const K of [FACE_DOWN, ON_HIS_BACK]) for (const key of K) { const g = key[1], up = seat(g); key[2] = [0, 1].map((k) => { const [s, e, h] = arm(g, k), d = h.map((v, i) => v - s[i]), l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, t = ((e[0] - s[0]) * d[0] + (e[1] - s[1]) * d[1] + (e[2] - s[2]) * d[2]) / l, p = e.map((v, i) => v - s[i] - d[i] * t), n = hypot(...p) || 1; return [h[0], h[1] + up, h[2], p[0] / n, p[1] / n, p[2] / n]; }); }
+export function rise(u, back) {
+  const K = back ? ON_HIS_BACK : FACE_DOWN, g = new Array(22).fill(0), at = (i, get) => { const t = max(0, Math.min(1, u - LAG(i))); let k = K.length - 2; while (k > 0 && K[k][0] > t) k--; const p = get(K[k]) || 0, q = get(K[k + 1]) || 0; return p + (q - p) * ease((t - K[k][0]) / (K[k + 1][0] - K[k][0])); };
+  for (let i = 0; i < 20; i++) if (i < 9 || i > 14) g[i] = at(i, (e) => e[1][i]);
+  const up = seat(g); for (let k = 0; k < 2; k++) { const v = [0, 1, 2, 3, 4, 5].map((i) => at(9, (e) => e[2][k][i])); hand(g, k, [v[0], v[1] - up, v[2]], [v[3], v[4], v[5]]); }
+  return g;
+}
+// Sat up and nursing a leg that will not hold him. side: which one
+export const sitHurt = (t, side) => { const i = side > 0 ? 1 : 0, g = [0.32 + 0.05 * sin(t * 2.6), 0.06 * sin(t * 1.3), 0, 1.5, 1.5, 0.2, 0.2, 0.2, 0.2, 0, 0, 0, 0, 0, 0, -0.4 + 0.3 * sin(t * 1.7), 0]; g[3 + i] = 2.0; g[5 + i] = 1.15; g[4 - i] = 1.52; g[6 - i] = 0.12; const m = i ? 1 : -1; hand(g, 0, [m * 0.13 - 0.07, 0.24, 0.42]); return hand(g, 1, [m * 0.13 + 0.07, 0.2, 0.42]); };
+// ---- what they do about it
+export const CROW = [ // the man who made the tackle
+  (t) => { const g = FLEX(t), w = shift(t, 0.9); g[1] = 0.1 * w; g[18] = 0.08 * w; return g; },
+  (t) => { const b = Math.abs(sin(t * 5)), g = stand(t, { w: 0.5 * sin(t * 2.5), wide: 0.14, lean: 0.18 - 0.2 * b, bend: 0.5 - 0.35 * b }); g[15] = -0.6 * b; hand(g, 0, [-0.3, 0.3 - 0.1 * b, 0.32 - 0.1 * b]); return hand(g, 1, [0.26, 0.42 + 0.56 * b, 0.32 - 0.12 * b]); }, // pumps his fist
+  (t) => { const g = stand(t, { w: shift(t, 1.6) * 0.6, wide: 0.1, lean: -0.06 }), b = max(0, sin(t * 11)); hand(g, 0, [0.02, 0.36, 0.21 + 0.13 * b]); hand(g, 1, [0.03, 0.27, 0.21 + 0.13 * max(0, -sin(t * 11))]); return g; }, // beats his chest
+  (t) => { const g = stand(t, { w: 0.4, wide: 0.08, lean: -0.05 }), u = ease(t / 0.4); g[15] = -0.7 * u; hand(g, 1, [0.2 - 0.05 * u, 0.4 + 0.6 * u, 0.2]); return onHips(g, 0); }, // one finger to the sky
+];
+export const GLUM = [hips, headHeld, slump, (t) => catchBreath(t)];
+export const pound = (t) => { const b = Math.abs(sin(t * 4)), g = [1.0, 0, 0.15 * b, 0.05, 0.05, 1.62, 1.62, 0.14, 0.14, 0, 0, 0, 0, 0, 0, -0.3]; floor(g, 0, -0.26, 0.5); return hand(g, 1, [0.24, 0.05 - seat(g) + 0.42 * b, 0.5]); }; // on his knees, fist into the turf
+// Bent over with a hand out to him. at: where the other man's hand is, from this man's hips.
+export const lend = (t, at) => { const g = stand(t, { w: 0.4, wide: 0.12, lean: 0.62, bend: 0.5, fore: 0.12 }); g[15] = 0.2; onKnee(g, 0); return hand(g, 1, at || [0.1, -0.1, 0.55]); };
+// Up again: a shake of the head, brushes himself down.
+export const dust = (t, w) => { const g = stand(t, { w, wide: 0.07, lean: 0.16 + 0.1 * sin(t * 1.3) }), b = sin(t * 9); g[15] = -0.2; hand(g, 0, [-0.1, 0.12 + 0.07 * b, 0.2]); return hand(g, 1, [0.12, 0.0 - 0.07 * b, 0.21]); };
+// Soaking it up after a score, on the move.
+export const lap = (ph, v, t) => { const g = v > 2.2 ? run(ph, max(0.15, v / 9), true) : stroll(ph, v, 'proud'), up = 0.5 + 0.5 * sin(t * 1.6); g[15] = -0.3; hand(g, 0, [-0.42 - 0.12 * up, 0.62 + 0.3 * up, 0.12], [-1, -0.5, 0]); g[10] = 0.22; g[12] = 0.14; g[14] = 1.95; g[21] = 0; return g; };
+export const salute = (t) => { const w = shift(t, 1.1), g = stand(t, { w, wide: 0.1, lean: -0.08 }), b = sin(t * 7); g[15] = -0.5; hand(g, 0, [-0.34, 0.8 + 0.08 * b, 0.12 + 0.04 * b], [-1, -0.4, 0]); g[10] = 0.22; g[12] = 0.14; g[14] = 1.95; g[21] = 0; return g; };
 
 // Mirror a pose left-to-right (ball carried in the other arm).
-export const mirror = (g) => [g[0], -g[1], -g[2], g[4], g[3], g[6], g[5], g[8], g[7], g[10], g[9], g[12], g[11], g[14], g[13], g[15], g[16]];
+export const mirror = (g) => [g[0], -g[1], -g[2], g[4], g[3], g[6], g[5], g[8], g[7], g[10], g[9], g[12], g[11], g[14], g[13], g[15], g[16] || 0, -(g[17] || 0), -(g[18] || 0), -(g[19] || 0), g[21] || 0, g[20] || 0];
 // Straight-arm to one side while running. side: -1 left, 1 right
 export const stiff = (ph, side) => { const r = run(ph, 0.95, true), i = side > 0 ? 1 : 0; r[0] = 0.34; r[1] = side * 0.2; r[2] = -side * 0.55; r[9 + i] = 1.32; r[11 + i] = 0.95; r[13 + i] = 0.02; if (side > 0) { r[9] = 0.15; r[11] = 0.12; r[13] = 1.95; } return r; };
 // Bend a running pose around an injured leg: stiff knee, short stride, and a

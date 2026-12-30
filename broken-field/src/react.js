@@ -2,7 +2,7 @@
 // body toward a shape and the hands toward a place, whatever way up he happens to be.
 // Everything here pushes one part of him against the rest, never against thin air, so
 // it cannot carry him, turn him in flight or hold him up. Only the ground can do that.
-import { J, N } from './body.js';
+import { J, N, NP } from './body.js';
 const { sqrt, sin, cos, abs, min, max, hypot } = Math;
 const clamp = (v, a, b) => max(a, min(b, v));
 
@@ -77,7 +77,7 @@ const NURSE = [0.6, 0.1, 0, 1.15, 0.75, 1.4, 1.0, 0.14, 0.14, 0.9, 0.9, 0.2, 0.2
 const SPRAWL = [0.05, 0, 0, 0.1, 0.2, 0.25, 0.5, 0.35, 0.3, 0.6, 0.3, 1.0, 1.1, 0.3, 0.5, 0.5, 0];
 const HUG = [0.55, 0.1, 0.2, 0.35, -0.15, 0.7, 0.9, 0.2, 0.2, 1.35, 1.35, 0.55, 0.55, 0.75, 0.75, 0.6, 0];     // arms round him, head to one side, legs still pushing
 const FOLD = [0.85, 0, 0, 1.25, 1.0, 1.0, 0.8, 0.18, 0.18, 1.0, 0.9, 0.5, 0.5, 0.6, 0.6, 0.1, 0];         // cut in half by it
-const shape = new Float64Array(17);
+const shape = new Float64Array(NP);
 
 export function goDown(b, yaw) { b.turn = [0, sin(-yaw / 2), 0, cos(yaw / 2)]; b.sore = -1; }
 

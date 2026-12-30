@@ -43,7 +43,7 @@ export const has = (save, shelf, o, n) => o.need <= n || !!save.kept?.includes(`
 const pick = (save, shelf, id, n) => { const l = SHELVES[shelf]; return l.find((o) => o.id === id && has(save, shelf, o, n)) || l[0]; };
 // The runner's colours, given what is chosen and how many medals have been won.
 export function dress(save, n) {
-  const o = pick(save, 'outfit', save.outfit, n), k = !o.fit ? pick(save, 'kit', save.kit, n) : save.tint && save.tint !== 'own' ? pick(save, 'kit', save.tint, n) : o, h = pick(save, 'helmet', save.helmet, n); return { ...HERO, fit: o.fit, metal: 0.12, ...k.kit, decal: h.decal, ...(h.helmet !== undefined && !o.fit ? { helmet: h.helmet } : {}), ...(h.metal !== undefined ? { metal: h.metal } : {}) };
+  const o = pick(save, 'outfit', save.outfit, n), k = !o.fit ? pick(save, 'kit', save.kit, n) : save.tint && save.tint !== 'own' ? pick(save, 'kit', save.tint, n) : o, h = pick(save, 'helmet', save.helmet, n); return { ...HERO, me: save.me, fit: o.fit, metal: 0.12, ...k.kit, decal: h.decal, ...(h.helmet !== undefined && !o.fit ? { helmet: h.helmet } : {}), ...(h.metal !== undefined ? { metal: h.metal } : {}) };
 }
 // The jukes he may use: earned, and not switched off. Never fewer than two, or he would have to repeat himself.
 export function moveset(save, n) { const own = MOVES.filter((m) => has(save, 'moves', m, n)).map((m) => m.id), on = own.filter((m) => !(save.off || []).includes(m)); return on.length >= 2 ? on : own.slice(0, 5); }

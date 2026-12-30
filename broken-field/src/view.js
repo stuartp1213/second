@@ -61,12 +61,6 @@ export class View {
     const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.post.size(w * this.ratio, h * this.ratio);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.portrait = h > w; this.cut = true;
   }
-
-  // Build a matrix at o with up axis u and approximate right axis r.
-  basis(ox, oy, oz, ux, uy, uz, rx, ry, rz, s) {
-    Y.set(ux, uy, uz).normalize(); X.set(rx, ry, rz); X.addScaledVector(Y, -X.dot(Y)); if (X.lengthSq() < 1e-6) X.set(1, 0, 0).addScaledVector(Y, -Y.x);
-    X.normalize(); V.crossVectors(X, Y); M.makeBasis(X.multiplyScalar(s), Y.multiplyScalar(s), V.multiplyScalar(s)); M.setPosition(ox, oy, oz); return M;
-  }
   paint(world, foe, hero) { this.players.paint(world, foe, hero); this.feet.fill(1); }
 
   // ----------------------------------------------------------------- props
@@ -179,7 +173,7 @@ export class View {
     for (const t of meta.threats || []) { const s = 1.5 - Math.min(0.75, t.u * 1.2), k = 2.2; t.low ? C.setRGB(0.05 * k, 0.75 * k, k) : C.setRGB(k, 0.04 * k, 0.12 * k); this.rings.setColorAt(r, C); M.makeScale(s, 1, s).setPosition(t.x, 0.05, t.z); this.rings.setMatrixAt(r++, M); if (t.i) P.glow.set([C.r, C.g, C.b, 0.75], t.i * 4); }
     this.rings.count = r; this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
     P.draw(snap, meta, c, this.gore, this.time); this.drawProps(snap, n * N * 3, meta.kinds); FEET.value.set(px, 0, pz);
-    const b = n * N * 3 + meta.kinds.length * 7, B = P.ball; B.position.set(snap[b], snap[b + 1], snap[b + 2]); if (meta.held) { const [e, h] = meta.hand < 0 ? [J.ELL * 3, J.HAL * 3] : [J.ELR * 3, J.HAR * 3]; B.quaternion.setFromRotationMatrix(this.basis(0, 0, 0, snap[e] - snap[h], snap[e + 1] - snap[h + 1], snap[e + 2] - snap[h + 2], 1, 0, 0.3, 1)); } else { B.rotation.x += dt * 9; B.rotation.z += dt * 5; }
+    const b = n * N * 3 + meta.kinds.length * 7, B = P.ball; if (!meta.held) { B.position.set(snap[b], snap[b + 1], snap[b + 2]); B.rotation.x += dt * 9; B.rotation.z += dt * 5; }
     if (this.zones) for (const f of this.zones) { const u = f.userData, k = 1.12 + 0.22 * Math.sin(this.time * 5); if (!u.z.hit) u.t = 0; else u.t = Math.min(1, (u.t || 0) + dt * 2.6); f.visible = u.t < 1; f.scale.setScalar(1 + 0.35 * u.t); f.material.opacity = 1 - u.t; f.material.color.setScalar(k + 1.6 * u.t); }
     if (this.verges) { const k = meta.verge ?? 1, b = 1 + 0.07 * Math.sin(this.time * 3) + 0.9 * k * (0.75 + 0.25 * Math.sin(this.time * 22)); this.verges.material.color.setScalar(b); } // brighter as he strays towards it
     if (this.stad.blimp) this.stad.blimp.position.x = -40 + Math.sin(this.time * 0.05) * 30;

@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     // A secure origin, so modules, storage and motion sensors all work. Never actually requested.
     private static final String HOST = "appassets.androidplatform.net";
     private static final Map<String, String> TYPES = Map.of(
-            "html", "text/html", "js", "text/javascript", "css", "text/css", "woff2", "font/woff2", "txt", "text/plain");
+            "html", "text/html", "js", "text/javascript", "css", "text/css", "woff2", "font/woff2", "txt", "text/plain", "jpg", "image/jpeg", "mp3", "audio/mpeg");
     private WebView web;
     private Motor motor;
     private Meter meter;

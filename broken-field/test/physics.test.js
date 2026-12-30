@@ -6,7 +6,7 @@ const finite = (w) => [w.player, ...w.defenders].every((a) => a.body.x.every(Num
 
 test('an empty field is a touchdown', () => { const w = new World({ items: [] }); run(w, 15); assert.equal(w.state, 'td'); });
 test('running at a defender without a move gets you tackled, and bodies settle on the ground', () => {
-  const w = new World({ items: [{ k: 'backer', x: 0, y: 20 }] }); const ev = run(w, 8);
+  const w = new World({ items: [{ k: 'backer', x: 0, y: 20 }] }); w.stay = true; const ev = run(w, 8);
   assert.equal(w.state, 'down'); assert.ok(ev.some((e) => e.type === 'tackled')); assert.ok(finite(w));
   const x = w.player.body.x; for (let i = 0; i < 15; i++) assert.ok(x[i * 3 + 1] > 0 && x[i * 3 + 1] < 1.2, 'joint height ' + x[i * 3 + 1]);
   const thigh = Math.hypot(x[27] - x[33], x[28] - x[34], x[29] - x[35]); assert.ok(Math.abs(thigh - 0.44) < 0.04, 'bones keep their length: ' + thigh);
