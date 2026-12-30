@@ -1,6 +1,6 @@
 // Keeps score of how well the game runs, all the time it is open, so there is something concrete to look at afterwards.
 // It all stays in memory (and one copy in this app's own storage, in case it closes) until the player exports it from Settings.
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 const KEY = 'gridblocked-perf', ROWS = 3600, now = () => performance.now(), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 // One row a second. Times are milliseconds; `late` counts frames that missed a 60 a second beat, `long` those over 50 ms.
 export const COLS = ['t', 'scene', 'mode', 'fps', 'avg', 'p95', 'max', 'late', 'long', 'work', 'workMax', 'sim', 'gpu', 'calls', 'ktris', 'scale', 'men', 'jsMB', 'bat', 'room', 'status', 'ma', 'mv', 'cpu', 'pss', 'gfx', 'avail', 'hz', 'mhz', 'cpuC', 'gpuC', 'gpuBusy', 'gpuMhz'];

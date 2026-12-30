@@ -63,8 +63,8 @@ let bad = 0;
     }),
     open('looks', L, async (p, s) => { await ev(p, () => window.useBot()); for (const l of [19, 49, 59, 69, 99]) { await ev(p, (l) => { game.startLevel(l); return ff(() => game.world.stateT > 0.1); }, l); await ev(p, () => ff(() => game.world.combo > 1 || game.world.player.body.limp)); await s('L' + (l + 1)); } }, 'high'),
     open('slide', L, async (p, s) => { // slide tackle a lineman, then under a hurdle
-      await ev(p, () => { game.startLevel(19); game.intro = 1; game.bot = (w) => { const d = w.defenders[0], r = Math.hypot(d.x - w.player.x, d.z - w.player.z); return { go: true, steer: Math.max(-1, Math.min(1, (d.x - w.player.x) * 0.4)), act: r < 3.4 && !w.used ? (w.used = true, 'slide') : null }; }; return ff(() => game.world.player.move === 'slide' && game.world.player.moveT > 0.2); }); await s('go');
-      await ev(p, () => ff(() => game.world.defenders[0].swept)); await ev(p, () => draw(14)); await s('sweep');
+      await ev(p, () => { let big; const near = (w) => { const l = [...w.defenders].sort((a, b) => b.z - a.z); return l[0]?.kind === 'big' && Math.abs(l[0].x) < 3 && (!l[1] || l[0].z - l[1].z > 7) ? l[0] : null; }; for (let i = 0; i < 100 && !big; i++) { game.startLevel(i); big = near(game.world); } window.big = big; game.intro = 1; game.bot = (w) => { const d = big, r = Math.hypot(d.x - w.player.x, d.z - w.player.z); return { go: true, steer: Math.max(-1, Math.min(1, (d.x - w.player.x) * 1.6)), act: r < 3 && !w.used ? (w.used = true, 'slide') : null }; }; return ff(() => game.world.player.move === 'slide' && game.world.player.moveT > 0.2); }); await s('go');
+      await ev(p, () => ff(() => window.big.swept)); await ev(p, () => draw(14)); await s('sweep');
     }, 'medium'),
   ]);
   await b.close(); process.exit(bad ? 1 : 0);
