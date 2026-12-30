@@ -40,6 +40,7 @@ const MEMORY = 0.35, TAP = 0.18; // seconds a move is remembered if it comes too
 const early = (u) => 1 - (1 - u) ** 1.5; // the body keeps up with his feet
 export const COST = { left: 0.13, right: 0.13, spin: 0.2, jump: 0.14, slide: 0.17, stiff: 0.16, truck: 0 };
 const SWING = 3.8;      // radians a second the view comes round at most
+const WHIP = 7;           // metres a second the part of him that is hit gets thrown, at the hardest
 const BACK_LINE = 10 * YD; // behind your own end zone
 export const PLANE = -(GOAL - 0.36); // the near edge of the painted goal line, which belongs to the end zone
 
@@ -93,6 +94,24 @@ class Actor {
     S.leanV += ((L - S.lean) * 130 - S.leanV * 13) * dt; S.lean += S.leanV * dt; S.rollV += ((R - S.roll) * 130 - S.rollV * 13) * dt; S.roll += S.rollV * dt; S.dipV += (-S.dip * 210 - S.dipV * 15) * dt; S.dip += S.dipV * dt;
   }
   thump(v) { this.sprung.dipV += v; }
+  // Whiplash: a knock on joint j bends him about the place it landed, and he springs back. k: how hard, 0 to 1; from: which way it shoves him.
+  whip(j, k, from) {
+    if (this.body.limp) return; const W = this.whipped ??= { x: new Float64Array(NP), v: new Float64Array(NP), on: 0 }, s = Math.sin(this.yaw), c = Math.cos(this.yaw), r = from[0] * c + from[2] * s, f = from[0] * s - from[2] * c, V = W.v, K = k * 17;
+    const side = j === J.HEAD || j === J.CHEST || j === J.PELVIS ? 0 : j % 2 ? -1 : 1, i = side > 0 ? 1 : 0, tucked = this.isPlayer && side === this.hand; W.on = 1;
+    if (j < 9) { // above the belt: the shoulder goes, the hips stay, and the head comes after
+      V[0] += f * 0.5 * K; V[1] += r * 0.55 * K; V[2] += (side * f * 1.1 + r * 0.35) * K; V[15] += f * 0.7 * K;
+      for (const q of side ? [i] : [0, 1]) if (!(this.isPlayer && (q ? 1 : -1) === this.hand)) { V[11 + q] += 1.1 * K; V[9 + q] -= f * 1.1 * K; V[13 + q] -= 0.6 * K; }
+      if (tucked) V[11 + i] += 0.25 * K;
+    } else { // a leg is taken from under him: that knee goes, and he tips over it
+      V[5 + i] += 1.15 * K; V[3 + i] += (0.25 + f * 0.6) * K; V[7 + i] += side * r * 0.4 * K; V[1] += (side * 0.35 - r * 0.25) * K; V[0] += 0.4 * K; V[2] -= side * 0.4 * K;
+      const q = i ? 0 : 1; if (!(this.isPlayer && (q ? 1 : -1) === this.hand)) { V[11 + q] += 1.2 * K; V[13 + q] -= 0.5 * K; }
+    }
+  }
+  sway(dt) {
+    const W = this.whipped, q = this.q; if (!W?.on) return; let most = 0;
+    for (let i = 0; i < NP; i++) { const v = W.v[i] += (-W.x[i] * 125 - W.v[i] * 12.5) * dt; W.x[i] += v * dt; most = Math.max(most, Math.abs(W.x[i]), Math.abs(v) * 0.05); q[i] += clamp(W.x[i], -0.95, 0.95); }
+    q[5] = Math.max(0, q[5]); q[6] = Math.max(0, q[6]); q[13] = Math.max(0.05, q[13]); q[14] = Math.max(0.05, q[14]); if (most < 0.004) { W.on = 0; W.x.fill(0); W.v.fill(0); }
+  }
   // `kind` names the pose. Within one kind the body tracks it exactly, so a
   // stride keeps its full swing; a new kind is eased into at `rate`.
   aim(p, kind) {
@@ -106,7 +125,7 @@ class Actor {
     const k = Math.exp(-this.rate * dt), g = this.goal, c = this.cur, o = this.off; this.body.armK *= k;
     for (let i = 0; i < NP; i++) c[i] = (g[i] || 0) + (o[i] *= k);
     this.heft(dt); const q = this.q, S = this.sprung, d = this.y > 0.02 ? 0 : clamp(S.dip, -0.12, 0.7); q.set(c); // on top of the pose, and never part of it
-    if (this.posed !== 'dive' && this.posed !== 'up') { q[0] += S.lean + 0.3 * d; q[1] += S.roll; q[3] += 0.5 * d; q[4] += 0.5 * d; q[5] = Math.max(0, q[5] + d); q[6] = Math.max(0, q[6] + d); }
+    if (this.posed !== 'dive' && this.posed !== 'up') { q[0] += S.lean + 0.3 * d; q[1] += S.roll; q[3] += 0.5 * d; q[4] += 0.5 * d; q[5] = Math.max(0, q[5] + d); q[6] = Math.max(0, q[6] + d); this.sway(dt); }
     this.body.pose(q, this.x, this.y, this.z, this.yaw + this.spinYaw);
   }
   // Let physical displacement of the hips move the player, so shoves matter.
@@ -117,7 +136,7 @@ class Actor {
     const d = Math.exp(-5 * dt); this.px *= d; this.pz *= d;
   }
   goLimp() {
-    if (this.body.limp) return;
+    if (this.body.limp) return; if (this.whipped) { this.whipped.on = 0; this.whipped.x.fill(0); this.whipped.v.fill(0); }
     this.body.limp = true; this.body.muscle = 0; this.body.armK = 0; this.limpT = 0; this.restT = 0; this.shape = null;
     goDown(this.body, this.yaw + this.spinYaw);
     this.up = null; this.sore = this.worst(); // what he will be holding when he stops rolling
@@ -753,7 +772,7 @@ export class World {
       }
       const shove = clamp(dv * s * 0.5, 0, 3.2) * (a === p && p.move === 'truck' ? 0.1 : 1);
       a.px += h.nx * sg * shove; a.pz += h.nz * sg * shove;
-      this.hurt(a, dmg, dv, o);
+      this.hurt(a, dmg, dv, o, [h.nx * sg, h.ny * sg, h.nz * sg]);
       if (a.st === 'dive' && dv > 1) a.goLimp();
     }
     if (dv > 1.2) this.emit('hit', { v: dv, x: h.x, y: h.y, z: h.z, player: A === p });
@@ -773,17 +792,21 @@ export class World {
     const truck = a === this.player && a.move === 'truck' && o.im;
     if (!a.body.limp) {
       if (!o.im || o.mass > 30) { a.px += h.nx * Math.min(3, dv * 0.4); a.pz += h.nz * Math.min(3, dv * 0.4); }
-      this.hurt(a, dv * 0.17 * o.trip * (truck ? 0.15 : 1), dv, o);
+      this.hurt(a, dv * 0.17 * o.trip * (truck ? 0.15 : 1), dv, o, [h.nx, h.ny, h.nz]);
       if (a.st === 'dive' && !o.im) a.goLimp();
     }
     if (dv > 0.8) this.emit('prop', { v: dv, kind: o.kind, x: h.x, y: h.y, z: h.z, player: a === this.player });
   }
 
-  hurt(a, dmg, v, by) {
+  hurt(a, dmg, v, by, from) {
     if (dmg <= 0.01) return;
     a.balance -= dmg; if (v > 5) a.grime[4] = Math.min(1, a.grime[4] + 0.05);
     if (a === this.player && this.state === 'live' && a.balance > 0 && a.balance < 0.64 && dmg > 0.1 && !a.move && !a.trip && !this.grips.length && a.y <= 0.02 && a.speed > 4) a.trip = { t: 0 };
-    a.body.muscle = Math.max(0.15, Math.min(a.body.muscle, 1 - dmg * 1.1)); a.thump(Math.min(5, dmg * 9));
+    if (!a.body.limp) { // it lands somewhere: that part of him goes loose, and all of him a little
+      const kn = a.body.knock; let j = J.CHEST; for (let i = 0; i < N; i++) if (kn[i] > kn[j]) j = i;
+      const k = Math.min(1, dmg * 3.2), f = from ? WHIP * k : 0; a.body.jolt(j, k, f && from[0] * f, f && Math.max(-0.3, from[1] || 0) * f * 0.5, f && from[2] * f); a.body.muscle = Math.max(0.3, Math.min(a.body.muscle, 1 - dmg * 0.6)); if (from) a.whip(j, k, from);
+    }
+    a.thump(Math.min(5, dmg * 9));
     if (a.balance <= 0) {
       if (a === this.player) { if (this.state === 'live') this.tackled(v, by); } else { a.goLimp(); if (!(by === this.player)) this.emit('pileup', { d: a }); }
     }

@@ -43,6 +43,14 @@ const MIN = [
 ];
 const MAX = [[3, 9, 0.62], [4, 10, 0.62], [1, 9, 0.56], [1, 10, 0.56]];
 
+// Whiplash. A knock takes the strength out of the joint it lands on, less out of the ones next to it, and
+// leaves the rest of him alone. Legs come back first, or he would sit down; the head and arms are last.
+const LINK = [1, 2, 2, 1, 1, 3, 4, 5, 6, 2, 2, 9, 10, 11, 12]; // what each joint hangs from
+const MOST = [0.9, 0.8, 0.35, 0.93, 0.93, 0.97, 0.97, 0.98, 0.98, 0.45, 0.45, 0.75, 0.75, 0.85, 0.85]; // how loose each may get
+const BACK = [3.5, 5, 9, 4, 4, 3.5, 3.5, 3, 3, 9, 9, 8, 8, 7, 7]; // how fast its strength returns
+const FADE = [1, 0.75, 0.45, 0.2];
+const APART = LINK.map((_, a) => LINK.map((_, b) => { const up = (i) => { const u = [i]; while (i !== 2) u.push(i = LINK[i]); return u; }, A = up(a), B = up(b); for (let i = 0; i < A.length; i++) { const j = B.indexOf(A[i]); if (j >= 0) return i + j; } return 9; }));
+
 // How high his hips are in a pose, with whatever is lowest on the turf. The arms are left out of it.
 export function seat(q) {
   const cl = Math.cos(q[0]), cr = Math.cos(q[1]), hh = q[18] || 0; let low = -0.15; low = Math.min(low, cr * cl * SPINE - 0.19);
@@ -85,6 +93,7 @@ export class Body {
     }
     this.muscle = 1;
     this.tone = new Float64Array(N).fill(1); // 0 = that joint's muscles don't work
+    this.slack = new Float64Array(N); this.loose = 0; // strength knocked out of each joint, for a moment; and the most any has lost
     this.knock = new Float64Array(N);         // hardest raw contact per joint this step
     this.limp = false;
     this.friction = 0.5;
@@ -137,8 +146,15 @@ export class Body {
 
   snap() { this.x.set(this.target); this.prev.set(this.target); this.v.fill(0); }
 
+  // k: how hard, 0 to 1. vx, vy, vz: how the part it lands on is sent flying; what hangs from it follows late.
+  jolt(j, k, vx = 0, vy = 0, vz = 0) {
+    for (let i = 0; i < N; i++) { const f = FADE[APART[j][i]] || 0; if (!f) continue; this.slack[i] = Math.max(this.slack[i], Math.min(MOST[i], k * f)); if (vx || vz) this.knockOn(i, vx * f * f, vy * f * f, vz * f * f); }
+    this.loose = 1;
+  }
+
   predict(dt, rvx, rvy, rvz) {
-    const { x, v, prev, target } = this;
+    const { x, v, prev, target, slack } = this;
+    if (this.loose) { this.loose = 0; for (let i = 0; i < N; i++) { slack[i] = slack[i] < 0.01 ? 0 : slack[i] * (1 - BACK[i] * dt); if (slack[i] > this.loose) this.loose = slack[i]; } }
     const m = this.muscle, active = !this.limp;
     const damp0 = active ? 0.25 * m : 0;
     let mx = 0, my = 0, mz = 0;
@@ -147,7 +163,7 @@ export class Body {
     }
     const k = active ? 0.42 * m * m + 0.004 : 0;
     for (let i = 0; i < N; i++) {
-      const a = i * 3, tn = this.tone[i], kk = k * tn;
+      const a = i * 3, tn = this.tone[i] * (1 - slack[i]), kk = k * tn;
       if (active) {
         const damp = damp0 * tn; if (tn < 1) v[a + 1] -= G * (1 - tn) * dt;
         v[a] += (rvx - v[a]) * damp; v[a + 1] += (rvy - v[a + 1]) * damp; v[a + 2] += (rvz - v[a + 2]) * damp;
@@ -182,7 +198,7 @@ export class Body {
   solve() {
     const s = this.scale;
     for (const [i, j, r] of RIGID) this._pull(i, j, r * s, 0);
-    if (this.limp || this.muscle < 0.9) {
+    if (this.limp || this.muscle < 0.9 || this.loose > 0.1) {
       for (const [i, j, r] of MIN) this._pull(i, j, r * s, 1);
       for (const [i, j, r] of MAX) this._pull(i, j, r * s, 2);
       this._knees();
