@@ -2,9 +2,10 @@
 // { act: 'left' | 'right' | 'jump' | 'slide' } as soon as it is sure, once per
 // stroke. However the rest of the stroke curls, the way it set off is what counts.
 const LONG = 78, WAIT = 62;                      // called after this many px, or ms after it became a flick
+const PLAIN = 0.45;                              // or at once, when it is this close to straight across or straight up
 const STILL = 0.05;                              // px per ms: the thumb has stopped
 export const GAP = 60;                           // and so it has after this many ms without a sample
-export const REST = 260;                         // the thumb coming back is not a second flick
+export const REST = 300;                         // the thumb coming back is not a second flick
 // What makes a flick: how far, how fast (px per ms), below what speed it has not begun, and how long before a new one may start.
 // Where the thumb also steers it has to be brisk; where it only swipes, easy does it.
 const STEERS = { px: 34, speed: 0.42, creep: 0.2, open: 600 }, SWIPES = { px: 30, speed: 0.2, creep: 0.08, open: 2000 };
@@ -32,10 +33,11 @@ export class Swipe {
     if (this.armed && still) return this.call(t);
     this.push(t, x, y);
     if (!this.armed) { if (this.len > this.k.px && this.len / Math.max(8, t - this.from[0]) > this.k.speed) this.armed = t; else return null; }
-    return this.len > LONG || t - this.armed > WAIT ? this.call(t) : null;
+    return this.len > LONG || t - this.armed > WAIT || this.plain ? this.call(t) : null;
   }
   // The thumb has stopped but not lifted, and a still thumb sends nothing: call this when it has been quiet for a while.
   settle(t = this.near[this.near.length - 1][0]) { return this.armed && !this.called ? this.call(t) : null; }
   end() { return this.settle(); }
+  get plain() { const a = Math.abs(this.at[1] - this.from[1]), b = Math.abs(this.at[2] - this.from[2]); return (this.upright ? a : Math.min(a, b)) < PLAIN * (this.upright ? b : Math.max(a, b)); }
   get busy() { return !!(this.armed || this.called); }
 }

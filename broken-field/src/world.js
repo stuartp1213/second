@@ -22,19 +22,22 @@ export const DT = 1 / 120;
 // Every juke moves him the same distance in the same time and protects him just as well; only the look differs.
 // T: how long the body takes over it. turn: how the whole of him turns, on top of the pose, going left.
 export const JUKES = {
-  cut:   { T: 0.32, pose: Pose.juke, turn: () => 0 },
-  hop:   { T: 0.4, pose: Pose.hop, turn: () => 0 },
-  fake:  { T: 0.4, pose: Pose.fake, turn: (u) => 0.5 * Math.sin(Math.PI * Math.min(1, u / 0.5)) },
-  cross: { T: 0.4, pose: Pose.cross, turn: (u) => -0.85 * Math.sin(Math.PI * u) },
+  cut:   { T: 0.32, pose: (d, u) => Pose.juke(d, early(u)), turn: () => 0 },
+  hop:   { T: 0.4, pose: (d, u) => Pose.hop(d, early(u)), turn: () => 0 },
+  fake:  { T: 0.4, pose: (d, u) => Pose.fake(d, early(u)), turn: (u) => 0.5 * Math.sin(Math.PI * Math.min(1, u / 0.5)) },
+  cross: { T: 0.4, pose: (d, u) => Pose.cross(d, early(u)), turn: (u) => -0.85 * Math.sin(Math.PI * u) },
   spin:  { T: 0.48, pose: (d, u) => Pose.spin(u), turn: (u) => Math.PI * 2 * u * u * (3 - 2 * u) },
   // earned with medals (see locker.js)
-  stutter: { T: 0.44, pose: Pose.stutter, turn: () => 0 },
-  swim:  { T: 0.42, pose: Pose.swim, turn: (u) => -0.45 * Math.sin(Math.PI * Math.min(1, u / 0.7)) },
+  stutter: { T: 0.44, pose: (d, u) => Pose.stutter(d, early(u)), turn: () => 0 },
+  swim:  { T: 0.42, pose: (d, u) => Pose.swim(d, early(u)), turn: (u) => -0.45 * Math.sin(Math.PI * Math.min(1, u / 0.7)) },
   whirl: { T: 0.48, pose: Pose.whirl, turn: (u) => Math.PI * 2 * u * u * (3 - 2 * u) },
 };
 export const STARTERS = ['cut', 'hop', 'fake', 'cross', 'spin'];
 const FINE = 0.25; // seconds from contact: leave a move this late and time stands still
-const SIDESTEP = 0.32;
+const SIDESTEP = 0.32, OFF = 0.22; // he is quickest a fifth of the way through: gone at once, and the rest of it is landing
+const dart = (u) => (u < OFF ? Math.sin(Math.PI / 2 * u / OFF) : Math.cos(Math.PI / 2 * (u - OFF) / (1 - OFF)));
+const MEMORY = 0.35, TAP = 0.18; // seconds a move is remembered if it comes too soon; hammering is forgotten faster
+const early = (u) => 1 - (1 - u) ** 1.5; // the body keeps up with his feet
 export const COST = { left: 0.13, right: 0.13, spin: 0.2, jump: 0.14, slide: 0.17, stiff: 0.16, truck: 0 };
 const SWING = 3.8;      // radians a second the view comes round at most
 const BACK_LINE = 10 * YD; // behind your own end zone
@@ -286,8 +289,9 @@ export class World {
     p.caught = held > 0;
 
     if (inp.act === 'stiff' && live && (held || this.t - p.fight < 0.45)) { if (held) this.shove(); } // the last of the hammering is not a stiff arm
-    else if (inp.act) { p.buffer = inp.act; p.bufT = 0.18; }
-    if (live && p.buffer && p.bufT > 0 && !p.move && p.cool <= 0 && p.y <= 0.02) this.startMove(p.buffer);
+    else if (inp.act) { p.buffer = inp.act; p.bufT = inp.act === 'stiff' ? TAP : MEMORY; }
+    const swerve = p.buffer === 'left' || p.buffer === 'right', arm = p.move === 'stiff' && p.moveT > 0.12; // he can drop a stiff arm to juke
+    if (live && p.buffer && p.bufT > 0 && (swerve && (arm || (!p.move && p.last === 'stiff')) || (!p.move && p.cool <= 0)) && p.y <= 0.02) this.startMove(p.buffer);
     else if (p.bufT <= 0) p.buffer = null;
 
     const muddy = this.mud.some((m) => ((p.x - m.x) / m.rx) ** 2 + ((p.z - m.z) / m.rz) ** 2 < 1);
@@ -328,7 +332,7 @@ export class World {
         const d = p.move === 'left' ? -1 : 1, T = SIDESTEP;
         p.lat = d * 9.6 * (0.7 + 0.3 * grip) * (0.7 + 0.48 * agility(p.moveV)) // a flat-out cut is a shallow one
            * (1 - 0.35 * this.sev(d < 0 ? 'legR' : 'legL')) // you cut off the far leg
-           * Math.sin(Math.PI * Math.min(1, t / T));
+           * dart(Math.min(1, t / T));
         const S = JUKES[p.style], u = Math.min(1, t / S.T); p.spinYaw = -d * S.turn(u); if (t >= T) p.lat = 0;
         if (t >= S.T) { p.spinYaw = 0; this.endMove(SIDESTEP + 0.16 - S.T); }
       } else if (p.move === 'spin') {
@@ -338,7 +342,7 @@ export class World {
         if (t >= T) { p.spinYaw = 0; this.endMove(0.22); }
       } else if (p.move === 'jump') {
         p.vy -= 13.5 * dt; p.y += p.vy * dt;
-        if (p.y <= 0 && t > 0.1) { p.y = 0; p.vy = 0; p.thump(9); this.endMove(0.12); this.emit('land'); }
+        if (p.y <= 0 && t > 0.1) { p.y = 0; p.vy = 0; p.thump(9); this.endMove(p.buffer && p.bufT > 0 ? 0 : 0.12); this.emit('land'); }
       } else if (p.move === 'truck' && t > 1.5) this.endMove(0.1);
       else if (p.move === 'slide' && t > p.slideT) { this.endMove(0.28); p.speed = Math.min(p.speed, 5.2); }
       else if (p.move === 'stiff' && t > 0.62) this.endMove(0.35);
