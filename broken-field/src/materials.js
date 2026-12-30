@@ -2,9 +2,9 @@
 // sun, the floodlights and the sky, and everything fades into the same air.
 import * as T from '../vendor/three.module.min.js';
 
-const V3 = () => ({ value: new T.Vector3() });
+const grey = () => { const t = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return { value: t }; }, V3 = () => ({ value: new T.Vector3() });
 // Set once per level by sky.js, moved on every frame by view.js.
-export const AIR = { uTime: { value: 0 }, uAirCol: V3(), uAirSun: V3(), uAirDir: V3(), uAirK: { value: new T.Vector4(0.004, 0.03, 1, 0) }, uFlash: { value: 0 }, uNoise: { value: null }, uWet: { value: 0 } };
+export const AIR = { uTime: { value: 0 }, uAirCol: V3(), uAirSun: V3(), uAirDir: V3(), uAirK: { value: new T.Vector4(0.004, 0.03, 1, 0) }, uFlash: { value: 0 }, uNoise: { value: null }, uGround: grey(), uStone: grey(), uWet: { value: 0 } };
 
 // Distance and height haze with light scattered towards the eye, blue going
 // first: uAirK = density at the ground, how fast it thins with height, how
@@ -46,3 +46,6 @@ export function noiseData(n = 256) {
   return o;
 }
 export function noise() { if (AIR.uNoise.value) return; const t = new T.DataTexture(noiseData(), 256, 256); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; AIR.uNoise.value = t; }
+// Scanned grass and concrete, packed by tools/ground.py. Fetched once, before the first ground is built.
+const scan = (name) => new Promise((yes, no) => new T.TextureLoader().load(new URL(`../art/${name}.jpg`, import.meta.url).href, (t) => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; yes(t); }, undefined, () => no(new Error(`no picture ${name}`))));
+export const scans = () => Promise.all([scan('ground'), scan('stone')]).then(([g, s]) => { AIR.uGround.value = g; AIR.uStone.value = s; });

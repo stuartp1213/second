@@ -36,15 +36,14 @@ export function skyMap(L) {
 
 const DOME = {
   vs: 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }',
-  fs: `varying vec3 vDir; uniform sampler2D uSky; uniform vec3 uDisc, uCloud, uCloudDark; uniform vec4 uC; uniform float uStars; ${AIR_GLSL}
-  float cover(vec2 p) { return texture2D(uNoise, p).r * .68 + texture2D(uNoise, p * 2.7 + .31).g * .32; }
+  fs: `varying vec3 vDir; uniform sampler2D uSky; uniform vec3 uDisc, uCloud, uCloudDark; uniform vec4 uC; uniform sampler2D uDeck; uniform float uStars, uTurn; ${AIR_GLSL}
   void main() {
     vec3 d = normalize(vDir); float y = max(d.y, 0.), m = max(0., dot(d, uAirDir));
     vec3 c = texture2D(uSky, vec2(atan(d.x, -d.z) / 6.2831853 + .5, sqrt(y) * .975 + .0125)).rgb;
     float hide = 0.;
-    if (d.y > .012) { // one deck of cloud, lit from the sun's side
-      vec2 p = d.xz / (d.y + .13) * uC.y + uTime * uC.w * vec2(.0011, .0007); float n = cover(p), a = smoothstep(uC.x, uC.x + uC.z, n), toSun = smoothstep(uC.x, uC.x + uC.z * 1.5, cover(p + uAirDir.xz * .018 + vec2(0., .006)));
-      vec3 lit = mix(uCloud, uCloudDark, toSun * .85) + uAirSun * pow(m, 5.) * (1. - toSun) * 1.4; hide = a * smoothstep(.012, .11, d.y); c = mix(c, lit * (1. + 5. * uFlash), hide);
+    if (d.y > .004 && uC.y > 0.) { // photographed cloud, in this level's colours
+      vec2 q = texture2D(uDeck, vec2(fract(atan(d.x, -d.z) / 6.2831853 * uTurn + uC.x + uTime * uC.w * .00016), min(asin(d.y) / 1.0472, .998))).rg; float warm = pow(m, 6.);
+      vec3 lit = mix(uCloudDark, uCloud, smoothstep(.12, .82, q.g)) + uAirSun * warm * q.g * q.g * 2.; hide = q.r * uC.y * smoothstep(.004, .1, d.y) * smoothstep(1., .8, asin(d.y) / 1.0472 * uC.z); c = mix(c, lit * (1. + 5. * uFlash), hide);
     }
     if (uStars > 0. && d.y > .02) { vec2 g = vec2(atan(d.x, d.z) * 60., d.y * 95.), id = floor(g); vec4 r = texture2D(uNoise, (id + .5) / 256.); vec2 o = fract(g) - .5 - (r.ra - .5) * .6; c += uStars * smoothstep(.13, .0, length(o)) * step(.93, fract(r.a * 7.3 + r.g * 3.1)) * (.6 + .4 * sin(uTime * 3. + r.a * 40.)) * smoothstep(.05, .4, d.y) * (1. - hide); }
     c += uDisc * smoothstep(uDisc.x > 40. ? .99955 : .9997, .99985, m) * (1. - hide * .96);
@@ -53,10 +52,15 @@ const DOME = {
   }`,
 };
 
+// Three photographed skies, cut out by tools/skies.py. The number says where the photo's own sun was, as a share of the way round.
+const SUN = { fair: 0.594, evening: 0.605, heavy: 0.467 }, decks = {};
+const picture = (n) => { const t = new T.TextureLoader().load(new URL(`../art/sky-${n}.jpg`, import.meta.url).href); t.wrapS = T.RepeatWrapping; t.minFilter = T.LinearFilter; t.generateMipmaps = false; return t; };
+
 export class Sky {
   constructor(renderer) {
+    for (const n in SUN) decks[n] ||= picture(n); // all three straight away, so that none is missing when its level comes up
     this.pmrem = new T.PMREMGenerator(renderer);
-    this.mat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth, vertexShader: DOME.vs, fragmentShader: DOME.fs, uniforms: { ...AIR, uSky: { value: null }, uDisc: { value: new T.Vector3() }, uCloud: { value: new T.Vector3() }, uCloudDark: { value: new T.Vector3() }, uC: { value: new T.Vector4() }, uStars: { value: 0 } } });
+    this.mat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth, vertexShader: DOME.vs, fragmentShader: DOME.fs, uniforms: { ...AIR, uSky: { value: null }, uDeck: { value: null }, uTurn: { value: 1 }, uDisc: { value: new T.Vector3() }, uCloud: { value: new T.Vector3() }, uCloudDark: { value: new T.Vector3() }, uC: { value: new T.Vector4() }, uStars: { value: 0 } } });
     this.dome = new T.Mesh(new T.SphereGeometry(1, 32, 20), this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = 5; // last of the solids, so only what shows is shaded
     this.dome.onBeforeRender = (r, s, cam) => { this.dome.matrixWorld.makeScale(100, 100, 100).setPosition(cam.position); this.dome.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, this.dome.matrixWorld); };
   }
@@ -64,7 +68,8 @@ export class Sky {
   set(L, lamps) {
     const s = skyMap(L), u = this.mat.uniforms, k = L.sky; u.uSky.value?.dispose(); u.uSky.value = s.map; this.sun = s.dir;
     AIR.uAirCol.value.fromArray(s.mean).multiplyScalar(k.air ?? 0.9); AIR.uAirSun.value.fromArray(s.sun).lerp(new T.Vector3(...lin(L.sun)).multiplyScalar(k.glow), 0.6); AIR.uAirDir.value.fromArray(s.dir); AIR.uAirK.value.set(...L.air);
-    u.uDisc.value.fromArray(lin(L.sun)).multiplyScalar(k.disc); u.uCloud.value.fromArray(lin(L.clouds)).multiplyScalar(k.cloud[2]); u.uCloudDark.value.fromArray(lin(L.shade)).multiplyScalar(k.cloud[2] * 0.8); u.uC.value.set(k.cloud[0], k.cloud[1], 0.34, k.cloud[3] ?? 1); u.uStars.value = L.night ? 1.6 : 0;
+    u.uDisc.value.fromArray(lin(L.sun)).multiplyScalar(k.disc); u.uCloud.value.fromArray(lin(L.clouds)).multiplyScalar(k.cloud[2]); u.uCloudDark.value.fromArray(lin(L.shade)).multiplyScalar(k.cloud[2] * (k.cloud[0] === 'heavy' ? 0.6 : 0.8)); const deck = k.cloud[0], turn = u.uTurn.value = deck === 'evening' ? -1 : 1, at = turn * Math.atan2(s.dir[0], -s.dir[2]) / (2 * PI); // turned so that its best side is up the pitch
+     u.uDeck.value = decks[deck]; u.uC.value.set(SUN[deck] - at, k.cloud[1], deck === 'heavy' ? 0.5 : 1, k.cloud[3] ?? 1); u.uStars.value = L.night ? 1.6 : 0;
     // what shiny things see: this sky, the grass below, dark stands around and the lamps
     const sc = new T.Scene(), dome = new T.Mesh(this.dome.geometry, this.mat), add = (g, c, x = 0, y = 0, z = 0) => { const m = new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide })); m.material.color.setRGB(...c); m.position.set(x, y, z); sc.add(m); return m; };
     dome.scale.setScalar(100); dome.frustumCulled = false; sc.add(dome); const disc = u.uDisc.value.clone(); u.uDisc.value.multiplyScalar(0); // the sun itself is a light already

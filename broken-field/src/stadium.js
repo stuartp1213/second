@@ -6,6 +6,7 @@ import { HERO, KITS } from './looks.js';
 import { AIR, lit, flat, sheer, canvas } from './materials.js';
 import { buildCrowd, HYPE, HOME } from './crowd.js';
 import { TOWN, buildTown } from './town.js';
+import { paintTurf, TURF, grass, TILE } from './turf.js';
 
 export const css = (h) => '#' + h.toString(16).padStart(6, '0'), FONT = '"Lilita One", "Arial Black", Impact, sans-serif';
 export const box = (x, y, z, px = 0, py = 0, pz = 0) => new T.BoxGeometry(x, y, z).translate(px, py, pz);
@@ -14,59 +15,9 @@ export const cap = (r, l, sx = 1, sz = 1) => new T.CapsuleGeometry(r, l, 5, 14).
 export const ball = (r, x = 1, y = 1, z = 1) => new T.SphereGeometry(r, 18, 12).scale(x, y, z);
 export const merge = (l) => mergeGeometries(l.map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'color'].includes(k)) n.deleteAttribute(k); return n; }));
 export const tint = (g, hex) => { const n = g.index ? g.toNonIndexed() : g, c = hex.isColor ? hex : new T.Color(hex), a = new Float32Array(n.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } n.setAttribute('color', new T.BufferAttribute(a, 3)); return n; };
-export const MIRROR = { uReflect: { value: null }, uMirror: { value: new T.Matrix4() }, uGloss: { value: 0 } };
 export { HYPE };
-export const FEET = { value: new T.Vector3() };
-const D = HALF_W + 7, MID = -GOAL / 2, WD = HALF_W * 2 + 3, TILE = 15, C = new T.Color(), M = new T.Matrix4(), V = new T.Vector3();
-
-function paintTurf(L, big) {
-  const t = canvas(big ? 2048 : 1024, 4096, (c, w, h) => {
-    const X_ = (m) => (m + WD / 2) / WD * w, Y_ = (yd) => h - (yd + 12) / 124 * h, yd = h / 124, m1 = w / WD, k = w / 1024, ink = L.ink || '#f6f8f4';
-    for (let i = -12; i < 112; i += 5) { c.fillStyle = css(((i + 60) / 5 | 0) % 2 ? L.grassA : L.grassB); c.fillRect(0, Y_(i + 5), w, yd * 5 + 1); }
-    for (const [y, far] of [[100, 1], [-10, 0]]) {
-      c.fillStyle = css(L.end); c.fillRect(X_(-HALF_W), Y_(y + 10), HALF_W * 2 * m1, yd * 10); c.textAlign = 'center'; c.textBaseline = 'middle';
-      if (far) { const cols = [0xffc414, 0x12b8a8, null]; [...BANDS].reverse().forEach(([bw], i) => { const q = 2 - i, W = Math.min(bw, HALF_W); if (cols[q]) { c.fillStyle = css(cols[q]); c.fillRect(X_(-W), Y_(110), W * 2 * m1, yd * 10); } }); c.fillStyle = '#fff'; for (const b of [2.6, 7.4]) for (const s of [-1, 1]) c.fillRect(X_(s * b) - 6 * k, Y_(110), 12 * k, yd * 10); let from = 0; for (const [bw, pts] of BANDS) { const W = Math.min(bw, HALF_W), mid = (from + W) / 2; for (const s of from ? [-1, 1] : [0]) { c.save(); c.translate(X_(s * mid), Y_(105) + 6); c.scale(k, 1); c.font = `${from ? 96 : 130}px ${FONT}`; c.fillStyle = from ? '#fff' : '#1a1433'; c.fillText(pts, 0, 0); c.restore(); } from = W; } }
-      else { c.save(); c.translate(w / 2, Y_(y + 5) + 8); c.scale(k, 1); c.fillStyle = '#fff'; c.font = `170px ${FONT}`; c.fillText('GO GO GO', 0, 0, 860); c.restore(); }
-    }
-    c.fillStyle = ink; for (let y = 0; y <= 100; y += 5) c.fillRect(X_(-HALF_W), Y_(y) - 4, HALF_W * 2 * m1, y % 100 ? 7 : 16);
-    for (let y = 1; y < 100; y++) for (const x of [-HALF_W + 0.5, -4, 4, HALF_W - 0.5]) c.fillRect(X_(x) - 12 * k, Y_(y) - 2, 24 * k, 5);
-    c.fillRect(X_(-HALF_W) - 34 * k, 0, 34 * k, h); c.fillRect(X_(HALF_W), 0, 34 * k, h); c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (let y = 10; y < 100; y += 10) for (const s of [-1, 1]) { c.save(); c.translate(X_(s * 8.7), Y_(y) + 6); c.scale(k, 1); c.font = `150px ${FONT}`; c.fillText(y <= 50 ? y : 100 - y, 0, 0); c.restore(); }
-  });
-  t.anisotropy = 8; return t;
-}
-
-const PUDDLE = 'float puddle(vec2 g) { return smoothstep(.54, .66, texture2D(uNoise, g * .031 + .13).g + .1 * texture2D(uNoise, g * .21).r); }';
-const TURF = { key: 'turf', uniforms: MIRROR, fs: `uniform sampler2D uReflect; uniform mat4 uMirror; uniform float uGloss; float gR = .95, gPud = 0., gPaint = 0.; ${PUDDLE}`, f: [
-  ['map_fragment', `#include <map_fragment>
-    vec2 g = vAir.xz; float n1 = texture2D(uNoise, g * .9).r, n2 = texture2D(uNoise, g.yx * 3.7).g, n3 = texture2D(uNoise, g * .023).r, n4 = texture2D(uNoise, g * 9.).a, wear = texture2D(uNoise, g * .057 + .4).g;
-    vec3 k = diffuseColor.rgb; gPaint = smoothstep(.12, .5, min(k.r, min(k.g, k.b))); float close = 1. / (1. + .004 / (gl_FragCoord.w * gl_FragCoord.w)), blades = mix(1., .5 + .5 * n2 + .55 * n4, close);
-    #ifdef SNOWY
-    diffuseColor.rgb = k * (.9 + .16 * n1) * mix(1., .94 + .1 * n2, close); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .3, .13), .5 * smoothstep(.62, .85, wear) * (1. - gPaint)); gR = .8;
-    #else
-    diffuseColor.rgb = k * (.74 + .5 * n1) * mix(blades, 1., .55 * gPaint) * (.8 + .42 * n3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .11, .055) * (.7 + .7 * n2), .55 * smoothstep(.66, .88, wear + .12 * n2 - .06) * (1. - .6 * gPaint));
-    #endif
-    gPud = puddle(g) * uWet; diffuseColor.rgb *= 1. - .3 * uWet - .28 * gPud; gR = mix(gR, .55, uWet); gR = mix(gR, .09, gPud);`],
-  ['roughnessmap_fragment', 'float roughnessFactor = gR;'],
-  ['normal_fragment_maps', `{ vec2 g = vAir.xz; float c = 1. - gPud * .93, near = 1. / (1. + .01 / (gl_FragCoord.w * gl_FragCoord.w)); vec2 q = (texture2D(uNoise, g * 2.3).rg - .5) * 1.1 * c * near + (texture2D(uNoise, g * .8 + uTime * vec2(.21, .13)).rg - .5) * .07 * gPud; normal = normalize((viewMatrix * vec4(normalize(vec3(q.x, 1., q.y)), 0.)).xyz); }`],
-  ['opaque_fragment', `if (uGloss > 0.) { vec3 v = normalize(cameraPosition - vAir); vec2 wob = (texture2D(uNoise, vAir.xz * 1.7 + uTime * vec2(.11, .17)).rg - .5); vec4 q = uMirror * vec4(vAir, 1.); vec2 uv = q.xy / q.w * .5 + .5 + wob * mix(vec2(.03, .11), vec2(.006, .012), gPud); float lod = mix(3., .6, gPud), F = .04 + .96 * pow(1. - clamp(v.y, 0., 1.), 4.); vec3 r = textureLod(uReflect, uv, lod).rgb * .5 + .25 * textureLod(uReflect, uv + vec2(0., .02), lod + .8).rgb + .25 * textureLod(uReflect, uv - vec2(0., .02), lod + .8).rgb; outgoingLight = mix(outgoingLight, r, clamp(F * uGloss * mix(.42, 1.3, gPud), 0., .9)); }
-    #ifdef SNOWY
-    { vec3 s = texture2D(uNoise, vAir.xz * 5.3).rga; float gl = step(.965, fract(s.z + dot(normalize(cameraPosition - vAir), vec3(3.1, 1.7, 2.3)))) * step(.55, s.x); outgoingLight += gl * .9 * directLight.color * step(.03, gl_FragCoord.w); }
-    #endif
-    #include <opaque_fragment>`],
-] };
-
-// Real blades near the camera, coloured from the pitch beneath them.
-function grass(L, map, n) {
-  const g = new T.InstancedBufferGeometry(), p = [], nr = [], blade = (x, z, h, lx, lz, a) => { const w = 0.0085, c = Math.cos(a) * w, s = Math.sin(a) * w; p.push(x - c, 0, z - s, x + c, 0, z + s, x + lx, h, z + lz); for (let i = 0; i < 3; i++) nr.push(0, 1, 0); };
-  for (let i = 0; i < 5; i++) { const a = i * 2.4, r = 0.012 + 0.016 * i; blade(Math.cos(a) * r, Math.sin(a) * r, 0.045 + 0.014 * (i % 3), Math.cos(a) * 0.03, Math.sin(a) * 0.03, a * 1.7); }
-  g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(nr), 3)); g.setAttribute('seed', new T.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, () => Math.random()), 4)); g.instanceCount = n;
-  const at = { value: new T.Vector3() }, m = new T.Mesh(g, lit({ side: T.DoubleSide, roughness: 0.7 }, { key: 'grass', uniforms: { uTurf: { value: map }, uAt: at, uFeet: FEET }, vs: `attribute vec4 seed; uniform sampler2D uTurf; uniform vec3 uAt, uFeet; uniform float uTime; varying vec4 vBlade;`, fs: 'varying vec4 vBlade;',
-    v: [['begin_vertex', `vec2 at = mod(seed.xy * ${TILE.toFixed(1)} - uAt.xz, ${TILE.toFixed(1)}) - ${(TILE / 2).toFixed(1)} + uAt.xz; float far = distance(at, cameraPosition.xz), tall = (.55 + .75 * seed.w) * smoothstep(${(TILE * 0.95).toFixed(1)}, ${(TILE * 0.45).toFixed(1)}, far) * step(abs(at.x), ${(WD / 2 - 0.05).toFixed(2)}); float q = seed.z * 6.283, cq = cos(q), sq = sin(q); vec3 transformed = vec3(cq * position.x - sq * position.z, position.y, sq * position.x + cq * position.z) * tall; transformed.y *= tall;
-      float tip = step(.01, position.y); vec2 sway = vec2(sin(uTime * 2.1 + at.x * .8 + at.y * .3), cos(uTime * 1.7 + at.y * .7)) * .010, off = at - uFeet.xz; sway += normalize(off + 1e-4) * .05 * smoothstep(.55, .1, length(off)); transformed.xz += sway * tip * tall + at; vec3 col = texture2D(uTurf, vec2((at.x + ${(WD / 2).toFixed(3)}) / ${WD.toFixed(3)}, (${(12 * YD).toFixed(3)} - at.y) / ${(124 * YD).toFixed(3)})).rgb; vBlade = vec4(col * (.8 + .5 * seed.w), tip);`]],
-    f: [['color_fragment', 'vec4 vG = clamp(vBlade, 0., 1.); float wh = min(vG.r, min(vG.g, vG.b)); diffuseColor.rgb = vG.rgb * mix(.45, 1.5, vG.w) * mix(vec3(1.), vec3(1.1, 1.05, .8), vG.w * (1. - smoothstep(.1, .4, wh))) * (1. - .3 * uWet);'], ['normal_fragment_maps', 'normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);'], ['emissivemap_fragment', 'totalEmissiveRadiance += vG.rgb * uAirSun * pow(max(0., dot(normalize(vAir - cameraPosition), uAirDir)), 3.) * vG.w * .9;']] }));
-  m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 3; m.userData.at = at; return m;
-}
+export { MIRROR, FEET } from './turf.js';
+const D = HALF_W + 7, MID = -GOAL / 2, WD = HALF_W * 2 + 3, C = new T.Color(), M = new T.Matrix4(), V = new T.Vector3();
 
 const SLOGANS = [['GRIDBLOCKED', 0xff4a14], ['RUN IT BACK', 0x5424d8], ['KEEP YOUR FEET', 0x0098a8], ['NO WHISTLE', 0xff1c5c], ['STAY LOW', 0x1c52e0], ['100 YARDS', 0xffb000]];
 const ledStrip = (list) => canvas(2048, 64, (c, w, h) => { list.forEach(([s, col], i) => { const x = i * w / 6; c.fillStyle = css(col); c.fillRect(x, 0, w / 6 + 1, h); c.fillStyle = 'rgba(0,0,0,.25)'; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(x + k * 14, 0); c.lineTo(x + k * 14 + 7, 0); c.lineTo(x + k * 14 + 27, h / 2); c.lineTo(x + k * 14 + 7, h); c.lineTo(x + k * 14, h); c.lineTo(x + k * 14 + 20, h / 2); c.fill(); } c.fillStyle = '#fff'; c.font = `44px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x + w / 12 + 24, h / 2 + 3, w / 6 - 100); }); });
@@ -80,7 +31,7 @@ export function buildStadium(L, q, venue = 'bowl', colours = {}) {
   const W = VENUES[venue] || VENUES.bowl, home = colours.home || [HERO.jersey, HERO.trim], away = colours.away || [KITS.violet.jersey, KITS.violet.trim], town = venue === 'town';
   const g = new T.Group(), out = { g }, night = L.night || L.storm, add = (geo, mat, x = 0, y = 0, z = 0, mirror = false) => { if (geo.isObject3D) { g.add(geo); return geo; } const m = new T.Mesh(geo, mat); m.position.set(x, y, z); if (mirror) m.layers.enable(1); g.add(m); return m; };
   // pitch
-  const map = paintTurf(L, q.big), turf = add(new T.PlaneGeometry(WD, 124 * YD).rotateX(-Math.PI / 2), lit({ map }, { ...TURF, key: 'turf' + (L.weather === 'snow' ? 's' : '') }), 0, 0, MID); if (L.weather === 'snow') turf.material.defines.SNOWY = ''; turf.receiveShadow = true; turf.renderOrder = 4;
+  const map = paintTurf(L, q.big, venue), turf = add(new T.PlaneGeometry(WD, 124 * YD).rotateX(-Math.PI / 2), lit({ map }, { ...TURF, key: 'turf' + (L.weather === 'snow' ? 's' : '') }), 0, 0, MID); if (L.weather === 'snow') turf.material.defines.SNOWY = ''; turf.receiveShadow = true; turf.renderOrder = 4;
   if (q.grass) { out.grass = grass(L, map, L.weather === 'snow' ? q.grass * 0.22 | 0 : q.grass); g.add(out.grass); }
   // the surround has a hole where the pitch goes, so it can never show through
   const hw = WD / 2 - 0.05, hl = 62 * YD - 0.05, strip = (x0, x1, z0, z1) => new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
