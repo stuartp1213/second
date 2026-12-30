@@ -44,7 +44,7 @@ let bad = 0;
     }),
     open('drive', L, async (p, s) => { // a bot clears level 1 end to end
       await p.tap('#play'); await ev(p, () => ff(() => game.mode === 'play' && game.intro > 0.35)); await s('flyover'); await ev(p, () => ff(() => game.intro >= 1)); await s('ready');
-      await ev(p, () => window.useBot()); await ev(p, () => ff(() => game.world.combo > 1)); await s('evade');
+      await ev(p, () => window.useBot()); await ev(p, () => ff(() => game.world.defenders.some((d) => d.st === 'commit' || d.st === 'dive') || game.world.state === 'td')); await s('evade');
       await ev(p, () => ff(() => game.world.state === 'td' && game.world.stateT > 1.4)); await s('td');
       await ev(p, () => ff(() => game.mode === 'result', 400)); await p.waitForTimeout(500); await s('result');
       console.log('  saved:', await ev(p, () => localStorage.getItem('broken-field-1')));
@@ -56,7 +56,7 @@ let bad = 0;
       await ev(p, () => ff(() => game.mode === 'replay' && game.rep.t > game.rep.hit + 0.02)); await ev(p, () => draw(70)); await s('replay');
       await p.touchscreen.tap(300, 200); await ev(p, () => ff(() => game.mode === 'play' && game.world.state === 'ready'));
       console.log('  bruising after a tackle:', await ev(p, () => game.hurt), 'injuries', await ev(p, () => JSON.stringify(game.inj)));
-      await ev(p, () => { game.inj = { legL: 1, legR: 0, armL: 0, armR: 1, ribs: 0.6 }; game.power = 1; game.startWave(true); return ff(() => game.world.stateT > 0.5); });
+      await ev(p, () => { game.inj = { legL: 1, legR: 0, armL: 0, armR: 1, ribs: 0.6 }; game.power = 1; game.kickOff(true); return ff(() => game.world.stateT > 0.5); });
       await p.touchscreen.tap(100, 200); await ev(p, () => ff(() => game.world.yards > 5)); await p.waitForTimeout(600); await s('hurt'); await ev(p, () => { const v = game.view, w = game.world.player; v.frame(game.snap, { n: 1 + game.world.defenders.length, kinds: game.kinds, held: true, hand: w.hand, injuries: { legL: 2, legR: 1, armL: 1, armR: 2, ribs: 1 } }, 0.0001, (v) => { v.camPos.set(w.x + 1.5, 1.3, w.z - 2.6); v.camAt.set(w.x, 0.9, w.z); }); }); await s('wounds');
       await p.tap('#pauseBtn'); await s('pause'); await p.tap('#resume');
       await ev(p, () => { game.hurt = 99; return ff(() => { if (game.mode === 'replay') game.rep.t = 99; return game.mode === 'result'; }); }); await p.waitForTimeout(500); await s('over');

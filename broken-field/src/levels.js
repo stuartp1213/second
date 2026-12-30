@@ -57,8 +57,6 @@ export const PATTERNS = {
   bodyguard: (y, r) => [{ k: 'big', x: at(r, 2), y }, { k: 'missile', x: at(r, 6), y: y + 8, wake: 25 }],
 };
 
-export const WAVES = 3;
-
 const NEED = { backer: 6, diver: 6, big: 6.6, missile: 9 }, MEN = new Set(['backer', 'diver', 'missile', 'big', 'sled', 'mud']);
 export function layout(names, seed, R = null, n = 0) {
   const r = rng(seed), out = [], c = names.length, rows = [];
@@ -73,13 +71,13 @@ export function layout(names, seed, R = null, n = 0) {
   if (n) out.push(...panels(R, rows, n, rng(seed + 9001)));
   return out.filter((o) => o.y < 97).map((o) => ({ ...o, x: Math.max(-HALF_W + 1.2, Math.min(HALF_W - 1.2, o.x)) }));
 }
-// The red ground for a drive, or nothing on an open field. Slippery days get more room.
-export const routeFor = (li, wi) => route(LEVELS[li].routes?.[wi], (li + wi) % 2 ? 1 : -1, LEVELS[li].room ?? 1);
+// The red ground on a level, or nothing on an open field. Slippery days get more room.
+export const routeFor = (li) => route(LEVELS[li].route, li % 2 ? 1 : -1, LEVELS[li].room ?? 1);
 
-export function waveSetup(li, wi) {
-  const s = LEVELS[li];
-  const R = routeFor(li, wi);
-  return { items: layout(s.waves[wi].split(' '), 1000 * (li + 1) + 37 * wi, R, s.panels?.[wi] || 0), route: R, skill: s.skill + wi * 0.01, grip: s.grip ?? 1, look: s.look, venue: s.venue, team: s.team, foe: s.foe, tip: s.tips?.[wi] || null };
+// One level, one drive.
+export function levelSetup(li) {
+  const s = LEVELS[li], R = routeFor(li);
+  return { items: layout(s.drive.split(' '), 1000 * (li + 1), R, s.panels || 0), route: R, skill: s.skill, grip: s.grip ?? 1, look: s.look, venue: s.venue, team: s.team, foe: s.foe, tip: s.tip || null };
 }
-// Scores for bronze, silver and gold. Only ever lowered, so that changing a level never takes a medal away from anybody.
+// Scores for bronze, silver and gold.
 export const medals = (li) => LEVELS[li].medals;

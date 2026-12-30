@@ -1,22 +1,22 @@
 // The hundred levels as planned by hand: names, grounds, weather, opponents, what each chapter is made of, and how hard each one ought to be.
 // tools/campaign.mjs fills in the drives and writes src/campaign.js.
-// Each level: name | look | ground | opponents | one line about it | what to explain, drive by drive (~ for nothing) | anything it must have
-const CH = (name, blurb, mix, shapes, text) => ({ name, blurb, mix, shapes, levels: text.trim().split('\n').map((l) => { const [n, look, venue, foe, line, tips = '', must = ''] = l.split('|').map((q) => q.trim()); return { name: n, look, venue, foe, blurb: line, tips: tips.split(' ').filter(Boolean).map((t) => (t === '~' ? null : t)), must: must.split(' ').filter(Boolean) }; }) });
+// Each level is one drive: name | look | ground | opponents | one line about it | what to explain | anything it must have
+const CH = (name, blurb, mix, shapes, text) => ({ name, blurb, mix, shapes, levels: text.trim().split('\n').map((l) => { const [n, look, venue, foe, line, tips = '', must = ''] = l.split('|').map((q) => q.trim()); return { name: n, look, venue, foe, blurb: line, tip: tips || null, must: must.split(' ').filter(Boolean) }; }) });
 export const PLAN = [
   CH('Hometown', 'Quiet streets, a dry field and slow defenders.', { solo: 4, pair: 3, cones: 2, hurdles: 2, diver: 2, fence: 1, trio: 1 }, { open: 1 }, `
-    First steps | day | town | violet | Slow defenders and a dry field. Learn to juke. | juke sprint showboat | solo
-    Early start | dawn | town | teal | Two of them at a time. | | pair
+    First steps | day | town | violet | Slow defenders and a dry field. Learn to juke. | juke | solo
+    Early start | dawn | town | teal | Two of them at a time. | sprint | pair
     Up and over | day | town | blue | Hurdles. Jump them. | jump | hurdles
     Loose change | dawn | town | violet | Painted panels pay. Run over them. | zone
     Leap day | day | town | teal | Defenders who dive at your ankles. | dive | diver
-    Home by dark | dusk | town | plum | Mind the hurdles in the low sun. | | hurdles
+    Home by dark | dusk | town | plum | Mind the hurdles in the low sun. | showboat | hurdles
     Fence hopping | day | town | blue | All the way across, with no gap to run through. | | fence
     Side streets | dawn | town | silver | A dive, then a tackle. Do not switch off. | | diver
     Local heroes | dusk | town | violet | Three at once. | | trio
     Homecoming | day | town | forest | The whole town has turned out. |`),
   CH('Summer camp', 'Bigger men, and less room to get round them.', { solo: 2, pair: 3, trio: 2, big: 3, bigs: 2, pocket: 1, coolers: 1, benches: 1, hurdles: 2, diver: 2, divers: 1, lowhigh: 1 }, { open: 3, funnel: 2, alley: 1 }, `
     Big friends | day | bowl | blue | Linemen, too big to run through. Usually. | spin | big
-    The red line | day | bowl | teal | Red ground is out of bounds. | ~ red | @funnel
+    The red line | day | bowl | teal | Red ground is out of bounds. | red | @funnel
     Lunch break | day | town | violet | Coolers everywhere. Jump them. | | coolers
     Long shadows | dusk | bowl | silver | Two giants, side by side. | | bigs
     Truck stop | day | bowl | plum | Fill the meter, then run somebody over. | truck | big
@@ -38,7 +38,7 @@ export const PLAN = [
     Bumper course | day | bowl | violet | Walls, benches and tackle dummies in the way. |`),
   CH('Friday nights', 'Under the lights, with safeties who come at you like a train.', { solo: 1, pair: 3, trio: 1, missile: 3, snipers: 1, big: 1, bodyguard: 1, diver: 1, divers: 2, leap: 1, lowhigh: 1, hurdles: 1, dummies: 1, fence: 1, coolers: 1 }, { open: 3, funnel: 2, fork: 3, latefork: 1, bend: 1 }, `
     First whistle | night | town | teal | Red helmets come fast and cannot turn. | missile | missile
-    Two ways home | night | town | blue | The field splits. The tight side pays. | ~ fork | @fork
+    Two ways home | night | town | blue | The field splits. The tight side pays. | fork | @fork
     Night shift | night | bowl | silver | They do not get tired either. | | trio
     Headlights | night | town | plum | Two safeties, one after the other. | | snipers
     Moth to a lamp | night | bowl | forest | That big panel is in a bad place. | | missile
@@ -114,22 +114,21 @@ export const PLAN = [
     The night before | night | bowl | teal | Nobody will sleep. | | swarm
     The championship | final | arena | gold | Everything they have, all at once. |`),
 ];
-export const FINAL = { 0: ['solo solo', 'solo cones solo', 'pair cones solo'], 99: ['line divers blitz fence trio', 'pair blitz divers trio bigs', 'blitz trio line leap bodyguard divers'] }; // these two were built by hand and stay as they are
-// Medals of the first ten levels, in the places they went to. These may come down but never go up.
-export const OLD = { 0: [6500, 9500, 13500], 4: [6500, 9000, 13000], 19: [7000, 10500, 15000], 29: [6500, 10000, 14500], 39: [7500, 12000, 18500], 49: [7500, 11500, 17500], 59: [7500, 12000, 18500], 69: [9000, 15500, 25500], 89: [9500, 17000, 28000], 99: [10000, 19000, 31000] };
-// Bronze, silver and gold, as shares of what the bot scores on a level it gets through, health left over included. Clearing it is nearly
-// always worth bronze, a tidy run silver, and gold takes showing off. On hard levels less is asked, as some of it goes to the trainer.
-export const prize = (li, pts) => [[0.55, 0.38], [0.85, 0.66], [1.2, 1.08]].map(([a, b]) => (a + (b - a) * li / 99) * (Math.min(pts, 32000) + 1500)); // a few lucky runs do not set the price
-// How often the bot should get through one drive: five times in six to begin with (it is clumsier than a person when there is room to think), one time in five at the end. Level 90 is as hard as level 9 used to be, when there were ten.
-const CURVE = [[0, 0.84], [9, 0.82], [19, 0.79], [29, 0.75], [39, 0.7], [49, 0.65], [59, 0.59], [69, 0.53], [79, 0.45], [89, 0.35], [99, 0.2]];
+export const FINAL = { 0: 'solo cones solo', 99: 'blitz trio line leap divers' }; // these two were built by hand and stay as they are
+// Bronze, silver and gold, as shares of what the bot scores when it gets through, health left over included. Getting there is nearly
+// always worth bronze, a tidy run silver, and gold takes showing off. On hard levels less is asked.
+export const prize = (li, pts) => [[0.55, 0.4], [0.9, 0.72], [1.35, 1.2]].map(([a, b]) => (a + (b - a) * li / 99) * (Math.min(pts, 13000) + 600)); // a few lucky runs do not set the price
+// How often the bot should get through: nine times in ten to begin with, one in seven at the end. A level used to be three drives and is now
+// one, so that one is harder than the average of the three was: it should take about as many tries to be done with a level late on.
+const CURVE = [[0, 0.9], [9, 0.82], [19, 0.76], [29, 0.7], [39, 0.63], [49, 0.56], [59, 0.49], [69, 0.42], [79, 0.35], [89, 0.28], [99, 0.15]];
 export const curve = (li) => { let i = 1; while (CURVE[i][0] < li) i++; const [a, b] = [CURVE[i - 1], CURVE[i]]; return a[1] + (b[1] - a[1]) * (li - a[0]) / (b[0] - a[0]); };
-// Each chapter opens a little easier than the last one closed, and ends with a big game. Within a level the last drive is the hardest.
-export const target = (li, wi) => { const k = li % 10, p = curve(li) + (k === 9 ? -0.03 : k < 2 && li > 9 ? 0.03 : 0) + [0.05, 0, -0.05][wi] * Math.min(1, li / 20); return Math.min(0.97, Math.max(0.12, p)); };
+// Each chapter opens a little easier than the last one closed, and ends with a big game.
+export const target = (li) => { const k = li % 10; return Math.min(0.95, Math.max(0.12, curve(li) + (k === 9 ? -0.04 : k < 2 && li > 9 ? 0.04 : 0))); };
 export const men = (li, shaped) => Math.min(5, 2 + Math.floor(li / 18)) - (shaped && li > 17 ? 1 : 0); // no drive has fewer defenders than this
-// Which of a level's drives have red ground: none to begin with, then one, then two. After level 70 it is down to luck.
-export const shaped = (li, wi) => (li < 11 ? false : li < 30 ? wi === li % 3 : li < 70 ? wi !== li % 3 : null);
+// Which levels have red ground: none to begin with, then one in three, then two in three. After level 70 it is down to luck.
+export const shaped = (li) => (li < 11 ? false : li < 30 ? li % 3 === 0 : li < 70 ? li % 3 !== 0 : null);
 export const skill = (li) => +(0.6 + 0.35 * Math.min(1, li / 89) + 0.07 * Math.max(0, li - 89) / 10).toFixed(3);
 export const team = (li) => +(li < 25 ? 0 : 0.2 + 0.5 * Math.min(1, (li - 25) / 64) + 0.08 * Math.max(0, li - 89) / 10).toFixed(2);
 export const GRIP = { rain: 0.6, storm: 0.55, snow: 0.7, frost: 0.66 };
 export const roomy = (li, look) => +((GRIP[look] ? 1.25 : 1.1) + 0.1 * (1 - li / 99)).toFixed(2); // slippery days get wider ways through
-export const paid = (li) => (li < 3 ? [0, 0, 0] : li < 12 ? [1, 1, 2] : [2, 2, 2]);
+export const paid = (li) => (li < 3 ? 0 : li < 9 ? 1 : 2);

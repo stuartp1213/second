@@ -1,5 +1,5 @@
 import { World, DT, YD, GOAL, noInjuries, grade, treat, PART_NAMES } from './world.js';
-import { CHAPTERS, LEVELS, WAVES, waveSetup, medals } from './levels.js';
+import { CHAPTERS, LEVELS, levelSetup, medals } from './levels.js';
 import * as Progress from './progress.js';
 import { LOOKS, KITS } from './looks.js';
 import { View } from './view.js';
@@ -17,7 +17,7 @@ import { PANEL, ME, anyone } from './person.js';
 import { PARTY } from './poses.js';
 import { landed } from './gait.js';
 import { Haptics } from './haptics.js';
-import { LEFT, bruise, health, shown, offers, mend } from './health.js';
+import { FULL, LEFT, REST, bruise, health, shown, offers, mend, bill, pays, needs } from './health.js';
 import { Perf, LEGS, pilot } from './perf.js';
 
 const $ = (id) => document.getElementById(id), css = (h) => '#' + h.toString(16).padStart(6, '0');
@@ -26,9 +26,9 @@ const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math
 // ---- saved progress
 const KEY = 'broken-field-1'; // the game's first name; changing it would lose everyone's progress
 const save = { best: {}, all: false, outfit: 'football', tint: 'own', kit: 'blaze', helmet: 'wing', party: 'mix', me: {}, off: [], seen: 0, sound: true, tilt: false, sides: true, replays: true, buzz: true, gore: true, gfx: 'high', blur: true, meter: false };
-try { const was = localStorage.getItem(KEY); Object.assign(save, JSON.parse(was || '{}')); if (was && !(save.v >= 2)) localStorage.setItem(KEY + '-ten', was); } catch {} // the game as it was with ten levels is kept, just in case
+try { const was = localStorage.getItem(KEY); Object.assign(save, JSON.parse(was || '{}')); if (was && !(save.v >= 2)) localStorage.setItem(KEY + '-ten', was); else if (was && !(save.v >= 3)) localStorage.setItem(KEY + '-three', was); } catch {} // the game as it was with ten levels, or with three drives to a level, is kept, just in case
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
-const { medalFor } = Progress, won = () => Progress.won(save); if (!(save.v >= 2)) { Progress.update(save); store(); }
+const { medalFor } = Progress, won = () => Progress.won(save); if (!(save.v >= 3)) { Progress.update(save); store(); } save.purse ??= 0; save.hurt ??= 0; save.inj = { ...noInjuries(), ...save.inj };
 
 await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
 portraits(); await Promise.all([scans().catch(() => scans()).catch(() => {}), ...['football', ...(save.outfit !== 'football' ? [save.outfit] : [])].map((n) => fetchSuit(n).catch(() => fetchSuit(n)))]).catch(() => fetchSuit('football')); // a second go, in case the line dropped
@@ -39,7 +39,7 @@ if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch')
 const hap = new Haptics(), feel = (name, k) => hap.feel(name, k); hap.on = save.buzz;
 const perf = new Perf({ gl: view.r.getContext() }), tell = () => { perf.set = Object.fromEntries(['gfx', 'blur', 'tilt', 'sides', 'gore', 'replays', 'sound', 'buzz'].map((k) => [k, save[k]])); }; tell();
 
-const G = { mode: 'title', li: 0, wi: 0, tries: 0, hurt: 0, banked: 0, inj: noInjuries(), world: null, snap: null, tape: null, acc: 0, scale: 1, slow: 0, tick: 0, power: 0 };
+const G = { mode: 'title', li: 0, tries: 0, hurt: 0, inj: noInjuries(), world: null, snap: null, tape: null, acc: 0, scale: 1, slow: 0, tick: 0, power: 0 };
 window.game = G; // for the test harness
 
 // ---------------------------------------------------------------- set-up
@@ -55,17 +55,19 @@ function titleScene() {
   loadWorld({ look: 'day', venue: 'bowl', foe: 'violet', items: [{ k: 'big', x: -1.6, y: -5.5 }, { k: 'missile', x: 1.6, y: -5 }, { k: 'backer', x: 3.6, y: -7 }, { k: 'diver', x: -4, y: -7.5 }, { k: 'dummy', x: 5.6, y: -4 }, { k: 'cone', x: 2.4, y: 1.6 }, { k: 'cone', x: -2.2, y: 2 }] });
   for (const d of G.world.defenders) { d.yaw = 0; d.settle(d.cur); }
 }
-function startLevel(li) { G.li = li; if (!G.bench) { save.last = li; store(); } G.wi = 0; G.tries = G.hurt = 0; G.banked = G.spent = 0; G.sawAt = -1; G.tally = { yards: 0, tricks: 0, showboat: 0, touchdowns: 0 }; G.inj = noInjuries(); G.power = 0; G.grime = null; view.hose(); startWave(); }
-function startWave(again) {
-  const s = waveSetup(G.li, G.wi);
-  loadWorld({ ...s, injuries: G.inj, power: G.power, grime: G.grime, worn: 0.12 + 0.2 * G.wi + 0.1 * Math.min(5, G.tries) }); // everybody gets muckier as it goes on
+// He brings his body with him from the last level, and whatever is left in the truck meter. The speed test has a man of its own.
+function startLevel(li) { if (G.bench) Object.assign(G, { hurt: 0, inj: noInjuries(), power: 0 }); else { save.last = li; G.hurt = save.hurt; G.inj = { ...save.inj }; store(); } G.li = li; G.tries = 0; G.grime = null; view.hose(); kickOff(); }
+const keep = () => { if (G.bench) return; save.hurt = G.hurt; save.inj = { ...G.inj }; store(); };
+function kickOff(again) {
+  const s = levelSetup(G.li);
+  loadWorld({ ...s, injuries: G.inj, power: G.power, grime: G.grime, worn: 0.15 + 0.1 * Math.min(5, G.tries) }); // everybody gets muckier as it goes on
   $('again2').hidden = true; G.blow = null;
   G.intro = again === true ? 1 : 0; $('feed').textContent = '';
   G.tale = false; G.mode = 'play'; input.reset(); input.live = false; input.enabled = true; show(null);
   $('hud').hidden = false; $('hud').className = G.bench ? 'test' : ''; $('pops').textContent = '';
-  $('rWave').textContent = `Level ${G.li + 1}, drive ${G.wi + 1} of ${WAVES}`; $('rTip').textContent = tip(s.tip);
+  $('rWave').textContent = `Level ${G.li + 1}: ${LEVELS[G.li].name}`; $('rTip').textContent = tip(s.tip);
   $('rGo').textContent = document.body.classList.contains('touch') ? 'Tap to hike' : 'Press space to hike'; $('ready').style.display = '';
-  $('hud').classList.add('pre'); G.shown.hp = null; view.screen(LEVELS[G.li].name.toUpperCase(), `DRIVE ${G.wi + 1} OF ${WAVES}`); if ((G.wi || G.tries) && Math.random() < 0.6) view.react('wave'); // a bit of fun while they wait
+  $('hud').classList.add('pre'); G.shown.hp = null; view.screen(LEVELS[G.li].name.toUpperCase(), `LEVEL ${G.li + 1}`); if (Math.random() < 0.6) view.react('wave'); // a bit of fun while they wait
 }
 const touchy = () => document.body.classList.contains('touch');
 function tip(id) {
@@ -92,8 +94,8 @@ function tip(id) {
   }[id];
   const how = !touchy() ? 1 : input.tilting ? 3 : input.sides ? 4 : input.one ? 2 : 0;
   if (t) return t[how] || t[input.one && how !== 4 ? 2 : 0] || t[0];
-  if (hurt.length) return `Playing hurt: ${hurt.map((k) => PART_NAMES[k] + (grade(G.inj[k]) === 2 ? ' broken' : ' sore')).join(', ')}. The trainer can see to that after a touchdown.`;
-  if (hp() <= 30) return 'One more big hit could finish him. Play it safe, score, and see the trainer.';
+  if (hurt.length) return `Playing hurt: ${hurt.map((k) => PART_NAMES[k] + (grade(G.inj[k]) === 2 ? ' broken' : ' sore')).join(', ')}. The trainer can see to that between levels.`;
+  if (hp() <= 30) return 'One more big hit could finish him. Play it safe, and see the trainer.';
   return '';
 }
 const hp = (inj = G.inj) => health(G.hurt, inj), tone = (h) => (h <= 30 ? 'low' : h <= 60 ? 'mid' : '');
@@ -160,33 +162,31 @@ function handle(e, w) {
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 function scored() {
-  if (G.bench) return startWave(true);
-  const w = G.world; G.banked += Math.round(w.score); for (const k in w.tally) G.tally[k] += Math.round(w.tally[k]); G.inj = { ...w.injuries }; G.power = w.power; G.grime = [...w.player.grime];
-  const fixed = w.stats.clean ? treat(G.inj) : null; G.wi++;
-  if (G.wi >= WAVES) return levelDone();
-  if (offers(G.li, G.hurt, G.inj).length) return trainer(fixed);
-  wipe(() => { startWave(); if (fixed) pop(`Trainer patched your ${PART_NAMES[fixed]}`); });
+  if (G.bench) return kickOff(true);
+  const w = G.world; G.inj = { ...w.injuries }; G.power = w.power; levelDone(w.stats.clean ? treat(G.inj) : null);
 }
 function failed(noReplay) {
-  if (G.bench) return startWave(true);
-  const w = G.world; G.inj = { ...w.injuries }; G.power = w.power * 0.5; G.grime = [...w.player.grime];
+  if (G.bench) return kickOff(true);
+  const w = G.world; G.inj = { ...w.injuries }; G.power = w.power * 0.5; G.grime = [...w.player.grime]; keep();
   if (save.replays && !noReplay && G.tape.length > 1) startReplay(); else afterFail();
 }
 // Back to the field for a moment after the tackle: he picks himself up, or cannot, and the others have their say. A tap moves on.
 function afterFail() {
   if (G.world.state === 'down' && !G.tale) { G.tale = true; G.mode = 'play'; G.slow = G.stop = 0; G.scale = 1; G.cut = true; G.taleAn = Math.random() < 0.5 ? 2.2 : -2.2; $('hud').className = 'tale'; input.enabled = true; G.pend = { t: G.world.stay ? 3 : 4.4, f: afterFail }; return; }
-  G.tale = false; $('hud').className = ''; if (hp() > 0) wipe(() => startWave(true)); else gameOver();
+  G.tale = false; $('hud').className = ''; if (hp() <= 0) gameOver(); else if (hp() <= 35 && needs(G.li, G.hurt, G.inj, save.purse)) trainer('Try again', () => kickOff(true)); else wipe(() => kickOff(true));
 }
 
-// Between drives, points from this level buy health back. What is spent no longer counts towards a medal.
-function trainer(fixed) {
-  const list = offers(G.li, G.hurt, G.inj), h = shown(hp()), T = medals(G.li), aim = T.findIndex((t) => t > G.banked), spent = G.wi === G.sawAt; G.sawAt = G.wi;
-  $('trainer').innerHTML = `<h2>Trainer</h2><p>${fixed ? `You scored untouched, so your ${PART_NAMES[fixed]} got seen to for free. ` : ''}${list.length ? 'Points spent here come off your score. Hang on to them and you play on as you are.' : 'Good as new.'}</p><div class="hb ${tone(h)}"><i style="width:${spent ? G.barAt : h}%"></i><b>Health ${h}</b></div><div class="fix">${list.map((o, i) => `<button data-i="${i}" ${o.cost > G.banked ? 'disabled' : ''}><span>${o.name}<small>${o.id === 'bath' ? 'Ice bath' : o.state === 2 ? 'Broken' : 'Sore'}</small></span><span class="up">+${o.gain}</span><span class="cost">${o.cost.toLocaleString()}</span></button>`).join('')}</div><div class="purse"><div><b>${G.banked.toLocaleString()}</b>Your points</div>${aim >= 0 ? `<div><b>${T[aim].toLocaleString()}</b>${['Bronze', 'Silver', 'Gold'][aim]}</div>` : ''}</div><button class="go" id="playOn">Drive ${G.wi + 1} of ${WAVES}</button>`;
-  G.barAt = h; if (spent) { const bar = $('trainer').querySelector('.hb i'); void bar.offsetWidth; bar.style.width = h + '%'; }
-  if (G.screen !== 'trainer') { G.mode = 'result'; input.enabled = false; $('hud').hidden = true; show('trainer'); }
-  for (const b of $('trainer').querySelectorAll('.fix button')) b.onclick = () => { const o = list[b.dataset.i]; if (G.banked < o.cost) return; G.banked -= o.cost; G.spent += o.cost; G.hurt = mend(o.id, G.hurt, G.inj); snd.unlock(); snd.tap(); perf.mark('trainer', o.id); trainer(); };
-  $('playOn').onclick = () => tapGo(startWave);
+// Between levels, and before another go when he is in a bad way: the purse buys health back. go: what the button says; on: what it does.
+function trainer(go, on) {
+  const li = G.li, list = offers(li, save.hurt, save.inj), h = shown(health(save.hurt, save.inj)), same = G.screen === 'trainer';
+  $('trainer').innerHTML = `<h2>Trainer</h2><p>${list.length ? 'He plays the next one in the shape he is in now.' : 'Good as new.'}</p><div class="hb ${tone(h)}"><i style="width:${same ? G.barAt : h}%"></i><b>Health ${h}</b></div><div class="fix">${list.map((o, i) => `<button data-i="${i}" ${o.cost > save.purse ? 'disabled' : ''}><span>${o.name}<small>${o.id === 'bath' ? 'Ice bath' : o.state === 2 ? 'Broken' : 'Sore'}</small></span><span class="up">+${o.gain}</span><span class="cost">${o.cost.toLocaleString()}</span></button>`).join('')}</div><div class="purse"><div><b>${save.purse.toLocaleString()}</b>In your purse</div></div><button class="go" id="playOn">${go}</button>`;
+  G.barAt = h; if (same) { const bar = $('trainer').querySelector('.hb i'); void bar.offsetWidth; bar.style.width = h + '%'; }
+  if (!same) { G.mode = 'result'; input.enabled = false; $('hud').hidden = true; show('trainer'); }
+  for (const b of $('trainer').querySelectorAll('.fix button')) b.onclick = () => { const o = list[b.dataset.i]; if (save.purse < o.cost) return; save.purse -= o.cost; save.hurt = mend(o.id, save.hurt, save.inj); G.hurt = save.hurt; G.inj = { ...save.inj }; store(); snd.unlock(); snd.tap(); perf.mark('trainer', o.id); trainer(go, on); };
+  $('playOn').onclick = () => tapGo(on);
 }
+// The way into a level: past the trainer first, if he needs it and can pay.
+function enter(li) { G.li = li; if (needs(li, save.hurt, save.inj, save.purse)) trainer(`Play level ${li + 1}`, () => startLevel(li)); else startLevel(li); }
 
 // --------------------------------------------------------------- replays
 // after a tackle it comes on by itself; after a touchdown it is there if you ask for it
@@ -207,18 +207,19 @@ function closeClip() { const v = $('film'); v.pause(); URL.revokeObjectURL(v.src
 $('clipOn').onclick = () => { snd.tap(); closeClip(); };
 
 // --------------------------------------------------------------- results
-function levelDone() {
-  const left = shown(hp()) * LEFT, s = G.banked + left, li = G.li, old = save.best[li] || 0, m = medalFor(li, s), T = medals(li), had = won();
-  save.best[li] = Math.max(old, s); store();
-  const last = li === LEVELS.length - 1, end = li % 10 === 9, now = won(), got = Locker.earned(had, now, save), next = Locker.nextUp(now, save), called = (o) => (o.shelf === 'party' ? PARTY[o.id].name : o.name) + ' ' + Locker.WHAT[o.shelf].toLowerCase();
-  const prizes = got.length ? `<p id="prizes">New in the locker room: ${got.map((o) => `<b>${called(o)}</b>`).join(', ')}</p>` : next ? `<p>${next.need - now} more ${next.need - now > 1 ? 'medals' : 'medal'} for the ${called(next)}</p>` : '';
-  $('result').innerHTML = `<h2>${last ? 'Champion!' : end ? `${CHAPTERS[(li - 9) / 10].name}: done` : 'Level cleared'}</h2><div class="big">${s.toLocaleString()}${s > old && old ? '<small> New best</small>' : ''}</div><div class="board">${[['Yards', G.tally.yards], ['Tricks', G.tally.tricks], ['Showboat', G.tally.showboat], ['Touchdowns', G.tally.touchdowns], ['Health left', left], ...(G.spent ? [['Trainer', -G.spent]] : [])].map(([n, v]) => `<div><b>${v.toLocaleString()}</b>${n}</div>`).join('')}</div><div class="meds">${['Bronze', 'Silver', 'Gold'].map((n, i) => `<div class="${m > i ? 'on' : ''}"><span class="med m${i + 1}"></span>${n}<br>${T[i].toLocaleString()}</div>`).join('')}</div>${prizes}<div class="row">${last ? '' : `<button class="go" id="next">Next ${end ? 'chapter' : 'level'}</button>`}<button id="again">Play again</button><button id="menuBtn">Menu</button></div>`;
-  finish(); if ($('next')) $('next').onclick = () => tapGo(() => startLevel(li + 1));
+function levelDone(fixed) {
+  const w = G.world, T4 = Object.fromEntries(Object.entries(w.tally).map(([k, v]) => [k, Math.round(v)])), base = Math.round(w.score), left = shown(hp()) * LEFT, s = base + left, li = G.li, old = save.best[li], m = medalFor(li, s), T = medals(li), had = won(), pay = pays(base, old);
+  save.best[li] = Math.max(old || 0, s); save.purse += pay; G.hurt = Math.max(0, G.hurt - REST); keep();
+  const last = li === LEVELS.length - 1, end = li % 10 === 9, now = won(), got = Locker.earned(had, now, save), next = Locker.nextUp(now, save), h = shown(hp()), called = (o) => (o.shelf === 'party' ? PARTY[o.id].name : o.name) + ' ' + Locker.WHAT[o.shelf].toLowerCase();
+  const prizes = got.length ? `<p id="prizes">New in the locker room: ${got.map((o) => `<b>${called(o)}</b>`).join(', ')}</p>` : fixed ? `<p>Untouched, so your ${PART_NAMES[fixed]} got seen to for free.</p>` : next ? `<p>${next.need - now} more ${next.need - now > 1 ? 'medals' : 'medal'} for the ${called(next)}</p>` : '';
+  $('result').innerHTML = `<h2>${last ? 'Champion!' : end ? `${CHAPTERS[(li - 9) / 10].name}: done` : 'Level cleared'}</h2><div class="big">${s.toLocaleString()}${s > old ? '<small> New best</small>' : ''}</div><div class="board">${[['Yards', T4.yards], ['Tricks', T4.tricks], ['Showboat', T4.showboat], ['Touchdown', T4.touchdowns], ['Health left', left]].map(([n, v]) => `<div><b>${v.toLocaleString()}</b>${n}</div>`).join('')}</div><div class="meds">${['Bronze', 'Silver', 'Gold'].map((n, i) => `<div class="${m > i ? 'on' : ''}"><span class="med m${i + 1}"></span>${n}<br>${T[i].toLocaleString()}</div>`).join('')}</div>${prizes}<div class="take"><span>Purse <b>${save.purse.toLocaleString()}</b> <i>+${pay.toLocaleString()}</i></span><span class="${tone(h)}">Health <b>${h}</b></span></div><div class="row">${last ? '' : `<button class="go" id="next">Next ${end ? 'chapter' : 'level'}</button>`}<button id="again">Play again</button><button id="menuBtn">Menu</button></div>`;
+  finish(); if ($('next')) $('next').onclick = () => tapGo(() => enter(li + 1));
 }
 function gameOver() {
-  $('result').innerHTML = `<h2>Carried off</h2><p>He could take no more. You reached drive ${G.wi + 1} of ${WAVES} on level ${G.li + 1}, ${LEVELS[G.li].name}.</p><div class="big">${(G.banked + Math.round(G.world.score)).toLocaleString()}</div><div class="row"><button class="go" id="again">Try again</button><button id="menuBtn">Menu</button></div>`; finish();
+  const cost = bill(G.li, G.hurt, G.inj, save.purse); save.purse -= cost; G.hurt = 0; G.inj = noInjuries(); G.power = 0; keep();
+  $('result').innerHTML = `<h2>Carried off</h2><p>He could take no more on level ${G.li + 1}, ${LEVELS[G.li].name}. The hospital has put him back together${cost ? ` for ${cost.toLocaleString()} points` : ', and let him off the bill'}.</p><div class="take"><span>Purse <b>${save.purse.toLocaleString()}</b>${cost ? ` <i class="less">\u2212${cost.toLocaleString()}</i>` : ''}</span><span>Health <b>${FULL}</b></span></div><div class="row"><button class="go" id="again">Try again</button><button id="menuBtn">Menu</button></div>`; finish();
 }
-function finish() { perf.stash(); G.mode = 'result'; input.enabled = false; $('hud').hidden = true; show('result'); $('again').onclick = () => tapGo(() => startLevel(G.li)); $('menuBtn').onclick = () => tapGo(toTitle); }
+function finish() { perf.stash(); G.mode = 'result'; input.enabled = false; $('hud').hidden = true; show('result'); $('again').onclick = () => tapGo(() => enter(G.li)); $('menuBtn').onclick = () => tapGo(toTitle); }
 
 // ----------------------------------------------------------------- menus
 const SECTIONS = ['title', 'levels', 'how', 'settings', 'locker', 'trainer', 'result', 'clip', 'paused'];
@@ -234,7 +235,7 @@ function levelGrid(ch = 0) { // one chapter at a time
   $('grid').innerHTML = ten.map(([l, i]) => { const open = Progress.isOpen(save, i), b = save.best[i], m = b ? medalFor(i, b) : 0; return `<button data-l="${i}" ${open ? '' : 'disabled'} style="--c:${css(TINT[l.look])}"><b>${i + 1}</b>${l.name}<small>${b ? `<span class="med m${m}"></span>${b.toLocaleString()}` : open ? l.blurb : 'Locked'}</small></button>`; }).join('');
   $('chapL').disabled = !ch; $('chapR').disabled = ch === N - 1; $('chapL').onclick = () => { snd.tap(); levelGrid(ch - 1); }; $('chapR').onclick = () => { snd.tap(); levelGrid(ch + 1); };
   for (const b of $('dots').children) b.onclick = () => { snd.tap(); levelGrid(+b.dataset.c); };
-  for (const b of $('grid').children) b.onclick = () => tapGo(() => startLevel(+b.dataset.l));
+  for (const b of $('grid').children) b.onclick = () => tapGo(() => enter(+b.dataset.l));
 }
 $('howBody').innerHTML = [
   ['Tap the sides', 'Tap or hold the left or right side of the screen to steer. Hold the middle to sprint. Swipe up anywhere to hurdle, down to slide. Juke with the buttons in the corners.', ''],
@@ -257,10 +258,11 @@ $('howBody').innerHTML = [
   ['Truck', 'Fills as you beat people. Run straight through anyone for a second and a half.', 'T'],
   ['Showboat', 'Hold it for points. It slows you down and winds them up. Get caught and the points are gone.', 'V'],
   ['Injuries', 'Hits land where they land. A bad leg makes you limp and weakens cuts off it. A broken arm flaps about and cannot stiff-arm. Sore ribs cost you wind. Every one of them comes off his health too.', ''],
-  ['Health', 'Tackles take health off him, and the harder the hit the more it takes. When it runs out, the level is over. After a touchdown the trainer will patch him up for points, but what you spend no longer counts towards your medal. Score untouched and the worst injury is seen to for free. Health left at the end is worth points.', ''],
-  ['Red ground', 'Some drives have red ground that narrows the field, bends it, or splits it in two. Set foot in it and you are out of bounds, but you can hurdle a corner of it.', ''],
+  ['Health', 'Tackles take health off him, and the harder the hit the more it takes. He goes into the next level in the shape he left the last one, a little better for a night of sleep. Score untouched and his worst injury is seen to for free. Health left when you score is worth points.', ''],
+  ['Trainer and purse', 'What you score goes into your purse as well: all of it the first time or for a new best, half of it otherwise. Between levels the trainer sells health back out of the purse. When there is nothing left he is carried off, and the hospital sends a bill for the lot. It never takes more than half of what you have.', ''],
+  ['Red ground', 'Some levels have red ground that narrows the field, bends it, or splits it in two. Set foot in it and you are out of bounds, but you can hurdle a corner of it.', ''],
   ['Panels', 'Painted panels pay what they say, times your multiplier, and add one to it. The big ones are never in a comfortable place.', ''],
-  ['Three drives', 'Score three times to clear a level. Falling or sliding over the goal line counts, even if it is only the ball in his hands, and the middle of the end zone pays most.', ''],
+  ['Touchdown', 'Get the ball over the goal line to clear the level. Falling or sliding over the goal line counts, even if it is only the ball in his hands, and the middle of the end zone pays most.', ''],
 ].map(([h, t, k]) => `<p><b>${h}</b>${t}${k ? ` <kbd>${k}</kbd>` : ''}</p>`).join('');
 const OPTS = [['sound', 'Sound'], ['tilt', 'Tilt to steer'], ['sides', 'Tap sides to steer'], ['replays', 'Tackle replays'], ['buzz', 'Vibration'], ['gore', 'Cartoon gore'], ['blur', 'Motion blur'], ['all', 'Open every level']], GFX = { high: 'High', medium: 'Medium', low: 'Low' };
 // ---- how well it runs: always being recorded, exported from here
@@ -277,7 +279,7 @@ function endTest(early) {
 }
 function settings(note) {
   $('setBody').innerHTML = OPTS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${save[k]}">${n}<i>${save[k] ? 'On' : 'Off'}</i></button>`).join('') + `<button data-k="gfx">Graphics<i>${GFX[save.gfx]}</i></button>` + '<p>With tilt on, tip the phone like a steering wheel and swipe for moves. However you are holding it at the hike counts as straight ahead.</p><p>With tilt off, tap or hold a side of the screen to steer, hold the middle to sprint, and swipe up or down to hurdle or slide. Turn off Tap sides to steer to drag your thumb instead.</p>' + `<h3>Performance</h3><button data-k="meter" aria-pressed="${save.meter}">Show frame rate<i>${save.meter ? 'On' : 'Off'}</i></button><button data-x="test">Speed test<i>2 minutes</i></button><button data-x="export">Export report<i>${perf.empty ? 'Play first' : 'Ready'}</i></button><p id="perfNote">${note || 'While you play, the game records its speed, processor and graphics load, heat, battery and memory. Nothing leaves your phone unless you export it and send it to somebody.'}</p>`;
-  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; if (b.dataset.x) { snd.tap(); if (b.dataset.x === 'test') return tapGo(runTest); return settings(perf.empty ? 'Nothing to export yet. Play a drive or run the speed test first.' : await exportReport()); } if (k === 'gfx') { const q = Object.keys(GFX); view.quality = save.gfx = q[(q.indexOf(save.gfx) + 1) % q.length]; titleScene(); } else save[k] = !save[k]; if (k === 'blur') view.blur = save.blur; if (k === 'buzz') { hap.on = save.buzz; feel('slam', 1); } if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'sides') input.taps = save.sides; if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); tell(); snd.tap(); settings(); };
+  for (const b of $('setBody').querySelectorAll('button')) b.onclick = async () => { const k = b.dataset.k; if (b.dataset.x) { snd.tap(); if (b.dataset.x === 'test') return tapGo(runTest); return settings(perf.empty ? 'Nothing to export yet. Play a level or run the speed test first.' : await exportReport()); } if (k === 'gfx') { const q = Object.keys(GFX); view.quality = save.gfx = q[(q.indexOf(save.gfx) + 1) % q.length]; titleScene(); } else save[k] = !save[k]; if (k === 'blur') view.blur = save.blur; if (k === 'buzz') { hap.on = save.buzz; feel('slam', 1); } if (k === 'sound') { snd.unlock(); snd.mute(!save.sound); } if (k === 'gore') { view.gore = save.gore; view.hose(); } if (k === 'sides') input.taps = save.sides; if (k === 'tilt') { input.tiltOn = save.tilt; try { if (save.tilt) await window.DeviceOrientationEvent?.requestPermission?.(); } catch {} } store(); tell(); snd.tap(); settings(); };
 }
 // ---- the locker room: tap to wear it, tap a locked one to try it on
 const ALL = 1e4; // more medals than there are: for trying on what is still locked
@@ -308,7 +310,7 @@ function you(wear) {
 }
 $('kitroom').onclick = () => { snd.unlock(); snd.tap(); save.seen = won(); store(); G.fitted = null; G.near = false; $('fresh').hidden = true; G.world.player.look = 0; locker(); show('locker'); G.cut = true; };
 function leaveLocker() { G.world.demo = null; view.paint(G.world, 'violet', Locker.dress(save, won())); show('title'); G.cut = true; }
-$('play').onclick = () => tapGo(() => startLevel(Progress.onward(save)));
+$('play').onclick = () => tapGo(() => enter(Progress.onward(save)));
 $('pick').onclick = () => { snd.unlock(); snd.tap(); levelGrid(Math.floor(Progress.onward(save) / 10)); show('levels'); };
 $('help').onclick = () => { snd.unlock(); snd.tap(); show('how'); };
 $('opts').onclick = () => { snd.unlock(); snd.tap(); settings(); show('settings'); };
@@ -379,7 +381,7 @@ function arrows(w) {
 }
 function hud(w) {
   const S = G.shown, set = (k, v, f) => { if (S[k] !== v) { S[k] = v; f(v); } }, p = w.player;
-  set('s', Math.round(G.banked + w.score + w.showPts), (v) => ($('score').textContent = v.toLocaleString()));
+  set('s', Math.round(w.score + w.showPts), (v) => ($('score').textContent = v.toLocaleString()));
   set('c', w.combo, (v) => ($('combo').textContent = v > 1 ? `x${v}` : ''));
   const y = w.state === 'td' ? 100 : Math.round(w.yards * 2) / 2; set('y', y, (v) => { $('prog').style.width = $('runner').style.left = v + '%'; $('where').textContent = v >= 100 ? 'Touchdown' : `${Math.ceil(100 - v)} to go`; });
   set('st', Math.round(p.stamina * 50), (v) => ($('stam').style.width = v * 2 + '%')); set('g', !!p.gassed, (v) => { $('stam').parentElement.classList.toggle('gas', v); $('pad').classList.toggle('tired', v); });
@@ -460,7 +462,7 @@ function tick(real) {
   if (G.clip && G.mode === 'replay') G.clip.frame();
 }
 // Test hooks: `manual` stops the clock, `blind` skips drawing, `cam` replaces the camera. See tools/play.cjs.
-G.view = view; G.input = input; G.perf = perf; G.hap = hap; G.runTest = runTest; G.tickOnce = tick; G.startLevel = startLevel; G.startWave = startWave; G.save = save;
+G.view = view; G.input = input; G.perf = perf; G.hap = hap; G.runTest = runTest; G.tickOnce = tick; G.startLevel = startLevel; G.kickOff = kickOff; G.enter = enter; G.save = save;
 // The phone took the graphics chip back and has now returned it: rebuild what lived there.
 $('view').addEventListener('webglcontextrestored', () => { view.quality = save.gfx; view.setScene(G.world.level.look, G.world, G.world.level.venue, G.fans); });
 G.simMs = 0; toTitle(); perf.mark('ready', Math.round(performance.now())); requestAnimationFrame(frame);

@@ -23,5 +23,6 @@ const picture = (name, sharp) => new Promise((yes, no) => new T.TextureLoader().
 
 // Everything a suit needs, fetched once.
 export function fetchSuit(name) {
+  if (!HAVE[name]) return Promise.resolve(); // the first runner is drawn by code alone
   return (ready[name + '?'] ||= (async () => { const [data, n, p] = await Promise.all([HAVE[name](), picture(name + '-n', 4), picture(name + '-p', 2)]), d = data.default; return (ready[name] = { near: unpack(d.near), far: unpack(d.far), maps: { uForm: { value: n }, uPaint: { value: p }, uFar: { value: new T.Vector4(...d.near[3].slice(0, 4)) }, uFace: { value: d.near[3][4] } } }); })().catch((e) => { delete ready[name + '?']; throw e; }));
 }

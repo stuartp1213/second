@@ -25,6 +25,8 @@ export const OUTFITS = [
   { id: 'football', name: 'Football', need: 0 },
   { id: 'soccer', name: 'Soccer player', need: 23, fit: 'soccer', kit: { jersey: 0x161d42, trim: 0xffffff, pants: 0xf4f4f8, sock: 0x161d42, stripe: 0x161d42, shoe: 0x17181c, edge: 0x0a0d20 } },
   { id: 'rugby', name: 'Rugby player', need: 55, fit: 'rugby', kit: { jersey: 0x15245e, trim: 0xf6f8ff, pants: 0x15245e, sock: 0x15245e, stripe: 0xf6f8ff, helmet: 0x15245e, shoe: 0xf2f4f8, edge: 0x0a1130 } },
+  // the first runner the game ever had, in the colours he had then
+  { id: 'classic', name: 'Day one', need: 90, fit: 'classic', kit: { jersey: 0xff5a2c, trim: 0xffffff, helmet: 0xffffff, stripe: 0xff5a2c, pants: 0xffffff, sock: 0xff5a2c, glove: 0x1fd1c1, shoe: 0x1fd1c1 } },
 ];
 export const PARTIES = [
   { id: 'arms', need: 0 }, { id: 'spike', need: 4 }, { id: 'dance', need: 18 }, { id: 'knees', need: 34 }, { id: 'statue', need: 72 }, { id: 'bow', need: 105 }, { id: 'flip', need: 132 },

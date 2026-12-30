@@ -18,7 +18,8 @@ test('whatever is picked on the looks screen makes a whole person', () => {
   assert.deepEqual(person(undefined), person(ME)); assert.deepEqual(person({ skin: 99, hair: 'x', eyes: -1, build: null }), person(ME), 'a damaged save does no harm');
   for (let i = 0; i < 200; i++) { const m = anyone(); for (const o of PANEL) assert.ok((o.swatch || o.list)[m[o.id]] !== undefined, o.id); const s = stranger(i, ['big', 'backer', 'missile', 'diver'][i % 4]); assert.ok(SKINS.includes(s.skin) && TINTS.includes(s.tint) && EYES.includes(s.eyes)); assert.deepEqual(stranger(i, 'backer'), stranger(i, 'backer')); }
 });
-test('every outfit in the locker room has a body to go with it', () => { for (const o of OUTFITS) { assert.ok(!o.fit || FITS[o.fit], o.id); assert.equal(dress({ outfit: o.id }, 99).fit, o.fit); assert.equal(dress({ outfit: o.id }, o.need - 1).fit, undefined); } assert.equal(new Set(Object.values(FITS).map((f) => f.id)).size, Object.keys(FITS).length); });
+test('every outfit in the locker room has a body to go with it', () => { for (const o of OUTFITS) { assert.ok(!o.fit || FITS[o.fit] || o.fit === 'classic', o.id); // the first runner is drawn by classic.js
+  assert.equal(dress({ outfit: o.id }, 99).fit, o.fit); assert.equal(dress({ outfit: o.id }, o.need - 1).fit, undefined); } assert.equal(new Set(Object.values(FITS).map((f) => f.id)).size, Object.keys(FITS).length); });
 test('the joints of the model sit where the physics puts them', () => {
   const b = new Body(); b.pose(new Float64Array(NP), 0, 1, 0, 0); const at = (j) => [0, 1, 2].map((c) => b.target[j * 3 + c]), d = (a, c) => Math.hypot(...a.map((v, i) => v - c[i]));
   for (const [x, y, len] of [[J.SHR, J.ELR, REST.uarm], [J.ELR, J.HAR, REST.farm], [J.HPR, J.KNR, REST.thigh], [J.KNR, J.FTR, REST.shin], [J.CHEST, J.HEAD, BIND[0][1] - BIND[1][1]], [J.SHL, J.SHR, REST.shoulder[0] * 2]]) assert.ok(Math.abs(d(at(x), at(y)) - len) < 0.012, `${x}-${y}`);

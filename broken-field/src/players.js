@@ -9,6 +9,7 @@ import { person, stranger } from './person.js';
 import { lit, weave, sheer, canvas, AIR } from './materials.js';
 import { makeBalls } from './balls.js';
 import { ready, fetchSuit } from './figure.js';
+import { Classic } from './classic.js';
 import { HERO, KITS, TELLS } from './looks.js';
 
 export const MAX = 32; const NEAREST = 6, FAR = 7; // how many get the detailed body, and out to what distance
@@ -59,7 +60,7 @@ const X = [0, 0, 0], Y = [0, 0, 0], Z = [0, 0, 0], M = new T.Matrix4(), P = new 
 const OUT = 0.17, TWIST = 1.5; // where a foot points once the shin has gone
 
 // Where each ball sits against the forearm: how far down the arm, how far off it, how much it tips. The hands in tools/figure/parts.py are closed round these.
-const TUCK = Object.fromEntries(Object.entries({ '': [0.56, 0.121, 13], rugby: [0.575, 0.121, 6], soccer: [0.64, 0.132, 0] }).map(([k, [t, o, tip]]) => { const [ax, ay] = REST.arm, [sx, sy] = REST.shoulder, a = tip * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [k, { at: [sx + ax * t + ay * o, sy + ay * t - ax * o, -0.004], long: [ax * c - ay * s, ay * c + ax * s, 0], face: [ay * c + ax * s, -ax * c + ay * s, 0] }]; }));
+const TUCK = Object.fromEntries(Object.entries({ '': [0.56, 0.121, 13], rugby: [0.575, 0.121, 6], soccer: [0.64, 0.132, 0], classic: [0.56, 0.175, 10] }).map(([k, [t, o, tip]]) => { const [ax, ay] = REST.arm, [sx, sy] = REST.shoulder, a = tip * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [k, { at: [sx + ax * t + ay * o, sy + ay * t - ax * o, -0.004], long: [ax * c - ay * s, ay * c + ax * s, 0], face: [ay * c + ax * s, -ax * c + ay * s, 0] }]; }));
 const QX = new T.Vector3(), QY = new T.Vector3(), QZ = new T.Vector3();
 
 export class Players {
@@ -79,13 +80,13 @@ export class Players {
     this.suits = { football: this.make('football') }; this.worn = 'football';
     this.blobs = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), sheer({ color: 0x000000, map: canvas(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.62)'); r.addColorStop(0.5, 'rgba(255,255,255,.24)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }) }, { key: 'blob' }), MAX * 3); this.blobs.frustumCulled = false; this.blobs.renderOrder = 6; scene.add(this.blobs);
     // the football
-    this.balls = makeBalls(); this.ball = new T.Mesh(this.balls[''].geometry, this.balls[''].material); this.ball.castShadow = true; scene.add(this.ball);
+    this.balls = makeBalls(); this.balls.classic = this.balls['']; this.ball = new T.Mesh(this.balls[''].geometry, this.balls[''].material); this.ball.castShadow = true; scene.add(this.ball);
     const vm = lit({ vertexColors: true, roughness: 0.18 }, { key: 'ball', end: 'moving' }), sn = snapped(), lp = lump(); this.wounds = WOUNDS.map((w) => { const m = new T.Mesh(w.bruise ? lp : sn, vm); m.castShadow = true; m.visible = false; m.matrixAutoUpdate = false; m.frustumCulled = false; scene.add(m); return { ...w, m }; });
-    this.C = new T.Color(); this.glow = new Float32Array(MAX * 4);
+    this.classic = new Classic(scene, NEAR); this.C = new T.Color(); this.glow = new Float32Array(MAX * 4);
   }
   // The body for a costume is fetched the first time somebody puts it on; until it is here he wears his pads.
   wear(fit) {
-    this.fit = fit; Object.assign(this.ball, this.balls[fit || '']); const name = fit || 'football'; if (this.suits[name]) { this.worn = name; return; }
+    this.fit = fit; Object.assign(this.ball, this.balls[fit || '']); const name = fit || 'football'; this.classic.show(fit === 'classic'); if (this.suits[name] || name === 'classic') { this.worn = name; return; }
     if (ready[name]) { this.suits[name] = this.make(name); this.worn = name; return; } this.worn = 'football'; fetchSuit(name).then(() => { if (this.fit === fit) this.repaint?.(); }).catch(() => {});
   }
   rim(v) { RIM.value.fromArray(v); }
@@ -93,7 +94,7 @@ export class Players {
   paint(world, foe, hero = HERO) {
     this.repaint = () => this.paint(world, foe, hero); this.wear(hero.fit); const all = this.crew = [world.player, ...world.defenders], k = this.kit.image.data, C = this.C; this.scales = all.map((a) => a.body.scale); this.wide = all.map((a) => (a.kind === 'big' ? 1.14 : a.kind === 'backer' ? 1.04 : 1)); this.glow.fill(0); this.girth = [];
     all.forEach((a, i) => {
-      const kit = i ? KITS[foe] : hero, raw = (c, x, y, z, w) => k.set([x, y, z, w], (i * KW + c) * 4), set = (c, hex, w = 0) => { C.setHex(hex); raw(c, C.r, C.g, C.b, w); }, tell = i && TELLS[a.kind], n = i ? { big: 40, backer: 20, diver: 10, missile: 30 }[a.kind] + (i * 3) % 10 : 21, m = i ? stranger(i * 7 + foe.length * 5 + a.kind.length, a.kind) : person(hero.me), fit = i || this.worn !== (hero.fit || 'football') ? 0 : FITS[this.worn].id;
+      const kit = i ? KITS[foe] : hero, raw = (c, x, y, z, w) => k.set([x, y, z, w], (i * KW + c) * 4), set = (c, hex, w = 0) => { C.setHex(hex); raw(c, C.r, C.g, C.b, w); }, tell = i && TELLS[a.kind], n = i ? { big: 40, backer: 20, diver: 10, missile: 30 }[a.kind] + (i * 3) % 10 : 21, m = i ? stranger(i * 7 + foe.length * 5 + a.kind.length, a.kind) : person(hero.me), fit = i || this.worn !== (hero.fit || 'football') ? 0 : FITS[this.worn]?.id || 0; if (!i) this.classic.paint(kit, m.skin);
       set(0, kit.jersey, n % 10); set(1, kit.trim, Math.floor(n / 10)); set(2, tell || kit.helmet, kit.metal ?? 0.12); set(3, tell ? kit.jersey : kit.stripe, kit.decal || 0); set(4, kit.pants, fit); set(5, kit.sock); set(6, kit.glove); set(7, kit.shoe); set(8, m.skin); set(9, m.tint, kit.under || 0); k.fill(0, (i * KW + 10) * 4, (i * KW + 15) * 4); set(15, kit.edge ?? 0x15161c);
       raw(16, m.woman, m.heavy, m.lean, m.hair); raw(19, m.girth[2], m.girth[3], 0, 0); this.girth[i] = m.girth; raw(17, m.face[0], m.face[1], m.beard, m.paint); set(18, m.eyes);
     });
@@ -147,13 +148,14 @@ export class Players {
       { const a = this.crew?.[i], g = a?.grime, W = this.windy ||= new Float32Array(MAX * 3), dt = Math.max(0.004, meta.real || 0.016), v = Math.min(14, Math.hypot(o[0] - W[i * 3], o[2] - W[i * 3 + 1]) / dt); W[i * 3] = o[0]; W[i * 3 + 1] = o[2]; if (v < 13.9) W[i * 3 + 2] += (Math.min(1, v / 9.5) - W[i * 3 + 2]) * Math.min(1, dt * 5); if (g) { K[e + 12] = g[0]; K[e + 13] = g[1]; K[e + 14] = g[2]; K[e + 15] = g[3]; K[e + 16] = g[4]; K[e + 17] = g[5]; } K[e + 18] = W[i * 3 + 2]; }
       const z = (o[0] - cp.x) * fx + (o[1] - cp.y) * fy + (o[2] - cp.z) * fz; if (i && z < -1) hid.push(i); else near.push([z, i]);
     }
+    if (this.worn === 'classic') { const g = this.crew?.[0]?.grime; this.classic.draw(snap, this.scales[0], this.girth?.[0] || ONE, snap[snap.length - n] > 0.5, snap[snap.length - n * 2], [G('legL') === 2, G('legR') === 2], g ? (g[0] + g[1] + g[2] + g[3]) / 4 : 0, this.glow); }
     near.sort((a, b) => a[0] - b[0]); while (near.length && (near.length > NEAREST || near[near.length - 1][0] > FAR)) { const q = near.pop(); far.push(q[1]); } // sorted far to near; the runner is always close
     for (const name in this.suits) { // he may be dressed differently from everybody else
       const S = this.suits[name], mine = (i) => (i ? name === 'football' : name === this.worn), a = near.map((q) => q[1]).filter(mine), b = far.filter(mine), c = [...b, ...a, ...hid.filter(mine)], A = S.fine.geometry, B = S.coarse.geometry; A.attributes.who.array.set(a); B.attributes.who.array.set(c); A.attributes.who.needsUpdate = B.attributes.who.needsUpdate = true; A.instanceCount = a.length; S.far = b.length; S.all = c.length; S.fine.visible = a.length > 0; S.coarse.visible = c.length > 0;
     }
     this.bones.needsUpdate = this.kit.needsUpdate = true; this.blobs.count = blob; this.blobs.instanceMatrix.needsUpdate = true;
     for (const w of this.wounds) {
-      if (!(w.m.visible = G(w.part) >= w.grade && !(w.bruise && G(w.part) === 2))) continue; const g = (j, c) => snap[j * 3 + c], { a, b, t } = w, side = a % 2 ? 1 : -1, leg = a > 8, k = (w.bruise ? 1 + 0.09 * Math.sin(time * 9) : 1) * (leg ? 1.25 : 1);
+      if (!(w.m.visible = G(w.part) >= w.grade && !(w.bruise && G(w.part) === 2))) continue; const g = (j, c) => snap[j * 3 + c], { a, b, t } = w, side = a % 2 ? 1 : -1, leg = a > 8, k = (w.bruise ? 1 + 0.09 * Math.sin(time * 9) : 1) * (leg ? 1.25 : 1) * (this.worn === 'classic' ? 1.45 : 1);
       const up = new T.Vector3(g(a, 0) - g(b, 0), g(a, 1) - g(b, 1), g(a, 2) - g(b, 2)).normalize(), rt = new T.Vector3(sh0(g, 0), sh0(g, 1), sh0(g, 2)).multiplyScalar(side); rt.addScaledVector(up, -rt.dot(up)).normalize(); const zz = new T.Vector3().crossVectors(rt, up); M.makeBasis(rt.multiplyScalar(k), up.multiplyScalar(k), zz.multiplyScalar(k)).setPosition(g(a, 0) + (g(b, 0) - g(a, 0)) * t, g(a, 1) + (g(b, 1) - g(a, 1)) * t, g(a, 2) + (g(b, 2) - g(a, 2)) * t); w.m.matrix.copy(M); w.m.matrixWorldNeedsUpdate = true;
     }
   }

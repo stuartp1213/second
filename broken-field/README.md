@@ -2,8 +2,8 @@
 
 A physics-driven American football running game for Android, in the spirit of
 *Backbreaker: Tackle Alley*. One runner, 100 yards, and everybody else trying to
-flatten you. A hundred levels of three drives each, in ten chapters; he plays on until his health runs out,
-and after a touchdown the trainer will patch him up for points.
+flatten you. A hundred levels of one drive each, in ten chapters; he takes his bruises with him from one to the next,
+and between levels the trainer will patch him up for points.
 
 ## Play it
 
@@ -39,9 +39,9 @@ Beaten defenders get up and chase; a steady run just holds them off, showboating
 - **Watch for pairs.** From level 26 on, defenders work together: one herds you at the touchline
   where another waits, or two come in high and low. The call flashes up as they start.
 - **Look after him.** There is no fixed number of tries. Tackles take health, by how hard they land,
-  and injuries take more; when it runs out, so does the level. After a touchdown the trainer mends
-  him for points, but what you spend no longer counts towards the medal.
-- **Mind the red.** On many drives red ground funnels the field, bends it or splits it in two. A foot
+  and injuries take more; when it runs out he is carried off. He starts each level in the shape he left
+  the last one. Points go into a purse, and between levels the trainer sells health back out of it.
+- **Mind the red.** On many levels red ground funnels the field, bends it or splits it in two. A foot
   in it is out of bounds, though you can hurdle a corner. Painted panels pay 200, 400 or 800 times
   your multiplier, and the big ones are in awkward places.
 - **Locker room.** *You* sets who you are: man or woman, five builds, skin, face, hair, beard, eyes and face paint. Medals (three hundred in all) unlock outfits (a rugby player, a soccer player), kits,
@@ -78,8 +78,8 @@ wrapper that copies the game into the app and runs it full screen, offline.
 - `src/input.js` – touch, tilt and keyboard. `src/gesture.js` – tells flicks from drags. `src/main.js` – menus, HUD, camera, replays.
 
 The hundred levels are planned in `tools/plan.mjs`: names, weather, what each chapter is made of, and
-how often a tireless but average robot player should get through (five times in six on level 1, about one
-in three on level 90, one in five on level 100). `tools/campaign.mjs` tries line-ups in the simulator
+how often a tireless but average robot player should get through (nine times in ten on level 1, about one
+in four on level 90, one in seven on level 100). `tools/campaign.mjs` tries line-ups in the simulator
 until they are that hard and writes `src/campaign.js`. To change a level, change the plan and build its chapter again;
 the notes at the top of the tool say how.
 
@@ -95,9 +95,9 @@ versions can be compared. Nothing leaves the phone unless you share the file.
 
 ## Tools
 
-- `npm test` – physics and rules, plus a check that every drive can be beaten but never by
+- `npm test` – physics and rules, plus a check that every level can be beaten but never by
   running straight.
-- `npm run balance` – a bot plays every drive and prints win rates and scores (`npm run balance 20 41 50` for levels 41 to 50 only).
+- `npm run balance` – a bot plays every level and prints win rates and scores (`npm run balance 20 41 50` for levels 41 to 50 only).
 - `node tools/injuries.mjs` – how often hits cause injuries.
 - `python tools/sounds.py RAWDIR` – cuts the sounds in `snd/` again from the original recordings listed in `snd/SOURCES.md`, and rewrites `src/sounds.js` (needs numpy and ffmpeg). `tools/sounds.txt` says which seconds of which recording become which sound.
 - `node tools/crowd.mjs` – photographs the game's characters for the crowd. `tools/skies.py`, `tools/ground.py` and `tools/trees.py` make the skies, lawn, concrete and trees from the downloads named at the top of each.
