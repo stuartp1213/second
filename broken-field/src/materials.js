@@ -35,6 +35,11 @@ export const flat = (o = {}, mod) => weave(new T.MeshBasicMaterial(o), mod);
 // See-through things leave the alpha channel alone.
 export const sheer = (o = {}, mod = {}, add = false) => { const m = flat({ transparent: true, depthWrite: false, ...o }, { end: add ? 'add' : 'clear', ...mod }); m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = add ? T.OneFactor : T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; return m; };
 
+// The soft rim of a picture cut out of the scene: the solid middle is drawn first by lit(), then this lays the fading edge over what is behind it.
+export const rim = (o = {}, mod = {}) => { const m = lit({ transparent: true, depthWrite: false, ...o }, { ...mod, end: 'clear' }); m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; return m; };
+// Cut-out test for both halves; m is how solid the picture is here.
+export const cut = (soft, m) => soft ? `if (${m} > .62) discard; diffuseColor.a = smoothstep(.12, .62, ${m}); if (diffuseColor.a < .02) discard;` : `if (${m} < .62) discard;`;
+
 export function canvas(w, h, draw, srgb = true) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
 
 // Tiling noise: r soft clouds, g a different set, b cells (nearest-point distance), a grit.

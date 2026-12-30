@@ -14,7 +14,8 @@ import { Post } from './post.js';
 import { Weather } from './weather.js';
 import { Players, NEAR, MAX, SNOW } from './players.js';
 import { HYPE, WAVE, HOME, AWAY } from './crowd.js';
-import { buildStadium, follow, MIRROR, FEET, merge, tint, box, cyl, cap } from './stadium.js';
+import { gear, shape } from './gear.js';
+import { buildStadium, follow, MIRROR, FEET, merge, box } from './stadium.js';
 
 // Three grades of picture. ratio: most screen pixels per CSS pixel; mirror: size of the wet-turf reflection.
 const DROP = { at: new T.Vector3(), dir: new T.Vector3(), up: new T.Vector3(0, 1, 0), size: new T.Vector3(), q: new T.Quaternion() };
@@ -22,16 +23,6 @@ export const QUALITY = {
   high: { ratio: 2, samples: 4, shadow: 2048, mirror: 0.4, grass: 15000, rain: 1, big: true, levels: 5, space: 0.94, upper: 0.97, near: 26, flags: 34 },
   medium: { ratio: 1.5, samples: 4, shadow: 1024, mirror: 0.25, grass: 6000, rain: 0.6, big: false, levels: 5, space: 1.1, upper: 0.7, near: 16, flags: 50 },
   low: { ratio: 1, samples: 0, shadow: 1024, mirror: 0, grass: 0, rain: 0.4, big: false, levels: 4, space: 1.4, upper: 0.45, near: 0, flags: 90 },
-};
-const pads = (l) => l.map(([g, c]) => tint(g, c)), NAVY = 0x23203c;
-const PROP_GEO = {
-  cone: () => pads([[cyl(0.03, 0.13, 0.42, 0.02, 22), 0xff5208], [cyl(0.071, 0.099, 0.09, 0.03, 22), 0xf4f4f4], [box(0.32, 0.035, 0.32, 0, -0.222), 0xe04404]]),
-  cooler: () => pads([[cyl(0.31, 0.28, 0.6, -0.08, 26), 0xffa000], [cyl(0.33, 0.33, 0.13, 0.28, 26), 0xf4f4f4], [cyl(0.316, 0.31, 0.12, 0, 26), 0x0f9fb4], [box(0.07, 0.08, 0.1, 0, -0.26, 0.3), 0xf4f4f4], [cyl(0.05, 0.05, 0.05, 0.36, 12), 0x202230]]),
-  hurdle: () => pads([...[0, 1, 2, 3, 4, 5].map((i) => [box(2.2 / 6, 0.2, 0.05, -1.1 + 2.2 / 12 + i * 2.2 / 6, 0.28), i % 2 ? 0xf6f6f6 : 0xff1f5c]), ...[-1, 1].flatMap((s) => [[cyl(0.032, 0.032, 0.68, -0.04, 10).translate(s * 0.95, 0, 0), 0x3b3f55], [box(0.07, 0.05, 0.5, s * 0.95, -0.35), 0x3b3f55]])]),
-  bench: () => pads([[box(2.7, 0.07, 0.48, 0, 0.215), 0x9fb0bd], ...[-1, 1].flatMap((s) => [[box(0.06, 0.42, 0.06, s, -0.04, 0.16), 0x3b3f55], [box(0.06, 0.42, 0.06, s, -0.04, -0.16), 0x3b3f55], [box(0.07, 0.05, 0.44, s, 0.16), 0x3b3f55]]), [box(2.7, 0.012, 0.08, 0, 0.253), 0x18aebf]]),
-  dummy: () => pads([[new T.CapsuleGeometry(0.27, 0.85, 8, 24).translate(0, 0.14, 0), 0xffbe08], [cyl(0.276, 0.276, 0.2, 0.32, 24), 0xf2264a], [cyl(0.276, 0.276, 0.09, 0, 24), 0xf2264a], [cyl(0.26, 0.32, 0.18, -0.77, 24), NAVY]]),
-  wall: () => pads([...Array.from({ length: 8 }, (_, i) => [new T.CapsuleGeometry(0.2, 0.78, 6, 14).translate(-1.77 + i * 0.505, 0, 0), [0xff2470, 0xf4f4f4][i % 2]]), [box(4, 0.16, 0.3, 0, -0.5), NAVY], [box(4, 0.07, 0.42, 0, 0.1), NAVY]]),
-  sled: () => pads([[box(3.2, 0.1, 0.12, 0, -0.68, -0.42), NAVY], [box(3.2, 0.1, 0.12, 0, -0.68, 0.42), NAVY], [cyl(0.05, 0.05, 3.1, 0, 10).rotateZ(Math.PI / 2).translate(0, 0.45, -0.3), 0x4a4e66], ...[-1.1, 0, 1.1].flatMap((x, i) => [[new T.CapsuleGeometry(0.29, 0.6, 7, 18).translate(x, 0, 0.18), [0xff7200, 0x0f9fb4, 0xff7200][i]], [cyl(0.05, 0.05, 1.1, -0.1, 10).translate(x, 0, -0.3), 0x4a4e66], [box(0.1, 0.1, 0.95, x, -0.66), NAVY]])]),
 };
 
 const X = new T.Vector3(), Y = new T.Vector3(), M = new T.Matrix4(), V = new T.Vector3(), HIDE = new T.Matrix4().makeScale(0, 0, 0), C = new T.Color();
@@ -65,8 +56,8 @@ export class View {
 
   // ----------------------------------------------------------------- props
   buildProps() {
-    this.propM = {}; const mat = lit({ vertexColors: true, roughness: 0.42 }, { key: 'prop', fs: 'float gR = .42;', f: [['color_fragment', '#include <color_fragment>\n{ vec4 d = texture2D(uNoise, vAir.xz * .6 + vAir.y * .8); float mud = smoothstep(.45, .0, vAir.y) * smoothstep(.35, .7, d.r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .09, .045), .5 * mud); gR = mix(.36 + .25 * d.g, .16, uWet); }'], ['roughnessmap_fragment', 'float roughnessFactor = gR;']] });
-    for (const k of Object.keys(PROPS)) { const m = new T.InstancedMesh(merge(PROP_GEO[k]()), mat, 48); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.layers.enable(1); this.scene.add(m); this.propM[k] = m; }
+    this.propM = {}; const mat = gear();
+    for (const k of Object.keys(PROPS)) { const m = new T.InstancedMesh(shape(k), mat, 48); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.layers.enable(1); this.scene.add(m); this.propM[k] = m; }
   }
   drawProps(snap, off, kinds) {
     const n = {}, Q = this._q ||= new T.Quaternion(), S = this._s ||= new T.Vector3(1, 1, 1);

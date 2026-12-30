@@ -5,6 +5,7 @@ import { LOOKS, KITS } from './looks.js';
 import { View } from './view.js';
 import { fetchSuit } from './figure.js';
 import { scans } from './materials.js';
+import { portraits } from './crowd.js';
 import { Tape, capture, sizeOf } from './snapshot.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
@@ -30,7 +31,7 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } c
 const { medalFor } = Progress, won = () => Progress.won(save); if (!(save.v >= 2)) { Progress.update(save); store(); }
 
 await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-await Promise.all([scans().catch(() => scans()).catch(() => {}), ...['football', ...(save.outfit !== 'football' ? [save.outfit] : [])].map((n) => fetchSuit(n).catch(() => fetchSuit(n)))]).catch(() => fetchSuit('football')); // a second go, in case the line dropped
+portraits(); await Promise.all([scans().catch(() => scans()).catch(() => {}), ...['football', ...(save.outfit !== 'football' ? [save.outfit] : [])].map((n) => fetchSuit(n).catch(() => fetchSuit(n)))]).catch(() => fetchSuit('football')); // a second go, in case the line dropped
 let view; try { view = new View($('view'), save.gfx); } catch (e) { $('nogl').hidden = false; throw e; }
 const snd = new Sound(), input = new Input({ view: $('view'), pad: $('pad'), stick: $('stick'), boxes: [...document.querySelectorAll('.box')] });
 view.gore = save.gore; view.blur = save.blur; snd.on = save.sound; input.tiltOn = save.tilt; input.taps = save.sides; view.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; view.onThunder = (at) => G.mode !== 'title' && snd.thunder(at);
